@@ -558,6 +558,12 @@ console.log('edges ok');
   assert.ok(u.bestdressed && !u.gold && !u.noir, '3-day streak unlocks Best Dressed only');
   console.log('points and unlocks ok'); }
 
+// v5.89: the page's VERSION must match version.txt, or every phone loops on "New version ready" (a line-number bump missed it)
+{ const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('./index.html', import.meta.url), 'utf8'), txt = readFileSync(new URL('./version.txt', import.meta.url), 'utf8');
+  const page = html.match(/const VERSION = '([^']+)'/)?.[1], live = txt.split('\n')[0].trim();
+  assert.equal(page?.match(/v[\d.]+/)?.[0], live.match(/v[\d.]+/)?.[0], `index.html VERSION (${page}) matches version.txt (${live})`);
+  console.log('version ok'); }
+
 // Your 10 favorite fits (sent 2026-11-18): every one must pass the rules, always. They taught three fixes:
 // a flannel between a tee and a jacket is a layer (not "two jackets"), a denim shirt under a jacket isn't a denim near miss,
 // wheat Timbs are camel and chunky.
