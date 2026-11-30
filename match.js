@@ -128,18 +128,20 @@ export function proportion(ps) {
   const lvl = layerLevel;
   if (layer && top && lvl(layer) < lvl(top)) add(-2, `A ${layer.kind || 'layer'} doesn't go over a ${top.kind || 'heavier top'}`);
   if (layer && top && lvl(layer) === lvl(top) && lvl(top) >= 2) add(-2, lvl(top) === 2 ? 'Two knits or hoodies stacked is too bulky' : 'Two jackets at once, drop one');
-  // a flannel or overshirt under a jacket is the tee + flannel + jacket look (v5.77), not two jackets. Two knits stacked is still too bulky.
-  if (outer && layer && lvl(outer) === lvl(layer) && lvl(layer) >= 2 && !(shirtish(layer) && !shirtish(outer))) add(-2, lvl(layer) === 2 ? 'Two knits or hoodies stacked is too bulky' : 'Two jackets at once, drop one');
+  // a flannel or overshirt under a jacket is the tee + flannel + jacket look (v5.77), not two jackets; so is a denim jacket under a work or flight jacket (v5.85). Two knits stacked is still too bulky.
+  if (outer && layer && lvl(outer) === lvl(layer) && lvl(layer) >= 2 && !(shirtish(layer) && !shirtish(outer)) && !(denimJ(layer) && !denimJ(outer) && !shirtish(outer))) add(-2, lvl(layer) === 2 ? 'Two knits or hoodies stacked is too bulky' : 'Two jackets at once, drop one');
   // shirt on shirt: a button-up under a flannel or overshirt (two collars, two sets of long sleeves). A tee goes under a flannel instead.
   if (ps.filter(shirtish).length > 1) add(TASTE.shirtStack ? -0.8 : -2, 'Two collared shirts stacked, put a tee under the flannel instead'); // shirtStack: you said rarely is fine (Settings)
-  if (legs && down === 2 && feet === 0) add(-1, 'Sleek shoes can get lost under wide pants'); // a nudge, not a ban: loafers with wide trousers is a real look
+  // a nudge, not a ban. Not for loafers or boots: under wide pants that's a look you wear (v5.85)
+  if (legs && down === 2 && feet === 0 && !solidShoe(shoes)) add(-1, 'Sleek shoes can get lost under wide pants');
   if (legs && down === 0 && feet === 2) add(-1.5, 'Chunky shoes overpower slim pants');
   if (legs && down === 2 && feet === 2) add(1, 'Wide pants anchored by chunky shoes');
   if (down === 0 && feet === 0) add(0.8, 'Slim line carried down to sleek shoes');
   if (up === 2 && down === 0) add(0.8, 'Volume up top, clean and slim below');
   if (up === 0 && down === 2) add(0.8, 'Fitted top balances wide-leg pants');
   if (cropped(top) && !layer && down >= 1) add(0.8, down === 2 ? 'Cropped top shows off wide-leg pants' : 'Cropped top keeps the legs looking long');
-  if (up === 2 && down === 2 && feet != null) add(feet === 2 ? 0.3 : -1, feet === 2 ? 'Full oversized fit, grounded by chunky shoes' : 'All-baggy needs a chunky shoe to ground it');
+  // all-baggy: chunky shoes, boots or leather shoes ground it; only a sleek sneaker leaves it floating (v5.85: it marked down 6 of your 20 favorite fits)
+  if (up === 2 && down === 2 && feet != null) { if (feet === 2) add(0.3, 'Full oversized fit, grounded by chunky shoes'); else if (feet === 0 && !solidShoe(shoes)) add(-1, 'All-baggy needs a chunky shoe to ground it'); }
   notes.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
   return { score: notes.reduce((t, [s]) => t + s, 0), veto: notes.some(([s]) => s <= -2), note: notes[0]?.[1] ?? 'Balanced, regular proportions', up, down, list: notes };
 }
@@ -304,7 +306,9 @@ export function style(ps) {
   const lv = cl.map(dress), hi = lv.filter(v => v === 2).length, lo = lv.filter(v => v === 0).length;
   if (cl.length >= 3 && hi && lo) out.push(hi === 1 || lo === 1 ? [0.3, hi === 1 ? 'One dressy piece makes it interesting' : 'One sporty piece keeps it relaxed'] : [-1, 'Too many dressy and sporty pieces fighting']);
   // dress shoes under cargos, sweats or shorts read like a costume (Build put patent loafers on cargos, 2026-11-19). Boots and sneakers are fine.
-  if (shoes && b && /loafer|derby|oxford|dress shoe|patent|monk/i.test(`${shoes.kind ?? ''} ${shoes.name ?? ''}`) && /cargo|sweat|jogger|track|short|parachute/i.test(`${b.kind ?? ''} ${b.name ?? ''}`))
+  // v5.85: brown or burgundy loafers (not patent) with cargos are a workwear high-low you wear (Carhartt, olive cargos, tassel loafers)
+  const earthLoafer = shoes && b && !/patent|dress shoe|monk/i.test(`${shoes.kind ?? ''} ${shoes.name ?? ''}`) && ['brown', 'burgundy', 'tan', 'camel', 'rust', 'chocolate'].includes(colorName(shoes.color)) && /cargo|carpenter/i.test(`${b.kind ?? ''} ${b.name ?? ''}`);
+  if (shoes && b && !earthLoafer && /loafer|derby|oxford|dress shoe|patent|monk/i.test(`${shoes.kind ?? ''} ${shoes.name ?? ''}`) && /cargo|sweat|jogger|track|short|parachute/i.test(`${b.kind ?? ''} ${b.name ?? ''}`))
     out.push([-1.5, `${cap(shoes.kind || 'dress shoes')} are too dressy for ${b.kind || 'these pants'}`]);
   if (top && dress(top) === 2 && shoes && dress(shoes) === 2) out.push([0.5, `${cap(top.kind || 'dressy top')} with ${shoes.kind || 'dress shoes'}, same polish`]);
   if (top && dress(top) === 2 && layer && dress(layer) === 2) out.push([0.4, `A sharp ${layer.kind || 'layer'} over a dressy top`]);
@@ -366,7 +370,9 @@ export function style(ps) {
   const d = ps.filter(p => (p.cat === 'Bottoms' || p.cat === 'Layers' || p.cat === 'Tops') && isDenim(p));
   if (d.length >= 2) { // double denim: far apart or an exact match. One shade off reads as a miss.
     const gap = Math.abs(WASH(hexToHsl(d[0].color)) - WASH(hexToHsl(d[1].color)));
-    const covered = d.some(p => p.cat !== 'Bottoms' && ps.some(q => q.cat === 'Layers' && q !== p && !isDenim(q) && layerLevel(q) > layerLevel(p))); // a denim shirt under a work jacket barely shows
+    // a denim shirt or denim jacket under a work or flight jacket barely shows
+    const ot = bySlot(ps).Outer ?? (ps.filter(q => q.cat === 'Layers').length === 1 ? ps.find(q => q.cat === 'Layers') : null);
+    const covered = d.some(p => p.cat !== 'Bottoms' && ps.some(q => q.cat === 'Layers' && q !== p && !isDenim(q) && (layerLevel(q) > layerLevel(p) || q === ot)));
     out.push(gap >= 2 ? [0.6, 'Denim washes far apart, clearly on purpose'] : colorDist(d[0].color, d[1].color) < 30 ? [0.6, 'Same denim head to toe, a matching set']
       : covered ? [0.2, 'Denim shirt under a jacket, a quiet layer'] : [-1.5, gap ? 'Denim washes one shade apart look like a near miss' : 'Almost-matching denim looks like a mistake']);
   }
@@ -506,13 +512,17 @@ export function flatLayout(slots) {
 const layerLevel = p => openShirt(p) ? 1 : level(p); // a shirt worn open is a shirt, whatever its name says (flannel)
 // a collared shirt, whether it's saved as a top (button-up) or a layer (flannel overshirt, shacket). Jackets, vests and knits aren't.
 const shirtish = p => openShirt(p) || p.cat === 'Layers' && /flannel|overshirt|shacket|\bshirt\b/i.test(p.kind || p.name || '') && !/jacket|vest/i.test(p.kind || '');
+// a denim jacket goes under a heavier jacket (tee, Levi's trucker, Carhartt or flight jacket: your favorite fits, 2026-11-29)
+const denimJ = p => p.cat === 'Layers' && /denim jacket|jean jacket|trucker/i.test(`${p.kind ?? ''} ${p.name ?? ''}`) && !/cord/i.test(`${p.name ?? ''} ${p.material ?? ''}`);
+// leather shoes and boots carry wide pants fine (loafers or brown boots under wide jeans: 6 of your 20 favorite fits)
+const solidShoe = p => /loafer|derby|oxford|boot|chelsea|clog|mule|timb/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
 export const openShirt = p => p.cat === 'Tops' && /button|denim shirt|chambray|oxford|camp shirt|bowling|work shirt|western|overshirt|flannel/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
 export function bySlot(ps, outerId = null, acc2Id = null) {
   const tops = ps.filter(p => p.cat === 'Tops').sort((a, b) => openShirt(a) - openShirt(b) || level(a) - level(b)); // the tee goes under
   const by = {}, ls = [...tops.slice(1), ...ps.filter(p => p.cat === 'Layers')];
   for (const p of ps) { const sl = slotOf(p); if (sl && sl !== 'Layers' && !(sl === 'Tops' && p !== tops[0])) by[sl] ??= p; }
   // same level: the jacket goes on top of the flannel (v5.77)
-  const out = ls.length > 1 ? ls.find(p => p.id === outerId) ?? [...ls].sort((a, b) => level(b) - level(a) || shirtish(a) - shirtish(b))[0] : null;
+  const out = ls.length > 1 ? ls.find(p => p.id === outerId) ?? [...ls].sort((a, b) => level(b) - level(a) || (shirtish(a) + denimJ(a)) - (shirtish(b) + denimJ(b)))[0] : null;
   if (ls.length) by.Layers = ls.find(p => p !== out); if (out) by.Outer = out;
   if (!by.Tops && by.Layers && !by.Outer && level(by.Layers) <= 2) { by.Tops = by.Layers; delete by.Layers; } // a hoodie on its own is the top
   const accs = ps.filter(p => slotOf(p) === 'Accessory'); // a chain AND a bag: the second one is Extra
@@ -583,7 +593,7 @@ export function generate(items, mode, { anchor, fixed = [], palette, inspo, n = 
     // stack3 (Today, v5.84): a second layer only where it makes the one 3-layer look you wear (tee, flannel, jacket); random ones were thrown away
     if (layer2Odds && ps.some(p => p.cat === 'Layers')) { const l1 = ps.find(p => p.cat === 'Layers');
       if (!stack3) add('Layers', layer2Odds);
-      else if (!notBase(ps[0]) && rand() < layer2Odds) { const left = by.Layers.filter(p => p !== l1 && (shirtish(l1) ? outerOk(p) : outerOk(l1) && shirtish(p))); if (left.length) ps.push(pick(left)); } } add('Hat', 0.8); add('Accessory', 0.5); add('Accessory', 0.06); add('Belt', 0.05); // hats + chains/bags in most fits, a belt rarely
+      else if (!notBase(ps[0]) && rand() < layer2Odds) { const left = by.Layers.filter(p => p !== l1 && (midOk(l1, p) ? outerOk(p) : outerOk(l1) && midOk(p, l1))); if (left.length) ps.push(pick(left)); } } add('Hat', 0.8); add('Accessory', 0.5); add('Accessory', 0.06); add('Belt', 0.05); // hats + chains/bags in most fits, a belt rarely
     const key = ps.map(p => p.id).sort().join();
     if (seen.has(key)) continue;
     const r = scoreOutfit(ps, mode, opts);
@@ -707,15 +717,16 @@ const wetBad = p => p.cat === 'Shoes' && (['white', 'cream'].includes(colorName(
 const overType = p => /denim|chambray|flannel|plaid|overshirt|shacket|work shirt|western|camp shirt|bowling|corduroy/i.test(`${p.kind ?? ''} ${p.name ?? ''} ${p.material ?? ''}`);
 // v5.77: three on top only the ways you wear it. v5.84 (your notes, 2026-11-29): narrower, since your own looks almost never stack three,
 // and when they do it's tee, flannel, jacket. So: a plain tee, then a flannel or overshirt, then a jacket or coat. No jersey or collared
-// shirt as the base, no hoodie or knit in the middle (a hoodie with a shirt over it), no track jacket, windbreaker or blazer on top,
+// shirt as the base, no hoodie or knit in the middle (a denim jacket is fine there, v5.85) (a hoodie with a shirt over it), no track jacket, windbreaker or blazer on top,
 // one color at most across the three. Two on top: no jersey or button-up under a flannel (two shirts, a jersey in a flannel).
 const notBase = p => openShirt(p) || /polo|button|oxford|collar|turtle|mock ?neck|jersey/i.test(kn(p));
+const midOk = (m, o) => shirtish(m) || denimJ(m) && !denimJ(o);
 const outerOk = p => p.cat === 'Layers' && !shirtish(p) && level(p) >= 3 && !/blazer|track|windbreaker|anorak/i.test(kn(p));
 export const stackOk = ps => { const up = ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers'), base = up.find(p => p.cat === 'Tops');
   if (up.length === 2) return !(base && /jersey/i.test(kn(base)) || base && openShirt(base)) || !up.some(p => p !== base && shirtish(p));
   if (up.length < 3) return true;
   const { Tops: b, Layers: m, Outer: o } = bySlot(ps);
-  return up.length === 3 && !!(b && m && o) && !notBase(b) && shirtish(m) && outerOk(o)
+  return up.length === 3 && !!(b && m && o) && !notBase(b) && midOk(m, o) && outerOk(o)
     && new Set(colored(up).map(p => colorName(p.color))).size <= 1; };
 // v5.77 moods, more in v5.79. calm: one color at most, no all-over print. bold: a strong color, a print, or an opposite-colors look.
 // tonal: one color family. cozy: something soft (knit, hoodie, fleece, sweats). sharp: dressier than usual. sporty: athletic pieces.
