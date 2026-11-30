@@ -14,6 +14,9 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<!-- v5.89 launch: the mark draws itself (hook, A, check) in under half a second, then fades. Removed after it plays. -->
+<div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100"><g transform="translate(50 50.5) scale(1.1) translate(-50 -46.4)"><path class="s1" pathLength="1" d="M41 20C41 12 59 12 59 19C59 26 50 27 50 32L50 37"/><path class="s2" pathLength="1" d="M25 79L50 37L75 79"/><path class="s3" pathLength="1" d="M35.1 62L47 72L61.9 57"/></g></svg></div>
+<script>setTimeout(() => document.getElementById('splash')?.remove(), 1100);</script>
 <main id="app"></main>
 <nav>
   <div class="tabs">
@@ -2179,7 +2182,7 @@ sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); })
 document.addEventListener('toggle', e => { const g = e.target.dataset?.sg; if (g) (S.sopen ??= {})[g] = e.target.open; }, true); // Settings sections stay as you left them
 // iPhone: when the keyboard closes, the bottom menu can stay pinned where the keyboard's top was (mid-screen, over Build's options) until
 // the page scrolls. Put the keyboard away before a sheet goes, and nudge the page 1px and back whenever the keyboard closes.
-// v5.78-v5.81: the menu, Build's save bar and Today's buttons get pushed back down by the gap (--stuck). v5.81 reads only what the phone
+// v5.78-v5.81 (v5.89: keyboard-sized gaps only): the menu, Build's save bar and Today's buttons get pushed back down by the gap (--stuck). v5.81 reads only what the phone
 // reports reliably (the v5.80 readout: visualViewport returned junk, 100lvh counted the status bar): the tallest the page has been in this
 // orientation, and where the menu actually is. While typing that puts the menu behind the keyboard, which is fine.
 const solo = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
@@ -2187,12 +2190,17 @@ let stuck = 0; const tallest = {};
 const fixStuck = () => { const nav = document.querySelector('nav'); if (!solo || !nav) return;
   const o = screen.orientation?.type?.startsWith('landscape') ? 'l' : 'p', cap = o === 'p' ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
   tallest[o] = Math.min(cap, Math.max(tallest[o] ?? 0, innerHeight));
-  const g = Math.round(tallest[o] - (nav.getBoundingClientRect().bottom - stuck)), next = g > 2 && g < tallest[o] * 0.75 ? g : 0;
+  // v5.89: only a keyboard-sized gap (150pt+) is the stuck menu. Small gaps were misreadings (the phone reporting the full 844pt for a
+  // moment, at launch or on return), and pushing by them hid the menu partly or fully below the screen. Nothing moves while typing.
+  const typing = document.activeElement?.matches?.('input, textarea, select, [contenteditable]');
+  const g = Math.round(tallest[o] - (nav.getBoundingClientRect().bottom - stuck)), next = !typing && g >= 150 && g < tallest[o] * 0.75 ? g : 0;
   if (next !== stuck) { stuck = next; document.documentElement.style.setProperty('--stuck', `${next}px`); } };
+// coming back to the app: start the height over from what it is now, so one odd reading can't stick for the rest of the session
+const resetTallest = () => setTimeout(() => { for (const k of Object.keys(tallest)) delete tallest[k]; fixStuck(); }, 300);
 let stuckRaf = 0; const fixSoon = () => { if (!stuckRaf) stuckRaf = requestAnimationFrame(() => { stuckRaf = 0; fixStuck(); }); };
 window.fixSoon = fixSoon;
 addEventListener('scroll', fixSoon, { passive: true }); window.visualViewport?.addEventListener('scroll', fixSoon); addEventListener('resize', fixSoon);
-document.addEventListener('visibilitychange', () => setTimeout(fixStuck, 200)); document.addEventListener('focusout', () => setTimeout(fixStuck, 300));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) resetTallest(); }); addEventListener('pageshow', resetTallest); document.addEventListener('focusout', () => setTimeout(fixStuck, 300));
 // safety net: one measurement a second, in case the page shrank without an event
 if (solo) setInterval(fixStuck, 1000);
 const unstick = () => setTimeout(() => { scrollBy(0, 1); requestAnimationFrame(() => { scrollBy(0, -1); fixStuck(); setTimeout(fixStuck, 400); }); }, 150);

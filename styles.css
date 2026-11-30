@@ -821,3 +821,11 @@
 .askform { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-bottom: 10px; }
 .askform textarea { min-height: 44px; resize: none; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--hair); background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
 .askkey { margin-top: 12px; } .askkey summary { min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
+/* v5.89 launch animation (logo sheet, latest): Night ground, Warm bone mark, hook then A then check in under 0.5 s, then a fade */
+#splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #1C1C1C; animation: splashout .3s ease .75s forwards; pointer-events: none; }
+#splash svg { width: 38vmin; max-width: 200px; height: auto; }
+#splash path { fill: none; stroke: #EFE6D2; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: splashdraw .18s cubic-bezier(.6, 0, .3, 1) forwards; }
+#splash .s2 { animation-delay: .12s; animation-duration: .2s; } #splash .s3 { animation-delay: .3s; animation-duration: .16s; }
+@keyframes splashdraw { to { stroke-dashoffset: 0; } }
+@keyframes splashout { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { #splash path { animation: none; stroke-dashoffset: 0; } #splash { animation-delay: .35s; } }

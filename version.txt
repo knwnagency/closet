@@ -1,2 +1,2 @@
-2026.11.29 · v5.88
-Ask Claude: type a question and it opens in the Claude app with your closet filled in. Or add your own API key to chat right in the app, with outfits you can open in Build.
+2026.11.29 · v5.89
+The new Already icon (the hanger is the A, the check is what you already own) and a quick launch animation. The bottom menu no longer slides off the screen.
