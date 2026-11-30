@@ -726,6 +726,11 @@ console.log('edges ok');
   const p2 = mk('p2', 'Bottoms', 'cargo pants', '#1b1a19'), p3 = mk('p3', 'Bottoms', 'chinos', '#c7af8d'), ca = [...many.map(p => p.id), 'p2', boots.id], cb = [...many.map(p => p.id), 'p3', kicks.id];
   const dc = m.today([...many, pants, p2, p3, kicks, boots], { t: 15, n: 4, rand: m.seeded(5), colls: [ca, cb] }), inC = o => [ca, cb].some(c => o.items.every(p => p === pants || c.includes(p.id)));
   assert.ok(dc.length && dc.every(inC), 'every card inside one collection');
+  // v5.86: on a cold day one warm jacket can't take the deck (the green puffer on 10 of 12 cards in casual), and the deck stays full
+  const puff = mk('pf', 'Layers', 'puffer jacket', '#5f6b45'), jk = [1, 2, 3, 4, 5].map(i => mk('j' + i, 'Layers', 'jacket', ['#1b1a19', '#c7af8d', '#7d7b78', '#2b3b57', '#5b3e2a'][i - 1]));
+  const tees = [...Array(12)].map((_, i) => mk('tt' + i, 'Tops', 't-shirt', ['#f2f2f0', '#1b1a19', '#7d7b78'][i % 3]));
+  const dk = m.today([...tees, puff, ...jk, pants, p2, p3, kicks, boots, mk('s3', 'Shoes', 'sneakers', '#1b1a19')], { t: 2, n: 12, rand: m.seeded(4) });
+  assert.ok(dk.length === 12 && dk.filter(o => o.items.includes(puff)).length <= 3, `one coat can't take a cold deck (${dk.filter(o => o.items.includes(puff)).length} of ${dk.length})`);
   // v5.84: after a shuffle, the tops you just saw sit out (while enough are left)
   const big = [...many, ...many.map(p => ({ ...p, id: p.id + 'b' })), pants, p2, p3, kicks, boots], d1 = m.today(big, { t: 15, n: 4, rand: m.seeded(2) });
   const seenT = new Set(d1.flatMap(o => o.items.map(p => p.id))), d3 = m.today(big, { t: 15, n: 4, rand: m.seeded(3), shown: seenT });

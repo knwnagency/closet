@@ -637,11 +637,13 @@ function varied(list, n, base = { Tops: 2, Layers: 2, Bottoms: 2, Shoes: 2, Acce
   const caps = Object.fromEntries(Object.entries(base).map(([c, v]) => [c, Math.max(v, Math.ceil(need(c) / own(c)))]));
   // second pass: one more pants/shoes each. A layer stays at its cap (it's what you notice), and so does a top capped at 1 (Today's "a new top every card")
   const loose = Object.fromEntries(Object.entries(caps).map(([c, v]) => [c, c === 'Layers' || c === 'Tops' && base.Tops === 1 ? v : v + 1]));
-  for (const pass of [0, 1, 2]) { const cap = pass === 0 ? caps : pass === 1 ? loose : out.length < n / 2 ? null : undefined; if (cap === undefined) break; for (const o of sorted) { // last pass (no caps) only when the closet is too small for half a set
+  // the last pass (closet too small for half a set) lifts every cap but a layer's: one jacket on 10 of 12 cards reads as broken (v5.86)
+  const last = { Layers: caps.Layers + 1 };
+  for (const pass of [0, 1, 2]) { const cap = pass === 0 ? caps : pass === 1 ? loose : out.length < n / 2 ? last : undefined; if (cap === undefined) break; for (const o of sorted) { // last pass (no caps) only when the closet is too small for half a set
     if (out.length === n) return out;
     if (out.includes(o)) continue;
     const main = o.items.filter(p => p !== o.anchor);
-    if (cap && main.some(p => (used.get(p.id) ?? 0) >= (p.rate < 0 ? 1 : cap[p.cat] ?? 2))) continue; // "less" pieces: one card at most
+    if (cap && main.some(p => (used.get(p.id) ?? 0) >= (p.rate < 0 ? 1 : cap[p.cat] ?? (cap === last ? Infinity : 2)))) continue; // "less" pieces: one card at most
     if (cap === caps && out.some(x => main.filter(p => p.cat !== 'Accessories' && x.items.includes(p)).length >= 2)) continue; // same jacket AND same shoes as an earlier card: too close
     out.push(o); main.forEach(p => used.set(p.id, (used.get(p.id) ?? 0) + 1));
   } } // the uncapped pass only runs when the closet is too small for half a set
@@ -775,17 +777,24 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
       for (const o of collect(sub, { ...gen, anchor, tries: Math.max(250, Math.round(800 * sub.length / pool.length)) }, VISIBLE(), 6)) if (!seen.has(o.key) && fine(o)) { seen.add(o.key); list.push(o); } }
     if (list.length < n * 2) list = []; }
   if (!list.length) list = collect(pool, { ...gen, anchor }, VISIBLE(), 30).filter(fine);
-  // warm enough (v5.73): below 12° enough warmth stacked up. Only when enough looks are left.
-  // v5.84: fewer stacks count now (no hoodie under a jacket), so too few may be warm enough: then almost warm enough (tee + coat at -5°) before light ones
-  const enough = l => l.length >= Math.min(n, list.length / 3), warmOk = list.filter(o => lookWarmth(o.items) >= lo), warmish = list.filter(o => lookWarmth(o.items) >= lo - 0.5);
-  if (enough(warmOk)) list = warmOk; else if (enough(warmish)) list = warmish;
   // below 5° a coat is a nudge, not a must (v5.76): your one coat was in all 12 cards; tee + hoodie + jacket is warm enough too
   const temp = o => { const w = lookWarmth(o.items); return (w < lo ? -(lo - w) : w > hi ? -0.7 * (w - hi) : 0) + (coat && o.items.some(p => warmth(p) >= 5) ? 0.6 : 0); };
   // shown (v5.84): clothes on the decks you shuffled past today. 69% of a shuffled deck was clothes you'd just seen, so Shuffle felt
   // like the same outfits again; each one seen costs a little now, so new pieces come up first.
   const seenPen = o => shown?.size ? Math.min(2.4, o.items.filter(p => p.cat !== 'Accessories' && shown.has(p.id)).length * 0.6) : 0;
-  // a new top every card; pants, shoes, a layer, the same cap or chain at most twice each.
-  let twoPrints = (patternDay ?? rand() < 0.35) ? 0 : 1; const res = varied(list.map(o => ({ ...o, score: o.score + occasionFit(o.items, occasion, occDress) + likeness(o.items, like) + (rain || wind ? Math.min(1, o.items.filter(rainy).length * 0.5) : 0) - (rain ? o.items.reduce((x, p) => x + wetBad(p), 0) : 0) + temp(o) + moodFit(o, mood) + (fresh ? Math.min(0.6, o.items.filter(p => fresh.has(p.id)).length * 0.3) : 0) + rand() * 0.5 - seenPen(o) })), n, { Tops: 1, Layers: 2, Bottoms: 2, Shoes: 2, Accessories: 2 }, pool); // a layer on at most 2 cards: one favorite jacket can't crowd out the rest (varied() lifts it when you own few)
+  // pattern on pattern: about one day in three, one look that day. Picked before the deck (v5.86): cutting them after left 6 of 12 cards
+  // in casual on cold days, where most flannel looks have a second print.
+  let twoPrints = (patternDay ?? rand() < 0.35) ? 0 : 1; { const pp = o => patterns(o.items).length >= 2, keep = new Set(list.filter(pp).sort((a, b) => b.score - a.score).slice(0, twoPrints ? 0 : 1)); list = list.filter(o => !pp(o) || keep.has(o)); }
+  const scored = list.map(o => ({ ...o, score: o.score + occasionFit(o.items, occasion, occDress) + likeness(o.items, like) + (rain || wind ? Math.min(1, o.items.filter(rainy).length * 0.5) : 0) - (rain ? o.items.reduce((x, p) => x + wetBad(p), 0) : 0) + temp(o) + moodFit(o, mood) + (fresh ? Math.min(0.6, o.items.filter(p => fresh.has(p.id)).length * 0.3) : 0) + rand() * 0.5 - seenPen(o) }));
+  // warm enough (v5.73): below 12° enough warmth stacked up. v5.86: the deck is built at the warmest level that fills it, stepping down toward
+  // almost warm enough. Fewer stacks count since v5.84 (no hoodie under a jacket), and in casual at 2° the warm-enough looks were nearly all
+  // one green puffer: it took 10 of 12 cards, or the deck stopped at 6. temp() still ranks the warmer looks first inside a level.
+  // a new top every card; pants, shoes, a layer, the same cap or chain at most twice each (a layer on at most 2: varied() lifts it when you own few)
+  let res = [];
+  // never more than 2.5 short of warm enough (a tee and hoodie at -5° is wrong even to fill a deck); no limit only when nothing else exists
+  for (const d of lo ? [0, 0.5, 1.5, 2.5] : [Infinity]) { const l = scored.filter(o => lookWarmth(o.items) >= lo - d); if (!l.length) continue;
+    const r = varied(l, n, { Tops: 1, Layers: 2, Bottoms: 2, Shoes: 2, Accessories: 2 }, pool); if (r.length > res.length) res = r; if (res.length >= n) break; }
+  if (!res.length) res = varied(scored, n, { Tops: 1, Layers: 2, Bottoms: 2, Shoes: 2, Accessories: 2 }, pool);
   // Two shirts: now and then a button-up goes open over the tee (tee + denim shirt + jacket). Never on hot days, each shirt once.
   if (twoShirts && !(t >= 22)) { const used = new Set(); // only if you turned it on: at most one card per deck gets a button-up open over the tee
     for (const o of res) { if (used.size || rand() > 0.3 || o.items.some(openShirt) || o.items.filter(p => p.cat === 'Layers').length > 1 || !o.items.some(p => p.cat === 'Tops')) continue;
