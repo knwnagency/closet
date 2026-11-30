@@ -1,2 +1,2 @@
-2026.11.29 · v5.82
-Cutouts are clear again: no more black patches inside chains or under arms. Pieces cut before this can be fixed with Remove background on the piece.
+2026.11.29 · v5.83
+Today on all clothes now builds every outfit from inside one of your collections, the way it does when you open a collection. No more mixing a blazer with camo cargos.

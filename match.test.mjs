@@ -685,4 +685,8 @@ console.log('edges ok');
   // a favorite comes back as a riff: its top half, new pants or shoes
   const fv = m.today([...many, pants, mk('p2', 'Bottoms', 'cargo pants', '#1b1a19'), mk('p3', 'Bottoms', 'chinos', '#c7af8d'), kicks, boots], { t: 15, n: 12, rand: m.seeded(9), favs: [[many[0], many[1], pants, kicks]] });
   assert.ok(fv.some(o => o.items.includes(many[0]) && o.items.includes(many[1]) && o.note?.startsWith('A favorite')), 'a favorite riff is in the deck');
+  // v5.83: on all clothes, every card stays inside one of your collections (cargos + boots never meet chinos + sneakers); a piece in none fits any
+  const p2 = mk('p2', 'Bottoms', 'cargo pants', '#1b1a19'), p3 = mk('p3', 'Bottoms', 'chinos', '#c7af8d'), ca = [...many.map(p => p.id), 'p2', boots.id], cb = [...many.map(p => p.id), 'p3', kicks.id];
+  const dc = m.today([...many, pants, p2, p3, kicks, boots], { t: 15, n: 4, rand: m.seeded(5), colls: [ca, cb] }), inC = o => [ca, cb].some(c => o.items.every(p => p === pants || c.includes(p.id)));
+  assert.ok(dc.length && dc.every(inC), 'every card inside one collection');
   console.log('logic v2 ok'); }
