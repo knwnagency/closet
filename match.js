@@ -566,7 +566,7 @@ export function extractPalette(px, k = 5, min = 0.06) {
 
 // ponytail: random sampling, not exhaustive search. Fine for a few hundred items; enumerate if results get repetitive.
 const isBag = p => p.cat === 'Accessories' && /\bbag|backpack|tote|purse|satchel|pouch/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
-export function generate(items, mode, { anchor, fixed = [], palette, inspo, n = 12, tries = 1500, rand = Math.random, layerOdds = 0.5, layer2Odds = 0, maxUse = null, alone = false, noDress = false } = {}) {
+export function generate(items, mode, { anchor, fixed = [], palette, inspo, n = 12, tries = 1500, rand = Math.random, layerOdds = 0.5, layer2Odds = 0, maxUse = null, alone = false, noDress = false, stack3 = false } = {}) {
   const by = Object.fromEntries(Object.keys(SLOTS).map(s => [s, items.filter(SLOTS[s])]));
   if (alone) by.Tops = items.filter(isTopish); // "wear hoodies alone": a hoodie or sweater can be the top
   const pinned = [anchor, ...fixed].filter(Boolean), forced = new Set(pinned.map(slotOf));
@@ -579,7 +579,11 @@ export function generate(items, mode, { anchor, fixed = [], palette, inspo, n = 
     // never the same piece twice, and one bag at most (a crossbody and a waist bag together came up 4 times in 120 cards)
     const add = (slot, odds) => { const left = by[slot].filter(p => !ps.includes(p) && !(isBag(p) && ps.some(isBag))); if (left.length && (forced.has(slot) || rand() < odds)) ps.push(pick(left)); };
     // layer2Odds: a second layer on cold days (tee, hoodie, jacket)
-    add('Layers', layerOdds); if (layer2Odds && ps.some(p => p.cat === 'Layers')) add('Layers', layer2Odds); add('Hat', 0.8); add('Accessory', 0.5); add('Accessory', 0.06); add('Belt', 0.05); // hats + chains/bags in most fits, a belt rarely
+    add('Layers', layerOdds);
+    // stack3 (Today, v5.84): a second layer only where it makes the one 3-layer look you wear (tee, flannel, jacket); random ones were thrown away
+    if (layer2Odds && ps.some(p => p.cat === 'Layers')) { const l1 = ps.find(p => p.cat === 'Layers');
+      if (!stack3) add('Layers', layer2Odds);
+      else if (!notBase(ps[0]) && rand() < layer2Odds) { const left = by.Layers.filter(p => p !== l1 && (shirtish(l1) ? outerOk(p) : outerOk(l1) && shirtish(p))); if (left.length) ps.push(pick(left)); } } add('Hat', 0.8); add('Accessory', 0.5); add('Accessory', 0.06); add('Belt', 0.05); // hats + chains/bags in most fits, a belt rarely
     const key = ps.map(p => p.id).sort().join();
     if (seen.has(key)) continue;
     const r = scoreOutfit(ps, mode, opts);
@@ -621,7 +625,8 @@ function varied(list, n, base = { Tops: 2, Layers: 2, Bottoms: 2, Shoes: 2, Acce
   // own: what you actually have (closet), not what the candidates happen to show; candidates lean on a few strong pieces and made the cap balloon
   const own = cat => (closet ? closet.filter(p => p.cat === cat).length : new Set(list.flatMap(o => of(o, cat).map(p => p.id))).size) || 1, need = cat => n * list.reduce((t, o) => t + of(o, cat).length, 0) / (list.length || 1);
   const caps = Object.fromEntries(Object.entries(base).map(([c, v]) => [c, Math.max(v, Math.ceil(need(c) / own(c)))]));
-  const loose = Object.fromEntries(Object.entries(caps).map(([c, v]) => [c, c === 'Layers' ? v : v + 1])); // second pass: one more top/pants/shoes each; a layer stays at its cap (it's what you notice)
+  // second pass: one more pants/shoes each. A layer stays at its cap (it's what you notice), and so does a top capped at 1 (Today's "a new top every card")
+  const loose = Object.fromEntries(Object.entries(caps).map(([c, v]) => [c, c === 'Layers' || c === 'Tops' && base.Tops === 1 ? v : v + 1]));
   for (const pass of [0, 1, 2]) { const cap = pass === 0 ? caps : pass === 1 ? loose : out.length < n / 2 ? null : undefined; if (cap === undefined) break; for (const o of sorted) { // last pass (no caps) only when the closet is too small for half a set
     if (out.length === n) return out;
     if (out.includes(o)) continue;
@@ -700,12 +705,18 @@ const wetBad = p => p.cat === 'Shoes' && (['white', 'cream'].includes(colorName(
   : p.cat === 'Bottoms' && hexToHsl(p.color).l > 0.75 ? 0.4 : 0;
 // Shirts that go open over a tee: denim, chambray, flannel, work shirts. A plain button-up isn't that kind of shirt (your note, 2026-11-18).
 const overType = p => /denim|chambray|flannel|plaid|overshirt|shacket|work shirt|western|camp shirt|bowling|corduroy/i.test(`${p.kind ?? ''} ${p.name ?? ''} ${p.material ?? ''}`);
-// v5.77: three on top only the ways you wear it: a tee, then a flannel or a hoodie, then a jacket or coat.
-// No polo or button-up under it (too many collars and buttons), no blazer over a hoodie, one color at most across the three.
-export const stackOk = ps => { const up = ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers'); if (up.length < 3) return true;
-  const { Tops: b, Layers: m, Outer: o } = bySlot(ps), k = p => `${p.kind ?? ''} ${p.name ?? ''}`;
-  return up.length === 3 && !!(b && m && o) && !openShirt(b) && !/polo|button|oxford|collar|turtle|mock ?neck/i.test(k(b)) && !shirtish(o) && level(o) >= 3 && !/blazer/i.test(k(o))
-    && (shirtish(m) || level(m) === 2) && new Set(colored(up).map(p => colorName(p.color))).size <= 1; };
+// v5.77: three on top only the ways you wear it. v5.84 (your notes, 2026-11-29): narrower, since your own looks almost never stack three,
+// and when they do it's tee, flannel, jacket. So: a plain tee, then a flannel or overshirt, then a jacket or coat. No jersey or collared
+// shirt as the base, no hoodie or knit in the middle (a hoodie with a shirt over it), no track jacket, windbreaker or blazer on top,
+// one color at most across the three. Two on top: no jersey or button-up under a flannel (two shirts, a jersey in a flannel).
+const notBase = p => openShirt(p) || /polo|button|oxford|collar|turtle|mock ?neck|jersey/i.test(kn(p));
+const outerOk = p => p.cat === 'Layers' && !shirtish(p) && level(p) >= 3 && !/blazer|track|windbreaker|anorak/i.test(kn(p));
+export const stackOk = ps => { const up = ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers'), base = up.find(p => p.cat === 'Tops');
+  if (up.length === 2) return !(base && /jersey/i.test(kn(base)) || base && openShirt(base)) || !up.some(p => p !== base && shirtish(p));
+  if (up.length < 3) return true;
+  const { Tops: b, Layers: m, Outer: o } = bySlot(ps);
+  return up.length === 3 && !!(b && m && o) && !notBase(b) && shirtish(m) && outerOk(o)
+    && new Set(colored(up).map(p => colorName(p.color))).size <= 1; };
 // v5.77 moods, more in v5.79. calm: one color at most, no all-over print. bold: a strong color, a print, or an opposite-colors look.
 // tonal: one color family. cozy: something soft (knit, hoodie, fleece, sweats). sharp: dressier than usual. sporty: athletic pieces.
 export const MOODS = { calm: 'calm', bold: 'stand out', tonal: 'tonal', cozy: 'cozy', sharp: 'sharp', sporty: 'sporty' };
@@ -727,15 +738,18 @@ export const moodOf = o => ['sporty', 'sharp', 'tonal', 'bold', 'cozy', 'calm'].
 // v5.77: no piece of clothing on two cards in a row (the same jacket back to back). Best effort: a later card moves up.
 const spread = d => { for (let k = 1; k < d.length; k++) { const near = o => o.items.some(p => p.cat !== 'Accessories' && d[k - 1].items.includes(p));
   if (!near(d[k])) continue; const j = d.findIndex((o, i) => i > k && !near(o)); if (j > 0) [d[k], d[j]] = [d[j], d[k]]; } return d; };
-export function today(items, { t = null, rain = false, season = null, twoShirts = false, patternDay = null, occasion = null, occDress = null, n = 5, rand = Math.random, skip = [], recent = null, like = null, alone = false, wind = false, fresh = null, mood = null, favs = null, pin = null, colls = null } = {}) {
+export function today(items, { t = null, rain = false, season = null, twoShirts = false, patternDay = null, occasion = null, occDress = null, n = 5, rand = Math.random, skip = [], recent = null, like = null, alone = false, wind = false, fresh = null, mood = null, favs = null, pin = null, colls = null, shown = null } = {}) {
   // wind: a windy day leans toward a layer and a shell. fresh: ids you haven't worn in weeks, nudged up so the whole closet gets used
   // skip: what you wore lately (the app sends 4 days). Tops and light layers rest; jackets, coats, pants and shoes can repeat.
   if (OCCASIONS[occasion]?.dress >= 1.5) items = items.map(p => p.rate < 0 ? { ...p, rate: 0 } : p); // dressing up: pieces saved for special occasions come back
-  const pool = forWeather(items, t, rain, season).filter(p => !(skip.includes(p.id) && (p.cat === 'Tops' || p.cat === 'Layers' && warmth(p) < 3))), cold = t != null && t < 12 && pool.some(p => p.cat === 'Layers');
+  const wx = forWeather(items, t, rain, season).filter(p => !(skip.includes(p.id) && (p.cat === 'Tops' || p.cat === 'Layers' && warmth(p) < 3)));
+  // shown (v5.84): tops and layers from the decks you shuffled past today sit out, while enough are left (a pinned piece never does)
+  const unseen = shown?.size ? wx.filter(p => !(shown.has(p.id) && (p.cat === 'Tops' || p.cat === 'Layers') && p.id !== pin?.id)) : wx;
+  const pool = unseen.filter(p => p.cat === 'Tops').length >= n && unseen.filter(p => p.cat === 'Layers').length >= Math.min(6, wx.filter(p => p.cat === 'Layers').length) ? unseen : wx, cold = t != null && t < 12 && pool.some(p => p.cat === 'Layers');
   const [lo, hi] = warmthFor(t), coat = t != null && t < 5 && pool.some(p => warmth(p) >= 5);
   // pin (v5.79): a piece you said you're wearing today; every card is built around it (if the weather allows it)
   const anchor = pin && pool.find(p => p.id === pin.id);
-  const gen = { rand, maxUse: 3, alone, noDress: !!OCCASIONS[occasion], layerOdds: cold ? 1 : wind && !(t >= 20) ? 0.85 : t != null && t >= 24 ? 0.15 : 0.5, layer2Odds: t == null ? 0 : t < 5 ? 0.6 : t < 12 ? 0.25 : 0 };
+  const gen = { stack3: true, rand, maxUse: 3, alone, noDress: !!OCCASIONS[occasion], layerOdds: cold ? 1 : wind && !(t >= 20) ? 0.85 : t != null && t >= 24 ? 0.15 : 0.5, layer2Odds: t == null ? 0 : t < 5 ? 0.6 : t < 12 ? 0.25 : 0 };
   const fine = o => (!cold || o.items.some(p => p.cat === 'Layers')) && !recent?.has(o.key) && stackOk(o.items) && (!anchor || o.items.includes(anchor));
   // v5.83 colls: your collections (lists of ids), when Today runs on all clothes. A collection is pieces you'd wear together, and decks
   // built across them mixed worlds (a blazer with camo cargos): only 34% of cards stayed inside one. Now every card comes from one of them,
@@ -751,12 +765,16 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
     if (list.length < n * 2) list = []; }
   if (!list.length) list = collect(pool, { ...gen, anchor }, VISIBLE(), 30).filter(fine);
   // warm enough (v5.73): below 12° enough warmth stacked up. Only when enough looks are left.
-  const warmOk = list.filter(o => lookWarmth(o.items) >= lo);
-  if (warmOk.length >= Math.min(n, list.length / 3)) list = warmOk;
+  // v5.84: fewer stacks count now (no hoodie under a jacket), so too few may be warm enough: then almost warm enough (tee + coat at -5°) before light ones
+  const enough = l => l.length >= Math.min(n, list.length / 3), warmOk = list.filter(o => lookWarmth(o.items) >= lo), warmish = list.filter(o => lookWarmth(o.items) >= lo - 0.5);
+  if (enough(warmOk)) list = warmOk; else if (enough(warmish)) list = warmish;
   // below 5° a coat is a nudge, not a must (v5.76): your one coat was in all 12 cards; tee + hoodie + jacket is warm enough too
   const temp = o => { const w = lookWarmth(o.items); return (w < lo ? -(lo - w) : w > hi ? -0.7 * (w - hi) : 0) + (coat && o.items.some(p => warmth(p) >= 5) ? 0.6 : 0); };
+  // shown (v5.84): clothes on the decks you shuffled past today. 69% of a shuffled deck was clothes you'd just seen, so Shuffle felt
+  // like the same outfits again; each one seen costs a little now, so new pieces come up first.
+  const seenPen = o => shown?.size ? Math.min(2.4, o.items.filter(p => p.cat !== 'Accessories' && shown.has(p.id)).length * 0.6) : 0;
   // a new top every card; pants, shoes, a layer, the same cap or chain at most twice each.
-  let twoPrints = (patternDay ?? rand() < 0.35) ? 0 : 1; const res = varied(list.map(o => ({ ...o, score: o.score + occasionFit(o.items, occasion, occDress) + likeness(o.items, like) + (rain || wind ? Math.min(1, o.items.filter(rainy).length * 0.5) : 0) - (rain ? o.items.reduce((x, p) => x + wetBad(p), 0) : 0) + temp(o) + moodFit(o, mood) + (fresh ? Math.min(0.6, o.items.filter(p => fresh.has(p.id)).length * 0.3) : 0) + rand() * 0.5 })), n, { Tops: 1, Layers: 2, Bottoms: 2, Shoes: 2, Accessories: 2 }, pool); // a layer on at most 2 cards: one favorite jacket can't crowd out the rest (varied() lifts it when you own few)
+  let twoPrints = (patternDay ?? rand() < 0.35) ? 0 : 1; const res = varied(list.map(o => ({ ...o, score: o.score + occasionFit(o.items, occasion, occDress) + likeness(o.items, like) + (rain || wind ? Math.min(1, o.items.filter(rainy).length * 0.5) : 0) - (rain ? o.items.reduce((x, p) => x + wetBad(p), 0) : 0) + temp(o) + moodFit(o, mood) + (fresh ? Math.min(0.6, o.items.filter(p => fresh.has(p.id)).length * 0.3) : 0) + rand() * 0.5 - seenPen(o) })), n, { Tops: 1, Layers: 2, Bottoms: 2, Shoes: 2, Accessories: 2 }, pool); // a layer on at most 2 cards: one favorite jacket can't crowd out the rest (varied() lifts it when you own few)
   // Two shirts: now and then a button-up goes open over the tee (tee + denim shirt + jacket). Never on hot days, each shirt once.
   if (twoShirts && !(t >= 22)) { const used = new Set(); // only if you turned it on: at most one card per deck gets a button-up open over the tee
     for (const o of res) { if (used.size || rand() > 0.3 || o.items.some(openShirt) || o.items.filter(p => p.cat === 'Layers').length > 1 || !o.items.some(p => p.cat === 'Tops')) continue;

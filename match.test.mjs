@@ -677,7 +677,11 @@ console.log('edges ok');
   assert.ok(!m.proportion([tee, flan, wj, pants, kicks]).veto, 'tee + flannel + work jacket is fine');
   assert.ok(m.proportion([tee, hood, sw2, pants, kicks]).veto, 'hoodie + sweater is too bulky');
   // Today only stacks three the ways you wear it: no polo or button-up under, no flannel over a hoodie
-  assert.ok(m.stackOk([tee, flan, wj, pants]) && m.stackOk([tee, hood, wj, pants]), 'tee + flannel or hoodie + jacket');
+  assert.ok(m.stackOk([tee, flan, wj, pants]), 'tee + flannel + jacket');
+  // v5.84 (your notes): no hoodie with something over it in a stack, no jersey as the base, no track jacket on top; no jersey or button-up under a flannel
+  const jer = mk('je', 'Tops', 'jersey', '#2c2e31'), trk = mk('tr', 'Layers', 'track jacket', '#312e33'), bu = mk('bu', 'Tops', 'button-up shirt', '#e7ecf5');
+  assert.ok(!m.stackOk([tee, hood, wj, pants]) && !m.stackOk([jer, flan, wj, pants]) && !m.stackOk([tee, flan, trk, pants]), 'only tee + flannel + jacket stacks');
+  assert.ok(!m.stackOk([jer, flan, pants]) && !m.stackOk([bu, flan, pants]) && m.stackOk([jer, wj, pants]) && m.stackOk([tee, flan, pants]), 'no jersey or button-up under a flannel');
   assert.ok(!m.stackOk([polo, qz, wj, pants]) && !m.stackOk([mk('cs', 'Tops', 'short sleeve button-up', '#3f7a52'), qz, wj, pants]) && !m.stackOk([tee, hood, flan, pants]), 'no collar under a stack, no flannel over a hoodie');
   // the same jacket never lands on two cards in a row; moods move the deck
   const d2 = m.today([...many, pants, mk('p2', 'Bottoms', 'cargo pants', '#1b1a19'), mk('p3', 'Bottoms', 'chinos', '#c7af8d'), kicks, boots], { t: 8, n: 12, rand: m.seeded(9) }), L = o => o.items.filter(p => p.cat === 'Layers');
@@ -689,4 +693,8 @@ console.log('edges ok');
   const p2 = mk('p2', 'Bottoms', 'cargo pants', '#1b1a19'), p3 = mk('p3', 'Bottoms', 'chinos', '#c7af8d'), ca = [...many.map(p => p.id), 'p2', boots.id], cb = [...many.map(p => p.id), 'p3', kicks.id];
   const dc = m.today([...many, pants, p2, p3, kicks, boots], { t: 15, n: 4, rand: m.seeded(5), colls: [ca, cb] }), inC = o => [ca, cb].some(c => o.items.every(p => p === pants || c.includes(p.id)));
   assert.ok(dc.length && dc.every(inC), 'every card inside one collection');
+  // v5.84: after a shuffle, the tops you just saw sit out (while enough are left)
+  const big = [...many, ...many.map(p => ({ ...p, id: p.id + 'b' })), pants, p2, p3, kicks, boots], d1 = m.today(big, { t: 15, n: 4, rand: m.seeded(2) });
+  const seenT = new Set(d1.flatMap(o => o.items.map(p => p.id))), d3 = m.today(big, { t: 15, n: 4, rand: m.seeded(3), shown: seenT });
+  assert.ok(d3.length && d3.every(o => !o.items.some(p => p.cat === 'Tops' && seenT.has(p.id))), 'shuffle brings new tops');
   console.log('logic v2 ok'); }

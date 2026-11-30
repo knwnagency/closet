@@ -1,2 +1,2 @@
-2026.11.29 · v5.83
-Today on all clothes now builds every outfit from inside one of your collections, the way it does when you open a collection. No more mixing a blazer with camo cargos.
+2026.11.29 · v5.84
+Layers the way you wear them: three only as tee, flannel, jacket. No hoodie under a shirt, no jersey under a flannel. Shuffle now brings new tops and jackets every time.
