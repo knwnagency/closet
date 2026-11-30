@@ -1,2 +1,2 @@
-2026.11.29 · v5.89
-The new Already icon (the hanger is the A, the check is what you already own) and a quick launch animation. The bottom menu no longer slides off the screen.
+2026.11.29 · v5.90
+Today shows your first outfit without scrolling. Save backup says when it is packing (or if it fails). Ask Claude in Settings opens the new chat.

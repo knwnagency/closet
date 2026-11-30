@@ -829,3 +829,4 @@
 @keyframes splashdraw { to { stroke-dashoffset: 0; } }
 @keyframes splashout { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { #splash path { animation: none; stroke-dashoffset: 0; } #splash { animation-delay: .35s; } }
+.capbar small { display: block; opacity: .8; font-size: 12px; margin-top: 2px; }
