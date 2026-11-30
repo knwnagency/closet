@@ -811,3 +811,13 @@
 /* v5.87: the first Today card, and each card's colors at a glance */
 .dcard .dtop .tag.best, .tag.best { background: var(--ink); color: var(--bg); box-shadow: none; }
 .cstrip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; } .cstrip i { width: 16px; height: 16px; border-radius: 50%; margin-left: -4px; box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1px rgb(0 0 0 / .12); } .cstrip i:first-child { margin-left: 0; }
+/* v5.87 Ask Claude: a short thread, your messages on the right, outfit cards inline */
+.ask .thread { display: grid; gap: 10px; max-height: 46dvh; overflow-y: auto; margin: 0 0 12px; overscroll-behavior: contain; }
+.cmsg { padding: 10px 12px; border-radius: 16px; font-size: 15px; line-height: 1.45; max-width: 92%; overflow-wrap: anywhere; }
+.cmsg.me { justify-self: end; background: var(--ink); color: var(--bg); border-bottom-right-radius: 6px; }
+.cmsg.ai { justify-self: start; background: var(--s1); border-bottom-left-radius: 6px; } .cmsg.err { color: var(--muted); }
+.clook { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; margin: 8px 0; padding: 6px; border-radius: 14px; background: var(--bg); text-align: left; font-size: 13px; color: var(--muted); }
+.clook .flat { width: 84px; } .askqs { margin: 0 0 10px; }
+.askform { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-bottom: 10px; }
+.askform textarea { min-height: 44px; resize: none; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--hair); background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
+.askkey { margin-top: 12px; } .askkey summary { min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }

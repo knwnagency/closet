@@ -42,7 +42,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.11.29 · v5.87'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.11.29 · v5.88'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1065,7 +1065,7 @@ const vibeOf = (o, used) => { const c = combo(o.items.filter(p => p.cat !== 'Sho
 const moreWays = () => `<article class="dcard slide moreways"><div class="dtop"><span class="mono">more ways to get dressed</span></div>
   <div class="ways">${[S.src && ['', 'Fresh picks', 'new combos for today'], S.src !== 'saved' && ['saved', 'Your favorites', 'looks you kept'], S.src !== 'worn' && ['worn', 'Recently worn', 'wear one again']].filter(Boolean).map(([k, l, d]) => `<button data-src="${k}"><b>${l}</b><span>${d}</span></button>`).join('')}
     <button data-action="surprise"><b>Surprise me</b><span>a mood you didn't pick</span></button><button data-go="build"><b>Build your own</b><span>pick piece by piece</span></button><button data-action="addinspo"><b>From a pic</b><span>match an inspo photo</span></button></div>
-  <span class="mono">ask Claude</span><div class="tags">${["What to wear today", "What's missing from my closet", 'Pack a 3-day trip', 'Dinner outfits'].map(q => `<button class="tag o" data-askclaude="${esc(q)}">${esc(q)}</button>`).join('')}</div></article>`;
+  <span class="mono">ask Claude</span><div class="tags"><button class="tag" data-askclaude="">${claudeKey() ? 'Chat with your stylist' : 'Ask a question'}</button>${["What to wear today", "What's missing from my closet", 'Pack a 3-day trip', 'Dinner outfits'].map(q => `<button class="tag o" data-askclaude="${esc(q)}">${esc(q)}</button>`).join('')}</div></article>`;
 // "Not for me" on a Today look: say what's off, and each answer changes one thing the picker uses.
 // Not for me: tap every reason that fits, pick as many pieces or colors as you need, then Save. Each reason teaches its own thing.
 const OFF = [['piece', "I don't wear these", 'Which ones?'], ['pair', "These don't go together", 'Pick 2 or more'], ['colors', "The colors don't work", 'Pick 2 or more colors'], ['busy', 'Too busy'], ['dressy', 'Too dressy'], ['sporty', 'Too sporty'], ['cold', 'Too cold for today'], ['warm', 'Too warm for today'], ['layers', 'The layers are wrong'], ['again', 'Same jacket again'], ['today', 'Just not today']];
@@ -2559,9 +2559,19 @@ async function shareBackup() {
   catch (e) { if (e.name !== 'AbortError') { download(S.backupFile); sheet.close(); await backedUp(); } }
 }
 // Copy the closet + your style rules as text, to paste into Claude on any device (the phone app included).
+// The closet as text for Claude: pieces, collections, saved looks, notes, wishlist and style rules. ids: each piece gets a short code
+// ([p12]) so the in-app chat can answer with outfits the app can show as cards. Returns { text, idx } (code → piece).
+function closetBrief(ids = false) {
+  const idx = new Map(); S.items.forEach((it, n) => idx.set(`p${n + 1}`, it)); const code = new Map([...idx].map(([k, it]) => [it.id, k]));
+  const line = i => `- ${ids ? `[${code.get(i.id)}] ` : ''}${i.name} · ${i.cat}${i.kind ? ` (${i.kind})` : ''} · ${isMetal(i) ? metalOf(i) : colorName(i.color)} · ${i.cat === 'Accessories' ? '' : (FITS[i.cat] ?? FITS.default)[i.fit ?? 1] + ' · '}${[].concat(i.vibe ?? []).join('/')}${i.wears ? ` · worn ${i.wears}x` : ''}${i.dirty ? ' · IN LAUNDRY' : ''}`;
+  return { idx, text: briefText(line) }; }
 async function copyForClaude(ask = '') {
-  const line = i => `- ${i.name} · ${i.cat}${i.kind ? ` (${i.kind})` : ''} · ${colorName(i.color)} · ${i.cat === 'Accessories' ? '' : (FITS[i.cat] ?? FITS.default)[i.fit ?? 1] + ' · '}${[].concat(i.vibe ?? []).join('/')}${i.wears ? ` · worn ${i.wears}x` : ''}${i.dirty ? ' · IN LAUNDRY' : ''}`;
-  const text = `${ask ? `${ask}\n\n` : ''}Help me pick outfits from my closet. Only use pieces listed here. Follow my style rules below, and explain each pick in a few words.
+  const text = `${ask ? `${ask}\n\n` : ''}${closetBrief().text}`;
+  try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into Claude'); }
+  catch { showSheet(`<div class="pad"><div class="pickhead"><h2>Copy this</h2>${closeBtn}</div><textarea class="copybox" readonly>${esc(text)}</textarea></div>`); sheet.querySelector('textarea').select(); }
+}
+function briefText(line) {
+  return `Help me pick outfits from my closet. Only use pieces listed here. Follow my style rules below, and explain each pick in a few words.
 
 MY CLOSET (${S.items.length} pieces)
 ${CATS.map(c => S.items.filter(i => i.cat === c).map(line).join('\n')).filter(Boolean).join('\n')}
@@ -2579,8 +2589,81 @@ ${S.wish.some(w => !w.got) ? `ON MY WISHLIST\n${S.wish.filter(w => !w.got).map(w
 - Jeans pairings: ${Object.values(JEANS).filter((v, i, a) => a.findIndex(x => x[0] === v[0]) === i).map(([n, w]) => `${n}: ${w.replace(/\+/g, ',').replace('lightblue', 'light blue')}`).join('; ')}
 - Pants pairings: ${Object.values(TROUSERS).filter((v, i, a) => a.findIndex(x => x[0] === v[0]) === i).map(([n, w]) => `${n}: ${w.replace(/\+/g, ',').replace('lightblue', 'light blue')}`).join('; ')}
 - Color combos I like: ${COMBOS.map(c => c.replace(/\s*\+\s*/g, ' + ')).join('; ').replace(/lightblue/g, 'light blue').replace(/anyblue/g, 'any blue')}`;
-  try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into Claude'); }
-  catch { showSheet(`<div class="pad"><div class="pickhead"><h2>Copy this</h2>${closeBtn}</div><textarea class="copybox" readonly>${esc(text)}</textarea></div>`); sheet.querySelector('textarea').select(); }
+}
+// ---------- Ask Claude (v5.87) ----------
+// Two ways to ask. Free: opens the Claude app or claude.ai with the question and a compact closet already filled in (the full list is
+// too long for a link; then it also goes on the clipboard). With your own API key: a chat right here that knows the whole closet and
+// answers with outfit cards. The key lives only in this browser's localStorage: never in backups, sync or the closet database.
+const claudeKey = () => { try { return localStorage.getItem('claudeKey') || ''; } catch { return ''; } };
+const claudeModel = () => { try { return localStorage.getItem('claudeModel') || 'claude-opus-5-5'; } catch { return 'claude-opus-5-5'; } };
+// rough cost with a ~9k-token closet: Opus about 5¢ for the first question, 1-2¢ for each follow-up while the closet stays cached (5 min)
+const CHAT_MODELS = [['claude-opus-5-5', 'Claude Opus 5.5 · best answers · about 5¢ first, 1-2¢ after'], ['claude-haiku-5-5', 'Claude Haiku 5.5 · quick · well under 1¢']];
+let anthropicMod = null; const loadAnthropic = () => anthropicMod ??= import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.8.0/+esm').catch(e => { anthropicMod = null; throw e; });
+const todayLine = () => { const w = weatherNow(); return `Today is ${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}${w ? `, ${tempText(w.air ?? w.t)} (feels ${tempText(w.t)})${WX[w.code] ? `, ${WX[w.code].toLowerCase()}` : ''}` : ''}${S.occ ? `. Plans: ${OCCASIONS[S.occ]?.label ?? S.occ}` : ''}.`; };
+const CHAT_RULES = `You're the user's personal stylist, chatting inside their wardrobe app. Keep answers short: a few lines, plain words, no em dashes.
+When you suggest an outfit, put it on its own line exactly like this: OUTFIT: p12 + p40 + p7 + p3 (the codes from the closet list: top, any layers, pants, shoes, then accessories). Follow it with one short line on why it works.
+Only use pieces from the list, and skip anything marked IN LAUNDRY. If they ask what to buy, name the piece and color; don't make up pieces they own.`;
+// A short closet for a link: names and colors by category, plus the core rules
+const compactBrief = () => `${CATS.map(c => { const xs = S.items.filter(i => i.cat === c && !i.dirty); return xs.length ? `${c}: ${xs.map(i => `${i.name} (${isMetal(i) ? metalOf(i) : colorName(i.color)})`).join(', ')}` : ''; }).filter(Boolean).join('\n')}
+My rules: two layers on top usually; three only as tee, flannel or denim jacket, then a work or bomber jacket. Wide pants with chunky sneakers, boots or loafers. The cap is the pop color and repeats an outfit color. Earth tones and denim are my base.`;
+function openInClaude(q) {
+  const short = `${q}\n\n${todayLine()} Pick from my closet only.\n\n${compactBrief()}`, url = `https://claude.ai/new?q=${encodeURIComponent(short)}`;
+  if (url.length <= 15000) { window.open(url, '_blank'); return; }
+  navigator.clipboard?.writeText(`${q}\n\n${todayLine()}\n\n${closetBrief().text}`).catch(() => {});
+  window.open(`https://claude.ai/new?q=${encodeURIComponent(`${q}\n\n(My closet and style rules are on my clipboard. I'll paste them next.)`)}`, '_blank');
+  toast('Your closet is copied. Paste it in Claude after your question');
+}
+S.chat = [];
+const chatHtml = m => { if (m.role === 'user') return `<div class="cmsg me">${esc(m.text)}</div>`;
+  const looks = []; const body = esc(m.text || '…').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split('\n').map(l => { const o = l.match(/^OUTFIT:\s*(.+)$/i);
+    if (!o) return l; const ps = o[1].split(/[+,]/).map(x => S.chatIdx?.get(x.trim().replace(/[\[\]]/g, ''))).filter(Boolean); if (ps.length < 2) return l;
+    looks.push(ps); return `<button class="clook" data-chatbuild="${S.chat.indexOf(m)}|${looks.length - 1}" aria-label="Open this outfit in Build">${flat(ps)}<span>${esc(ps.map(p => p.name).join(' + '))} · open in Build</span></button>`; }).join('<br>');
+  m.looks = looks; return `<div class="cmsg ai${m.err ? ' err' : ''}">${body}</div>`; };
+const drawThread = () => { const t = sheet.querySelector('#thread'); if (!t) return; t.innerHTML = S.chat.map(chatHtml).join(''); t.scrollTop = t.scrollHeight; };
+async function askHere(q) {
+  const user = { role: 'user', text: q, send: `${todayLine()}\n\n${q}` }, msg = { role: 'assistant', text: '' }; S.chat.push(user, msg); drawThread();
+  let mod;
+  try {
+    mod = await loadAnthropic(); const Anthropic = mod.default, client = new Anthropic({ apiKey: claudeKey(), dangerouslyAllowBrowser: true });
+    const { idx, text } = closetBrief(true); S.chatIdx = idx;
+    // the closet goes in a cached system prompt, so follow-up questions read it at a fraction of the price
+    const model = claudeModel(), params = { model, max_tokens: 16000, output_config: { effort: 'low' }, system: [{ type: 'text', text: `${CHAT_RULES}\n\n${text}`, cache_control: { type: 'ephemeral' } }],
+      // a question that failed is left out together with its error, so turns keep alternating
+      messages: S.chat.slice(0, -1).filter((m, i, a) => !m.err && !a[i + 1]?.err).map(m => ({ role: m.role, content: m.role === 'user' ? m.send ?? m.text : m.text })) };
+    // Opus: if a safety check declines, the API retries on a fallback model by itself
+    const stream = model === 'claude-opus-5-5' ? client.beta.messages.stream({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }) : client.messages.stream(params);
+    let last = 0;
+    for await (const ev of stream) if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { msg.text += ev.delta.text; if (Date.now() - last > 120) { last = Date.now(); drawThread(); } }
+    const fin = await stream.finalMessage();
+    if (fin.stop_reason === 'refusal' && !msg.text) msg.text = "Claude couldn't answer that one. Try asking another way.";
+    if (fin.stop_reason === 'max_tokens') msg.text += '\n(cut short)';
+  } catch (e) { console.warn(e); msg.err = true; const A = mod?.default;
+    msg.text = A && e instanceof A.AuthenticationError ? "That API key didn't work. Check it below." : A && e instanceof A.PermissionDeniedError ? "This key can't use that model. Try the other model below."
+      : A && e instanceof A.RateLimitError ? 'Too many questions at once. Try again in a minute.' : A && e instanceof A.APIConnectionError ? 'No connection. Check your internet and try again.'
+      : A && e instanceof A.APIError ? `Claude had a problem (${e.status ?? 'error'}). Try again.` : "Couldn't reach Claude. Check your connection."; }
+  drawThread();
+}
+function openAsk(q = '') {
+  const key = claudeKey(), qs = ['What should I wear today?', "What's missing from my closet?", 'Pack a 3-day trip', 'A dinner outfit', 'Something bold'];
+  showSheet(`<div class="pad ask"><div class="pickhead"><div><div class="eyebrow">Ask Claude</div><h2>${key ? 'Your stylist' : 'Ask about your closet'}</h2></div>${closeBtn}</div>
+    ${key ? `<div class="thread" id="thread" aria-live="polite"></div>` : `<p class="sub">Your question opens in the Claude app with your closet and style rules filled in. To chat right here, add your own API key below.</p>`}
+    <div class="tags askqs">${qs.map(x => `<button type="button" class="tag o" data-askq="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <form id="askform" class="askform"><textarea name="q" rows="2" placeholder="Ask anything: what goes with my olive cargos?" aria-label="Your question">${esc(q)}</textarea>
+      <button class="btn" type="submit">${key ? 'Ask' : 'Open in Claude'}</button></form>
+    ${key ? '<button type="button" class="btn ghost sm" data-askopen>Ask in the Claude app instead</button>' : ''}
+    <details class="askkey"${key ? '' : ''}><summary>${key ? 'Chat settings' : 'Chat here with your own API key'}</summary>
+      <p class="help">Costs a little per message on your own Anthropic account (console.anthropic.com › API keys). The key stays on this phone only: not in backups or sync. Your closet list is sent to Anthropic with each question.</p>
+      <label class="cell"><span>API key</span><input name="ckey" type="password" autocomplete="off" placeholder="${key ? 'saved · paste to replace' : 'sk-ant-…'}"></label>
+      <label class="cell"><span>Model</span><select name="cmodel">${CHAT_MODELS.map(([v, l]) => `<option value="${v}" ${claudeModel() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <div class="row"><button type="button" class="btn ghost sm" data-ckeysave>Save</button>${key ? '<button type="button" class="btn ghost sm" data-ckeydel>Remove key</button>' : ''}</div></details></div>`);
+  drawThread();
+  const f = sheet.querySelector('#askform'); f.onsubmit = e => { e.preventDefault(); const v = f.q.value.trim(); if (!v) return; f.q.value = ''; claudeKey() ? askHere(v) : openInClaude(v); };
+  sheet.querySelectorAll('[data-askq]').forEach(b => b.onclick = () => { f.q.value = b.dataset.askq; f.requestSubmit(); });
+  sheet.querySelector('[data-askopen]')?.addEventListener('click', () => openInClaude(f.q.value.trim() || 'What should I wear today?'));
+  sheet.querySelector('[data-ckeysave]').onclick = () => { const k = sheet.querySelector('[name=ckey]').value.trim(), m = sheet.querySelector('[name=cmodel]').value;
+    try { if (k) localStorage.setItem('claudeKey', k); localStorage.setItem('claudeModel', m); } catch { toast("Couldn't save on this phone"); return; } toast(k ? 'Key saved on this phone' : 'Saved'); openAsk(f.q.value); };
+  sheet.querySelector('[data-ckeydel]')?.addEventListener('click', () => { try { localStorage.removeItem('claudeKey'); } catch {} S.chat = []; toast('Key removed'); openAsk(); });
+  if (q && key) { f.q.value = ''; askHere(q); }
 }
 // Restore = sync: merges a backup from this or another device, newer edit wins. Untrusted file: only well-formed records get in.
 async function importBackup(file) {
@@ -3063,7 +3146,8 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.action === 'sharebackup') shareBackup();
   else if (ds.action === 'exportnew') { S.backupSince = S.profile.lastBackup; try { await exportBackup(); } finally { S.backupSince = null; } }
   else if (ds.action === 'copyclaude') copyForClaude();
-  else if (ds.askclaude) copyForClaude(ds.askclaude);
+  else if (ds.askclaude != null) openAsk(ds.askclaude);
+  else if (ds.chatbuild) { const [mi, li] = ds.chatbuild.split('|').map(Number), ps = S.chat[mi]?.looks?.[li]; if (ps) { sheet.close(); startBuild(ps); } }
   else if (ds.angleadd) { angling = ds.angleadd; angleInput.click(); }
   else if (ds.anglezoom) { const lb = document.createElement('dialog'); lb.className = 'lightbox'; lb.innerHTML = `<img src="${t.querySelector('img').src}" alt="">`; document.body.append(lb); lb.onclick = () => { lb.close(); lb.remove(); }; lb.showModal(); }
   else if (ds.angledel) { if (!t.classList.contains('armed')) { t.classList.add('armed'); t.textContent = 'Remove?'; return; }

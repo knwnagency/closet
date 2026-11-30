@@ -1,2 +1,2 @@
-2026.11.29 · v5.87
-Silver and gold for jewelry, and materials that fit belts, chains and caps. Every piece now fills its tile evenly. Plus: Rest it today, Back after Shuffle, best bet, colors on each card, and smarter layering and cap matching.
+2026.11.29 · v5.88
+Ask Claude: type a question and it opens in the Claude app with your closet filled in. Or add your own API key to chat right in the app, with outfits you can open in Build.
