@@ -2,7 +2,7 @@
 // The model leaves a see-through haze on flat tables and keeps rulers, tags, bags and specks.
 //  1. haze goes (alpha below `cut`)
 //  2. only the `pieces` biggest blobs survive, and only if at least `keep` × the biggest (a pair of shoes = 2, a tee = 1)
-//  3. small enclosed holes (a light logo the model read as table) are filled — not on open pieces like chains
+//  3. small enclosed holes (a light logo the model read as table) are filled, unless they're the table's own color. Not on open pieces like chains
 //  4. thin strips glued to the piece (a ruler touching a sneaker) are trimmed by a round opening;
 //     skipped when it would eat a lot of the piece, because then the piece itself is thin (a chain) or lacy.
 //  5. edges get a 1px inward feather so they don't stair-step
@@ -11,7 +11,8 @@ export function cleanAlpha(d, w, h, { cut = 128, keep = 0.25, trim = 0.025, piec
   const n = w * h, m = new Uint8Array(n);
   for (let p = 0; p < n; p++) m[p] = d[p * 4 + 3] >= cut;
   let mask = bigBlobs(m, w, h, keep, pieces);
-  if (fill) fillHoles(mask, w, h, 0.05); // first: an unsure model leaves lace (a cap brim) that the trim would chew up
+  // first: an unsure model leaves lace (a cap brim) that the trim would chew up
+  if (fill) fillHoles(mask, w, h, 0.05, d, bgColor(d, m));
   const r = Math.round(trim * Math.max(w, h));
   if (r > 0) {
     const core = bigBlobs(dist(mask, w, h, true).map(v => v > r), w, h, keep, pieces);
@@ -56,12 +57,24 @@ function bigBlobs(m, w, h, keep, pieces) {
   return Uint8Array.from(lab, l => ok.has(l));
 }
 
+// Mean color of what the model cut away (the table or sheet), or null when there's too little to tell.
+function bgColor(d, m) {
+  const s = [0, 0, 0]; let n = 0;
+  for (let p = 0; p < m.length; p++) if (!m[p]) { s[0] += d[p * 4]; s[1] += d[p * 4 + 1]; s[2] += d[p * 4 + 2]; n++; }
+  return n < 20 ? null : s.map(v => v / n);
+}
+
 // Background pockets that don't touch the frame and are smaller than `max` × the piece become piece.
-function fillHoles(mask, w, h, max) {
-  const { lab, areas } = blobs(mask, w, h, 0), edge = new Set(), area = sum(mask);
+// Not when the pocket is the table color (the gap between an arm and the body): that one is real background and stays clear.
+function fillHoles(mask, w, h, max, d, bg) {
+  const { lab, areas } = blobs(mask, w, h, 0), edge = new Set(), area = sum(mask), cols = new Map();
   for (let x = 0; x < w; x++) edge.add(lab[x]).add(lab[(h - 1) * w + x]);
   for (let y = 0; y < h; y++) edge.add(lab[y * w]).add(lab[y * w + w - 1]);
-  for (let p = 0; p < w * h; p++) if (lab[p] && !edge.has(lab[p]) && areas[lab[p]] < area * max) mask[p] = 1;
+  for (let p = 0; p < w * h; p++) { const l = lab[p]; if (!l || edge.has(l)) continue; const c = cols.get(l) ?? [0, 0, 0, 0]; c[0] += d[p * 4]; c[1] += d[p * 4 + 1]; c[2] += d[p * 4 + 2]; c[3] += d[p * 4 + 3]; cols.set(l, c); }
+  // A white logo on a white sheet is table-colored too, but the model is unsure there (some alpha left); a real gap it clears to ~0.
+  const tableColored = l => { const c = cols.get(l), a = areas[l]; return bg && c[3] / a < 12 && c.slice(0, 3).reduce((t, v, i) => t + Math.abs(v / a - bg[i]), 0) < 60; };
+  const fill = new Set([...cols.keys()].filter(l => areas[l] < area * max && !tableColored(l)));
+  for (let p = 0; p < w * h; p++) if (fill.has(lab[p])) mask[p] = 1;
 }
 
 // Chamfer (3-4) distance, in pixels, to the nearest pixel that is `toOff` ? off : on. Near-round, unlike a square window.

@@ -145,7 +145,9 @@ assert.deepEqual(bs.filter(b => b.done).map(b => b.id), ['first', 'streak3'], 'f
 }
 { // hole fill: a light logo the model read as table gets filled; a chain's open links don't
   const w = 40, h = 40, mk = () => { const d = new Uint8ClampedArray(w * h * 4); for (let y = 5; y < 35; y++) for (let x = 5; x < 35; x++) if (!(x >= 18 && x < 22 && y >= 18 && y < 22)) d[(y * w + x) * 4 + 3] = 255; return d; };
-  const d = mk(); cleanAlpha(d, w, h, { trim: 0 }); assert.equal(d[(20 * w + 20) * 4 + 3], 255, 'hole filled');
+  const logo = () => { const d = mk(); for (let y = 18; y < 22; y++) for (let x = 18; x < 22; x++) d.fill(230, (y * w + x) * 4, (y * w + x) * 4 + 3); return d; };
+  const d = logo(); cleanAlpha(d, w, h, { trim: 0 }); assert.equal(d[(20 * w + 20) * 4 + 3], 255, 'hole filled');
+  const gap = mk(); cleanAlpha(gap, w, h, { trim: 0 }); assert.equal(gap[(20 * w + 20) * 4 + 3], 0, 'a hole the table color (gap under an arm) stays clear');
   const c = mk(); cleanAlpha(c, w, h, { trim: 0, fill: false }); assert.equal(c[(20 * w + 20) * 4 + 3], 0, 'fill off for chains');
 }
 { // 30x20 (trim radius 1): a ruler glued to the piece gets trimmed; a thin chain is left alone

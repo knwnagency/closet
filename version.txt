@@ -1,2 +1,2 @@
-2026.11.27 · v5.81
-The bottom menu stays at the bottom: a new fix built from the numbers your phone showed. The yellow line is gone.
+2026.11.29 · v5.82
+Cutouts are clear again: no more black patches inside chains or under arms. Pieces cut before this can be fixed with Remove background on the piece.
