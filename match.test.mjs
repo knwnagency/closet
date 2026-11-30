@@ -731,7 +731,11 @@ console.log('edges ok');
   assert.ok(d2.every((o, k) => !k || !L(o).some(p => d2[k - 1].items.includes(p))), 'no layer back to back');
   // a favorite comes back as a riff: its top half, new pants or shoes
   const fv = m.today([...many, pants, mk('p2', 'Bottoms', 'cargo pants', '#1b1a19'), mk('p3', 'Bottoms', 'chinos', '#c7af8d'), kicks, boots], { t: 15, n: 12, rand: m.seeded(9), favs: [[many[0], many[1], pants, kicks]] });
-  assert.ok(fv.some(o => o.items.includes(many[0]) && o.items.includes(many[1]) && o.note?.startsWith('A favorite')), 'a favorite riff is in the deck');
+  // v5.91: a favorite comes back as saved (proven, first card) when today allows it, else as a riff with new pants and shoes
+  assert.ok(fv.some(o => o.items.includes(many[0]) && o.items.includes(many[1]) && (o.note?.startsWith('A favorite') || o.proven)), 'a favorite comes back');
+  assert.ok(fv[0].proven && fv[0].items.length === 4, 'a proven look opens the deck');
+  const fv2 = m.today([...many, pants, mk('p2', 'Bottoms', 'cargo pants', '#1b1a19'), mk('p3', 'Bottoms', 'chinos', '#c7af8d'), kicks, boots], { t: 15, n: 12, rand: m.seeded(9), favs: [[many[0], many[1], pants, kicks]], recent: new Set([[many[0], many[1], pants, kicks].map(p => p.id).sort().join()]) });
+  assert.ok(!fv2.some(o => o.proven), 'a look worn in the last 2 weeks waits');
   // v5.83: on all clothes, every card stays inside one of your collections (cargos + boots never meet chinos + sneakers); a piece in none fits any
   const p2 = mk('p2', 'Bottoms', 'cargo pants', '#1b1a19'), p3 = mk('p3', 'Bottoms', 'chinos', '#c7af8d'), ca = [...many.map(p => p.id), 'p2', boots.id], cb = [...many.map(p => p.id), 'p3', kicks.id];
   const dc = m.today([...many, pants, p2, p3, kicks, boots], { t: 15, n: 4, rand: m.seeded(5), colls: [ca, cb] }), inC = o => [ca, cb].some(c => o.items.every(p => p === pants || c.includes(p.id)));

@@ -438,10 +438,13 @@ let TASTE = { pair: new Map(), nope: new Set(), good: [], avoid: [], hair: null,
 // trusted: looks you wore twice or marked a hit; no rule can block them. shapes: the fit shape of hits that worked because of the fit.
 // pins: [hex, name] pairs you picked on a piece.
 const W = x => Array.isArray(x) ? [x, 1] : [x.ids ?? [], x.w ?? 1];
-export function setTaste({ liked = [], worn = [], nope = [], good = [], avoid = [], hair = null, likedColors = [], likedKinds = [], never = [], colorNo = [], dressBias = 0, busyBias = 0, shirtStack = false, skipped = [], trusted = [], shapes = [], pins = [], stacks = [], noStacks = [] } = {}) {
+export function setTaste({ liked = [], worn = [], nope = [], good = [], avoid = [], hair = null, likedColors = [], likedKinds = [], never = [], colorNo = [], dressBias = 0, busyBias = 0, shirtStack = false, skipped = [], trusted = [], shapes = [], pins = [], stacks = [], noStacks = [], colls = [] } = {}) {
   PINS.clear(); for (const [h, n] of pins) PINS.set(h, n); isNeutral.memo?.clear();
   const pair = new Map(), bump = (ids, w) => { for (const [a, b] of pairs([...ids].sort())) pair.set(a + '|' + b, (pair.get(a + '|' + b) ?? 0) + w); };
-  liked.forEach(x => { const [ids, w] = W(x); bump(ids, w); }); worn.forEach(x => { const [ids, w] = W(x); bump(ids, 0.5 * w); }); nope.forEach(ids => bump(ids, -1)); skipped.forEach(ids => bump(ids, -0.25)); // swiped past: a nudge, not a no
+  // v5.91: what you wore is the strongest evidence there is (0.5 → 0.8 of a saved look)
+  liked.forEach(x => { const [ids, w] = W(x); bump(ids, w); }); worn.forEach(x => { const [ids, w] = W(x); bump(ids, 0.8 * w); });
+  // v5.91: pieces you put in the same collection go together a little. A small collection says more than a big one (golf vs streetwear).
+  for (const ids of colls) if (ids?.length > 1) { const w = Math.min(0.25, 8 / ids.length); for (const [a, b] of pairs([...new Set(ids)].sort())) pair.set(a + '|' + b, (pair.get(a + '|' + b) ?? 0) + w); } nope.forEach(ids => bump(ids, -1)); skipped.forEach(ids => bump(ids, -0.25)); // swiped past: a nudge, not a no
   const cpair = new Map(), tpair = new Map(); // color pairs you keep choosing (black + olive), and type:color pairs (black hoodie + olive cargos)
   for (const x of likedColors) { const [ns, w] = W(x); for (const [a, b] of pairs([...new Set(ns)].sort())) cpair.set(a + '|' + b, (cpair.get(a + '|' + b) ?? 0) + w); }
   for (const x of likedKinds) { const [ks, w] = W(x); for (const [a, b] of pairs([...new Set(ks)].sort())) tpair.set(a + '|' + b, (tpair.get(a + '|' + b) ?? 0) + w); }
@@ -466,7 +469,8 @@ const taste = (ps, noDress = false) => {
   const cs = pairs([...new Set(ps.filter(p => p.cat !== 'Accessories').map(p => colorName(p.color)))].sort()).reduce((s, [a, b]) => s + (TASTE.cpair.get(a + '|' + b) ?? 0), 0);
   // "too busy" (Not for me): every extra loud thing costs a little: a second color, prints, a second layer, a second accessory
   const busy = TASTE.busyBias ? Math.max(0, colored(cl).length - 1) + prints(ps) + Math.max(0, ps.filter(p => p.cat === 'Layers').length - 1) + Math.max(0, ps.filter(p => p.cat === 'Accessories').length - 1) : 0;
-  return Math.max(-1.5, Math.min(1.5, t * 0.25 + Math.min(0.6, cs * 0.1) + Math.min(0.6, kt * 0.1) + shape)) + colorPen + dressPen - TASTE.busyBias * busy * 0.5;
+  // v5.91: your evidence can outweigh the style rules (cap ±1.5 → ±2.5): rules are guardrails, your looks are the taste
+  return Math.max(-1.5, Math.min(2.5, t * 0.3 + Math.min(0.6, cs * 0.1) + Math.min(0.6, kt * 0.1) + shape)) + colorPen + dressPen - TASTE.busyBias * busy * 0.5;
 };
 
 // Known sneakers have a known shape: the AI's fit guess shouldn't call Air Force 1s sleek. null = not a model we know.
@@ -851,13 +855,27 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
       if (best) { used.add(best.p.id); o.items = [...o.items, best.p]; o.key = o.items.map(p => p.id).sort().join(); } } }
   for (let k = res.length - 1; k >= 0; k--) if (patterns(res[k].items).length >= 2 && twoPrints++) res.splice(k, 1); // pattern on pattern: about one day in three, one look that day
   // v5.77: two cards riff on your favorites: the top half you saved (warm enough, nothing resting), new pants and shoes. Cards 2 and 6.
+  // v5.91: proven looks first. Most people re-wear 15-25 outfits they trust, and Today was 10 new guesses and 2 riffs. Up to 3 saved looks
+  // come back as they are when today allows them: every piece weather-fit and not resting, not worn in 2 weeks, warm enough, inside one
+  // collection, the way you layer. The best one opens the deck (the immediate win), the others land at cards 5 and 9.
+  const proven = [];
+  if (!anchor && favs?.length && res.length >= 6) { const ok = new Set(pool.map(p => p.id)), taken = new Set();
+    const cand = favs.filter(ps => complete(ps) && ps.every(p => ok.has(p.id)) && !recent?.has(ps.map(p => p.id).sort().join()) && stackOk(ps) && lookWarmth(ps) >= lo - 1.5 && (!inOne || inOne(ps)) && taste(ps) != null)
+      .map(ps => ({ ps, s: (scoreOutfit(ps, bestMode(ps)?.mode ?? 'classic')?.score ?? 2) + temp({ items: ps }) + moodFit({ items: ps }, mood) + rand() * 1.2 })).sort((a, b) => b.s - a.s);
+    for (const c of cand) { if (proven.length === 3) break; const top = c.ps.find(p => p.cat === 'Tops'); if (taken.has(top?.id)) continue; taken.add(top?.id); proven.push(c.ps); } }
   if (!anchor && favs?.length && res.length >= 4) { const ok = new Set(pool.map(p => p.id)), upper = ps => ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers'), seen = new Set(res.map(o => o.key)), done = [];
     const cand = favs.map(ps => [rand(), ps]).sort((a, b) => a[0] - b[0]).map(x => x[1]).filter(ps => upper(ps).length && new Set(upper(ps).map(slotOf)).size === upper(ps).length && upper(ps).every(p => ok.has(p.id)) && lookWarmth(upper(ps)) >= lo && stackOk(ps));
-    for (const ps of cand) { if (done.length === 2) break; const keep = upper(ps), sig = keep.map(p => p.id).sort().join(); if (done.some(d => d.sig === sig)) continue;
+    for (const ps of cand) { if (done.length === 2) break; const keep = upper(ps), sig = keep.map(p => p.id).sort().join(); if (done.some(d => d.sig === sig) || proven.some(pv => keep.some(p => pv.includes(p)))) continue;
       const fav = ps.map(p => p.id).sort().join(), r = collect(pool, { fixed: keep, rand, tries: 250 }, VISIBLE(), 2).filter(o => o.key !== fav && !seen.has(o.key) && !recent?.has(o.key) && (!inOne || inOne(o.items))).sort((a, b) => b.score - a.score)[0];
       if (r) { seen.add(r.key); done.push({ sig, o: { ...r, anchor: null, note: 'A favorite of yours with new pants and shoes' } }); } }
     // the card that already wears that top steps aside (a new top every card)
     done.forEach((d, i) => { const k = res.findIndex(o => o.items.some(p => p.cat === 'Tops' && d.o.items.includes(p))); if (k >= 0) res.splice(k, 1); res.splice(Math.min(res.length, i ? 5 : 1), 0, d.o); }); res.length = Math.min(res.length, n); }
+  // the proven looks: any card wearing the same top steps aside (a new top every card), then they go in at cards 1, 5 and 9
+  proven.forEach((ps, i) => { const key = ps.map(p => p.id).sort().join(), top = ps.find(p => p.cat === 'Tops');
+    for (let k = res.length - 1; k >= 0; k--) if (res[k].key === key || top && res[k].items.includes(top)) res.splice(k, 1);
+    const m = bestMode(ps)?.mode ?? 'classic', r = scoreOutfit(ps, m);
+    res.splice(Math.min(res.length, [0, 4, 8][i]), 0, { key, items: ps, mode: m, score: r?.score ?? 0, note: 'A look you saved, ready for today', proven: true }); });
+  res.length = Math.min(res.length, n);
   return spread(res);
 }
 

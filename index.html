@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.11.29 · v5.90'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.11.29 · v5.91'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -133,7 +133,9 @@ const tasteArgs = () => { const ix = new Map(S.items.map(i => [i.id, i])), pcs =
     trusted: [...hits.map(r => r.ids), ...S.log.filter(l => times[l.key] >= 2).map(l => l.ids)], shapes: S.saved.filter(r => r.why === 'fit').map(r => shapeOf(pcs(r))),
     pins: S.items.filter(i => i.cname).map(i => [i.color, i.cname]),
     // stacks: how you layer, from your favorites and what you wore; noStacks: stacks you marked "layers wrong"
-    stacks: [...S.saved, ...S.log].map(r => stackSig(pcs(r))).filter(Boolean), noStacks: S.profile?.noStacks ?? [] }; };
+    stacks: [...S.saved, ...S.log].map(r => stackSig(pcs(r))).filter(Boolean), noStacks: S.profile?.noStacks ?? [],
+    // v5.91: your collections, a soft "these go together"
+    colls: S.colls.map(c => c.ids ?? []) }; };
 const syncTaste = () => setTaste(tasteArgs());
 syncTaste();
 S.mode = MODES[S.profile?.mode] ? S.profile.mode : 'today'; // the style you picked last time; Today (a mix of every style) by default
@@ -1044,7 +1046,9 @@ function noteSkips(d) { if (!d || d.noted || d.src || !S.profile) return; d.note
 function getDeck(items) {
   if (S.deck?.sig === deckSig()) return S.deck;
   const old = S.deck, seen = old?.day && old.day !== dayKey() && !old.src && old.looks[old.at];
-  if (seen && S.profile) { S.profile = { ...S.profile, lastSeen: { day: old.day, key: seen.key, ids: seen.ids } }; putQuiet('profile', S.profile); }
+  // v5.91: yesterday's likely outfits for the morning check: the card you stopped on, then the deck's first ones
+  if (seen && S.profile) { const ys = [seen, ...old.looks.slice(0, 3)].filter((l, i, a) => a.findIndex(x => x.key === l.key) === i).slice(0, 3).map(l => ({ key: l.key, ids: l.ids }));
+    S.profile = { ...S.profile, lastSeen: { day: old.day, key: seen.key, ids: seen.ids }, yLooks: { day: old.day, looks: ys } }; putQuiet('profile', S.profile); }
   if (old?.day && old.day !== dayKey()) noteSkips(old);
   const recs = S.src === 'saved' ? S.saved : S.src === 'worn' ? wornLooks() : null; // looks you already know, instead of fresh picks
   const w = weatherNow(), list = recs ? recs.map(r => ({ key: r.key, items: r.ids.map(byId).filter(Boolean), mode: r.mode })) : S.mode === 'today' || !MODES[S.mode] ? todayPicks(items, w?.t) : generate(items, S.mode, { n: 12, palette: S.palette, inspo: S.inspoColors });
@@ -1193,9 +1197,13 @@ function todayView() {
   const rdCard = rd ? `<div class="nudge glass rd"><button data-open="${rd.id}" aria-label="Open ${esc(rd.name)}"><img src="${src(rd)}" alt=""></button><div><span class="mono">${rd.wears ? `Not worn in ${days} days` : 'Never worn yet'}</span><b>${esc(rd.name)}</b></div><button class="tag" data-quick="made|${rd.id}">See looks</button><button class="icon" data-action="rdskip" aria-label="Not today">${xIcon}</button></div>` : '';
   const fb = !tip && !rd && favBack(), fbCard = fb ? `<div class="nudge glass rd"><button class="wthumb" data-buildkey="${fb.r.key}" aria-label="Open this favorite">${flat(fb.ps)}</button><div><span class="mono">${fb.last ? `Saved, not worn since ${new Date(fb.last + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : 'Saved, never worn'}</span><b>${fb.r.hit ? 'Wear a hit again' : 'Wear a favorite'}</b></div><button class="tag" data-wear="${fb.r.key}">Wear today</button><button class="icon" data-action="fbskip" aria-label="Not today">${xIcon}</button></div>` : '';
   const ls = S.profile?.lastSeen, lsPs = ls?.day === prevDay(dayKey()) && !S.log.some(l => l.day.slice(0, 10) === ls.day) && ls.ids.map(byId).filter(Boolean);
-  const woreCard = lsPs?.length && lsPs.length === ls.ids.length ? `<div class="nudge glass rd"><span class="wthumb">${flat(lsPs)}</span><div><span class="mono">Yesterday's pick</span><b>Did you wear it?</b></div><button class="tag" data-woreit="yes">Yes</button><button class="tag o" data-woreit="no">No</button></div>` : '';
+  // v5.91: "Yesterday, did you wear one of these?" with up to 3 of yesterday's looks, at the top of Today. Without the answer the app can't
+  // tell a good pick from a bad one (Me said 0 of 12 days worn from Today; some of those were simply not logged).
+  const yl = S.profile?.yLooks, yDay = prevDay(dayKey()), yPs = yl?.day === yDay && S.profile?.yAsked !== yDay && !S.log.some(l => l.day.slice(0, 10) === yDay) ? yl.looks.map(l => ({ ...l, items: l.ids.map(byId).filter(Boolean) })).filter(l => l.items.length === l.ids.length && complete(l.items)) : [];
+  const yCard = yPs.length ? `<div class="ycheck"><div class="mono">Yesterday</div><b>Did you wear one of these?</b><div class="ylooks">${yPs.map((l, i) => `<button class="ylook" data-yworn="${i}" aria-label="I wore this yesterday">${flat(l.items)}<span>Wore this</span></button>`).join('')}</div><div class="row2"><button class="tag o" data-yworn="else">Something else</button><button class="tag o" data-yworn="no">Didn't log it</button></div></div>` : '';
+  const woreCard = !yCard && lsPs?.length && lsPs.length === ls.ids.length ? `<div class="nudge glass rd"><span class="wthumb">${flat(lsPs)}</span><div><span class="mono">Yesterday's pick</span><b>Did you wear it?</b></div><button class="tag" data-woreit="yes">Yes</button><button class="tag o" data-woreit="no">No</button></div>` : '';
   const below = tip + woreCard + rdCard + fbCard + bk + (rn ? `<button class="nudge glass" data-action="rename"><div><span class="mono">${plain} pieces named just by type</span><b>Name them so Today's picks read like your closet</b></div><span class="plus">Go →</span></button>` : '') + (lh ? `<div class="nudge glass"><div><span class="mono">You keep passing on looks with it</span><b>Suggest the ${esc(lh.name.toLowerCase())} less?</b></div><button class="tag" data-rate="${lh.id}|-1">Less</button><button class="tag o" data-rate="${lh.id}|0">Keep</button></div>` : '');
-  return top    + `<div class="deck" aria-label="Today's looks, slide for more">${(used => looks.map((o, k) => deckCard(o, k, looks.length, 'slide', used)).join(''))(new Set())}${moreWays()}</div>
+  return top + yCard + `<div class="deck" aria-label="Today's looks, slide for more">${(used => looks.map((o, k) => deckCard(o, k, looks.length, 'slide', used)).join(''))(new Set())}${moreWays()}</div>
     <div class="dbtns"><button class="round" data-deck="prev" aria-label="Previous look">${svg('M15 5l-7 7 7 7')}</button><button class="round ${isFav(cur.key) ? 'on' : ''}" data-deck="fav" aria-label="Save look">${heart}</button><button class="btn go" data-deck="wear">Wear today ${ic('arrow')}</button><button class="round" data-deck="next" aria-label="Next look">${svg('M9 5l7 7-7 7')}</button></div>
     <p class="mono swipehint">Slide for more · tap a look to open it</p>${below}`;
 }
@@ -1996,7 +2004,8 @@ function openTagCheck() { const list = tagIssues();
   showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">Check my tags</div><h2>${list.length ? `${list.length} look${list.length === 1 ? 's' : ''} off` : 'All good'}</h2></div>${closeBtn}</div>
     <p class="sub">Wrong types and colors are behind most odd picks. Fix it in one tap, or say it's right and it won't ask again.</p>
     <div class="tagcheck">${list.map((x, i) => `<div class="tcrow"><button data-open="${x.it.id}" aria-label="Open ${esc(x.it.name)}"><img src="${src(x.it)}" alt=""></button><div><b>${esc(x.it.name)}</b><span class="sub">${esc(x.msg)}</span>
-      <span class="row2"><button class="tag" data-tagfix="${i}">${esc(x.label)}</button><button class="tag o" data-tagok="${x.it.id}">It's right</button></span></div></div>`).join('') || '<p class="sub">Nothing looks off.</p>'}</div></div>`); }
+      <span class="row2"><button class="tag" data-tagfix="${i}">${esc(x.label)}</button><button class="tag o" data-tagok="${x.it.id}">It's right</button></span></div></div>`).join('') || '<p class="sub">Nothing looks off.</p>'}</div>
+    ${list.length > 1 ? `<div class="row"><button class="btn ghost" data-action="tagfixall">Fix all ${list.length}</button><button class="btn ghost" data-action="tagokall">All of these are right</button></div>` : ''}</div>`); }
 function meView() {
   if (!S.rare && !meView.warm) { meView.warm = true; (window.requestIdleCallback ?? setTimeout)(() => rareReport().then(() => { meView.warm = false; if (S.view === 'me' && !sheet.open) render(); }).catch(() => { meView.warm = false; })); } // the tile fills in on its own
   S.meTab ??= 'you'; // Me: your closet's numbers, or the settings (look, backup, sizes, names)
@@ -2009,12 +2018,15 @@ function meView() {
   return `<header><div><div class="eyebrow">You</div><h1>Me</h1></div></header>
     ${subnav('meTab', [['you', 'Your closet'], ['settings', 'Settings']])}
     ${S.meTab !== 'settings' ? `${(n => n ? `<button class="nudge glass" data-action="tagcheck"><div><span class="mono">Check my tags</span><b>${n} piece${n === 1 ? '' : 's'} look${n === 1 ? 's' : ''} mislabeled</b></div><span class="plus">Fix →</span></button>` : '')(tagIssues().length)}
+    ${(() => { const since = dayKey(new Date(Date.now() - 30 * 864e5)), opened = (p.opens ?? []).filter(d => d >= since).length, fromToday = S.log.filter(l => l.src === 'today' && l.day >= since).length;
+      // v5.91: the one number that says whether Today works for you
+      return opened >= 3 ? `<div class="hitbig"><span class="mono">Worn from Today · last 30 days</span><b>${fromToday}<small> of ${opened} days</small></b><span class="sub">Higher means the picks fit you better. Log what you wear to teach it.</span></div>` : ''; })()}
     <div class="tiles"><button data-go="closet"><span class="mono">Pieces ›</span><b>${items.length}</b></button><button data-favs><span class="mono">Favorites ›</span><b>${S.saved.length}</b></button>
       <button data-go="outfits" data-tabto="cal"><span class="mono">Days logged ›</span><b>${S.log.length}</b></button><button data-go="progress"><span class="mono">Streak &amp; badges ›</span><b>${st.cur}</b></button>
       <button data-go="list" data-listtab="mine"><span class="mono">Wishlist ›</span><b>${S.wish.filter(w => !w.got).length}</b></button><button data-go="inspo"><span class="mono">Inspo ›</span><b>${S.inspo.length}</b></button>
       <button data-action="rareall" class="wide"><span class="mono">Never suggested by Today ›</span><b>${S.rare ? S.rare.n : 'see'}</b></button></div>
     ${(() => { const since = dayKey(new Date(Date.now() - 30 * 864e5)), opened = (p.opens ?? []).filter(d => d >= since).length, fromToday = S.log.filter(l => l.src === 'today' && l.day >= since).length;
-      return opened >= 3 ? `<p class="sub hitrate">Last 30 days: you wore a look from Today on <b>${fromToday}</b> of the ${opened} days you opened the app. Higher means the picks fit you better.</p>` : ''; })()}
+      return ''; })()}
     ${wearSection()}
     ${unlocked('bestdressed') ? bestDressed() : ''}
     ${styleReport()}
@@ -2070,7 +2082,7 @@ function meView() {
     <p class="sub">${kept ? 'This browser has agreed to keep your closet.' : 'Your closet lives only on this phone. Save a backup now and then.'}${used ? ` Photos and data use ${used}.` : ''}</p>
     <div class="row"><button class="btn ghost sm" data-action="export">Save backup</button><button class="btn ghost sm" data-action="import">Restore or sync</button></div>
     <label class="cell"><span>Remind me</span><select data-bkevery aria-label="Backup reminder">${[[1, 'Every day'], [3, 'Every 3 days'], [7, 'Every week'], [0, 'Only after big changes']].map(([v, l]) => `<option value="${v}" ${(p.backupEvery ?? 7) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="chk"><input type="checkbox" data-action="fullbackup" ${p.fullBackup ? 'checked' : ''}> Include original photos (bigger file, keeps Remove background working)</label>
+    <label class="chk"><input type="checkbox" data-action="fullbackup" ${p.fullBackup ? 'checked' : ''}> Include original photos once a month (bigger file, keeps Remove background working)${p.lastFull ? `<small> · last ${ago(p.lastFull)}</small>` : ''}</label>
     <details class="more remind"><summary><span>How backup and sync work</span><span class="mono">${p.lastSync ? `synced ${ago(p.lastSync.at)}` : 'phone + computer'}</span></summary>
       <ol class="steps"><li>iPhone doesn't let web apps save files on their own: tap the reminder, then <b>Save › Save to Files › iCloud Drive</b>, any folder (Files remembers the last one). Your computer and Claude find it there.</li>
       <li>Phone and computer: save a backup on one, then <b>Restore or sync</b> on the other. The newer edit wins and deletes carry over.</li>
@@ -2542,10 +2554,11 @@ async function shrinkPics(btn) {
   toast(n ? `Saved ${Math.round(saved / 1e6)} MB across ${n} photos` : 'Your photos are already small');
 }
 // v5.90: a big closet with original photos takes up to a minute to pack; say so, and say if it fails (it used to sit silent)
-async function exportBackup() { toast(S.profile?.fullBackup ? 'Packing your backup with original photos. Big closets take up to a minute…' : 'Packing your backup…');
+async function exportBackup() { toast(S.profile?.fullBackup && Date.now() - (S.profile?.lastFull ?? 0) > 30 * 864e5 ? 'Packing your backup with original photos. Big closets take up to a minute…' : 'Packing your backup…');
   try { await packBackup(); } catch (e) { console.warn(e); toast(S.profile?.fullBackup ? "Couldn't pack the backup, it may be too big for this phone. Turn off original photos and try again" : "Couldn't pack the backup. Try again"); } }
 async function packBackup() {
-  const full = S.profile?.fullBackup; // originals (for Re-cut) only when asked: they ~triple the file
+  // originals (for Re-cut) only when asked, and then once a month (v5.91): they ~triple the file, and 167 MB nearly stalled the phone
+  const full = S.profile?.fullBackup && Date.now() - (S.profile?.lastFull ?? 0) > 30 * 864e5;
   const items = await Promise.all(S.items.filter(i => !S.backupSince || (i.updatedAt ?? i.createdAt ?? 0) > S.backupSince).map(async it => { const { photo, thumb, img, ...i } = it, o = full && await origOf(it); const angles = []; for (const k of it.more ?? []) { const b = await loadPic('orig', k); if (b) angles.push(await toDataUrl(b)); }
     return { ...i, img: await toDataUrl(img ?? await loadPic('full', it.id)), ...(o ? { photo: await toDataUrl(o) } : {}), ...(angles.length ? { angles } : {}) }; }));
   const inspo = await Promise.all(S.inspo.map(async i => ({ ...i, img: await toDataUrl(i.img) })));
@@ -2982,6 +2995,10 @@ document.addEventListener('click', async e => {
   else if (ds.action === 'fixpatches') { t.disabled = true; await fixPatches(t); t.disabled = false; }
   else if (ds.action === 'shrinkpics') { t.disabled = true; await shrinkPics(t); t.disabled = false; }
   else if (ds.action === 'wearall') openWear(ds.wearlist);
+  else if (ds.yworn) { const yl = S.profile.yLooks, day = yl?.day; S.profile = { ...S.profile, yAsked: day }; await put('profile', S.profile);
+    if (/^\d$/.test(ds.yworn)) { const l = yl.looks[+ds.yworn]; await logDay(day, { key: l.key, items: l.ids.map(byId).filter(Boolean), src: 'today' }, true); toast('Logged for yesterday. That teaches Today what works'); }
+    else if (ds.yworn === 'else') { openDay(day); return; }
+    render(); }
   else if (ds.woreit) { const ls = S.profile.lastSeen; S.profile = { ...S.profile, lastSeen: null }; await put('profile', S.profile);
     if (ds.woreit === 'yes') { await logDay(ls.day, { key: ls.key, items: ls.ids.map(byId).filter(Boolean), src: 'today' }, true); toast('Logged for yesterday'); } render(); }
   else if (ds.action === 'fbskip') { S.profile = { k: 'me', ...S.profile, fbSkip: dayKey() }; await put('profile', S.profile); render(); }
@@ -3123,6 +3140,9 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.unnope) { S.nope = S.nope.filter(ids => [...ids].sort().join() !== ds.unnope); await put('profile', { k: 'nope', list: S.nope }); syncTaste(); S.deck = null; S.ideas = null; openNopes(); toast('It can come back now'); }
   else if (ds.tagfix) { const x = tagIssues()[+ds.tagfix]; if (x) { Object.assign(x.it, x.set, { updatedAt: Date.now() }); await put('items', x.it); S.ideas = null; S.deck = null; syncTaste(); toast(`${x.it.name}: fixed`); } openTagCheck(); }
   else if (ds.tagok) { S.profile = { k: 'me', ...S.profile, tagOk: [...new Set([...(S.profile?.tagOk ?? []), ds.tagok])] }; await put('profile', S.profile); openTagCheck(); }
+  // v5.91: the whole tag check in one tap, either way
+  else if (ds.action === 'tagokall') { S.profile = { k: 'me', ...S.profile, tagOk: [...new Set([...(S.profile?.tagOk ?? []), ...tagIssues().map(x => x.it.id)])] }; await put('profile', S.profile); openTagCheck(); toast('Got it, they stay as they are'); }
+  else if (ds.action === 'tagfixall') { const xs = tagIssues(); for (const x of xs) { Object.assign(x.it, x.set, { updatedAt: Date.now() }); await put('items', x.it); } S.ideas = null; S.deck = null; syncTaste(); openTagCheck(); toast(`Fixed ${xs.length}`); }
   else if (ds.lockhalf) { const sls = HALVES[ds.lockhalf], all = sls.every(x => S.locks.has(x)); sls.forEach(x => all ? S.locks.delete(x) : S.locks.add(x)); render(); }
   else if (ds.lock) { S.locks.has(ds.lock) ? S.locks.delete(ds.lock) : S.locks.add(ds.lock); if (sheet.open) openSwap(ds.lock); else render(); }
   else if (ds.action === 'shufflebuild') shuffleBuild();
