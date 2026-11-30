@@ -801,3 +801,13 @@
   .tagcheck { display: grid; gap: 12px; margin-top: 12px; } .tcrow { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; }
   .tcrow img { width: 64px; height: 64px; object-fit: contain; background: var(--card, #f1eee8); border-radius: 12px; } .tcrow .sub { display: block; margin: 2px 0 6px; } .tcrow .row2 { display: flex; gap: 6px; flex-wrap: wrap; }
   .looks.nopes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; } .nope { display: grid; gap: 6px; justify-items: start; }
+/* v5.87 metal swatches for jewelry and chains: labeled pills, since silver and light grey look alike */
+.cpick.metals { gap: 6px; padding: 4px 6px 8px; }
+.cpick.metals button { width: auto; padding: 0 12px 0 6px; grid-auto-flow: column; gap: 6px; border-radius: 999px; background: var(--s1); font-size: 13px; }
+.cpick.metals button i { position: static; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--hair); }
+.cpick.metals button.on { box-shadow: inset 0 0 0 2px var(--ink); }
+/* v5.87: one quiet line under Today's chips: where the looks come from */
+.deckwhy { margin: -2px 0 10px; font-size: 12px; color: var(--muted); }
+/* v5.87: the first Today card, and each card's colors at a glance */
+.dcard .dtop .tag.best, .tag.best { background: var(--ink); color: var(--bg); box-shadow: none; }
+.cstrip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; } .cstrip i { width: 16px; height: 16px; border-radius: 50%; margin-left: -4px; box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1px rgb(0 0 0 / .12); } .cstrip i:first-child { margin-left: 0; }

@@ -175,3 +175,15 @@ export function pileBoxes(alpha, w, h, { cut = 128, min = 0.012, gap = 0.025 } =
   const row = Math.max(1, h / 6); // top row first, left to right, like you'd read the pile
   return out.sort((a, b) => Math.floor(a.y0 / row) - Math.floor(b.y0 / row) || a.x0 - b.x0).map(b => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1 }));
 }
+
+// The piece's box in a cutout: rows and columns with real alpha in them. A few stray haze pixels (a speck in a corner) don't count,
+// so one speck can't leave the piece small in its tile. null = nothing there.
+export function tightBox(d, w, h, cut = 40) {
+  const min = Math.max(2, Math.round(0.003 * Math.max(w, h))), rows = new Uint32Array(h), cols = new Uint32Array(w);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > cut) { rows[y]++; cols[x]++; }
+  const first = a => a.findIndex(v => v >= min), last = a => a.length - 1 - [...a].reverse().findIndex(v => v >= min);
+  const y0 = first(rows), x0 = first(cols); if (y0 < 0 || x0 < 0) return null;
+  return { x0, y0, x1: last(cols), y1: last(rows) };
+}
+// The same border around every piece: 3% of its longest side (at least 6px), so tiles show pieces equally big.
+export const padFor = (bw, bh) => Math.max(6, Math.round(0.03 * Math.max(bw, bh)));

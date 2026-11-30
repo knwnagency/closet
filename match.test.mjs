@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { streaks, prevDay, badges } from './progress.js';
 import { isNeutral, colorName, hueDist, scoreOutfit, generate, proportion, harmony, hslToHex, gaps, tryPiece, isHat, rankSwaps, bestMode, extractPalette, flatLayout, closestOwned, packTrip, echoes, accentsOf } from './match.js';
-import { cleanAlpha } from './cutout.js';
+import { cleanAlpha, tightBox, padFor } from './cutout.js';
 
 assert.equal(isNeutral('#000000'), true);
 assert.equal(isNeutral('#1c2541'), true, 'navy is neutral');
@@ -142,6 +142,10 @@ assert.deepEqual(bs.filter(b => b.done).map(b => b.id), ['first', 'streak3'], 'f
   const shoes = () => { const e = new Uint8ClampedArray(w * h * 4); for (let y = 2; y < 5; y++) for (let x = 2; x < 5; x++) { e[(y * w + x) * 4 + 3] = 255; e[(y * w + x + 10) * 4 + 3] = 255; } return e; };
   assert.equal(cleanAlpha(shoes(), w, h), 18 / 200, 'both shoes of a pair survive');
   assert.equal(cleanAlpha(shoes(), w, h, { pieces: 1 }), 9 / 200, 'a tee photo keeps one piece, not the bag beside it');
+}
+{ // v5.87 trim: the piece's box ignores a stray haze speck; the border is 3% of the piece, so tiles show pieces equally big
+  const w = 100, h = 100, d = new Uint8ClampedArray(w * h * 4); for (let y = 30; y < 70; y++) for (let x = 20; x < 60; x++) d[(y * w + x) * 4 + 3] = 255; d[(2 * w + 97) * 4 + 3] = 255;
+  assert.deepEqual(tightBox(d, w, h), { x0: 20, y0: 30, x1: 59, y1: 69 }, 'speck ignored'); assert.equal(padFor(400, 200), 12); assert.equal(padFor(100, 50), 6);
 }
 { // hole fill: a light logo the model read as table gets filled; a chain's open links don't
   const w = 40, h = 40, mk = () => { const d = new Uint8ClampedArray(w * h * 4); for (let y = 5; y < 35; y++) for (let x = 5; x < 35; x++) if (!(x >= 18 && x < 22 && y >= 18 && y < 22)) d[(y * w + x) * 4 + 3] = 255; return d; };
@@ -728,9 +732,19 @@ console.log('edges ok');
   assert.ok(dc.length && dc.every(inC), 'every card inside one collection');
   // v5.86: on a cold day one warm jacket can't take the deck (the green puffer on 10 of 12 cards in casual), and the deck stays full
   const puff = mk('pf', 'Layers', 'puffer jacket', '#5f6b45'), jk = [1, 2, 3, 4, 5].map(i => mk('j' + i, 'Layers', 'jacket', ['#1b1a19', '#c7af8d', '#7d7b78', '#2b3b57', '#5b3e2a'][i - 1]));
-  const tees = [...Array(12)].map((_, i) => mk('tt' + i, 'Tops', 't-shirt', ['#f2f2f0', '#1b1a19', '#7d7b78'][i % 3]));
-  const dk = m.today([...tees, puff, ...jk, pants, p2, p3, kicks, boots, mk('s3', 'Shoes', 'sneakers', '#1b1a19')], { t: 2, n: 12, rand: m.seeded(4) });
+  const tees = [...Array(14)].map((_, i) => mk('tt' + i, 'Tops', 't-shirt', ['#f2f2f0', '#1b1a19', '#7d7b78'][i % 3]));
+  const dk = m.today([...tees, puff, ...jk, pants, p2, p3, mk('p4', 'Bottoms', 'trousers', '#7d7b78'), kicks, boots, mk('s3', 'Shoes', 'sneakers', '#1b1a19'), mk('s4', 'Shoes', 'boots', '#1b1a19')], { t: 2, n: 12, rand: m.seeded(4) });
   assert.ok(dk.length === 12 && dk.filter(o => o.items.includes(puff)).length <= 3, `one coat can't take a cold deck (${dk.filter(o => o.items.includes(puff)).length} of ${dk.length})`);
+  // v5.87: a sporty hoodie over dress pants is two dress codes; a cap that repeats a color scores; a camo set is one print; metal is never a color
+  const athHood = mk('ah', 'Layers', 'hoodie', '#2550af', { vibe: 'athletic' }), dressP = mk('dp', 'Bottoms', 'trousers', '#1b1a19', { vibe: 'formal', name: 'Dress pants' });
+  assert.ok(m.style([tee, athHood, dressP, boots]).some(([v, n]) => v < 0 && /two dress codes/.test(n)), 'athletic hoodie + dress pants flagged');
+  const redCap = mk('rc', 'Accessories', 'baseball cap', '#c8341f'), redTee = mk('rt', 'Tops', 't-shirt', '#c0392b');
+  assert.ok(m.style([redTee, pants, kicks, redCap]).some(([v, n]) => v > 0 && /cap picks up/.test(n)), 'red cap with a red tee');
+  const camoS = mk('cs2', 'Tops', 'button-up shirt', '#6b6a4a', { name: 'Camo shirt', pattern: 'allover' }), camoP = mk('cp2', 'Bottoms', 'cargo pants', '#6b6a4a', { name: 'Camo cargo pants', pattern: 'allover' });
+  assert.ok(m.style([camoS, camoP, boots]).some(([v, n]) => v > 0 && /set/.test(n)), 'camo on camo is a set');
+  const gold = mk('gc', 'Accessories', 'chain necklace', '#e9c548', { material: 'gold' });
+  assert.ok(m.isMetal(gold) && m.tone(gold) === 'gold' && m.materialsFor(gold).includes('silver') && !m.materialsFor(gold).includes('cotton'), 'a gold chain is metal, offered metals');
+  assert.equal(m.bestMode([tee, pants, kicks, gold])?.score != null, m.bestMode([tee, pants, kicks])?.score != null, 'a gold chain never blocks a look');
   // v5.84: after a shuffle, the tops you just saw sit out (while enough are left)
   const big = [...many, ...many.map(p => ({ ...p, id: p.id + 'b' })), pants, p2, p3, kicks, boots], d1 = m.today(big, { t: 15, n: 4, rand: m.seeded(2) });
   const seenT = new Set(d1.flatMap(o => o.items.map(p => p.id))), d3 = m.today(big, { t: 15, n: 4, rand: m.seeded(3), shown: seenT });
