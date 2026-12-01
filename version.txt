@@ -1,2 +1,2 @@
-2026.11.29 · v5.91
-Today leads with looks you saved that fit today. Your own looks now count for more than the style rules. Mornings ask what you wore yesterday, Me shows how often you wear Today picks, backups are lighter, and the tag check fixes everything in one tap.
+2026.12.01 · v5.92
+The first Today card is always a fresh pick. Your saved looks still come back, a few cards in.

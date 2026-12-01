@@ -857,7 +857,7 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
   // v5.77: two cards riff on your favorites: the top half you saved (warm enough, nothing resting), new pants and shoes. Cards 2 and 6.
   // v5.91: proven looks first. Most people re-wear 15-25 outfits they trust, and Today was 10 new guesses and 2 riffs. Up to 3 saved looks
   // come back as they are when today allows them: every piece weather-fit and not resting, not worn in 2 weeks, warm enough, inside one
-  // collection, the way you layer. The best one opens the deck (the immediate win), the others land at cards 5 and 9.
+  // collection, the way you layer. v5.92: the first card is always a new idea (the user wants a fresh pick up top), so saved looks land at cards 3, 7 and 11.
   const proven = [];
   if (!anchor && favs?.length && res.length >= 6) { const ok = new Set(pool.map(p => p.id)), taken = new Set();
     const cand = favs.filter(ps => complete(ps) && ps.every(p => ok.has(p.id)) && !recent?.has(ps.map(p => p.id).sort().join()) && stackOk(ps) && lookWarmth(ps) >= lo - 1.5 && (!inOne || inOne(ps)) && taste(ps) != null)
@@ -870,11 +870,11 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
       if (r) { seen.add(r.key); done.push({ sig, o: { ...r, anchor: null, note: 'A favorite of yours with new pants and shoes' } }); } }
     // the card that already wears that top steps aside (a new top every card)
     done.forEach((d, i) => { const k = res.findIndex(o => o.items.some(p => p.cat === 'Tops' && d.o.items.includes(p))); if (k >= 0) res.splice(k, 1); res.splice(Math.min(res.length, i ? 5 : 1), 0, d.o); }); res.length = Math.min(res.length, n); }
-  // the proven looks: any card wearing the same top steps aside (a new top every card), then they go in at cards 1, 5 and 9
+  // the proven looks: any card wearing the same top steps aside (a new top every card), then they go in at cards 3, 7 and 11
   proven.forEach((ps, i) => { const key = ps.map(p => p.id).sort().join(), top = ps.find(p => p.cat === 'Tops');
     for (let k = res.length - 1; k >= 0; k--) if (res[k].key === key || top && res[k].items.includes(top)) res.splice(k, 1);
     const m = bestMode(ps)?.mode ?? 'classic', r = scoreOutfit(ps, m);
-    res.splice(Math.min(res.length, [0, 4, 8][i]), 0, { key, items: ps, mode: m, score: r?.score ?? 0, note: 'A look you saved, ready for today', proven: true }); });
+    res.splice(Math.min(res.length, [2, 6, 10][i]), 0, { key, items: ps, mode: m, score: r?.score ?? 0, note: 'A look you saved, ready for today', proven: true }); });
   res.length = Math.min(res.length, n);
   return spread(res);
 }
