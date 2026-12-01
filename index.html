@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.01 · v5.93'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.01 · v5.94'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -528,17 +528,19 @@ async function castGains(photo, d, w, h) {
 }
 async function prep(blob, raw = false, tags = null, photo = null) {
   const bmp = await createImageBitmap(blob);
-  const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+  // v5.94: a small photo is cut at up to 2.5x (1000px on the long side). The AI's soft outline is smoothed in between, so the edge
+  // isn't 1px steps that the phone then blows up into jagged 3px ones (a small product shot of a black work jacket came out rough).
+  const k = Math.min(raw ? 1 : 2.5, 1000 / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
   const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), ctx = cv.getContext('2d');
-  ctx.drawImage(bmp, 0, 0, w, h);
+  ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bmp, 0, 0, w, h);
   const im = ctx.getImageData(0, 0, w, h), d = im.data, buckets = new Map(), px = []; let hard = raw, turn = 0;
   if (!raw) {
     // The model's PNG keeps no color where it cut (the canvas stores those pixels as black). Anything the cleanup brings back
     // (a filled hole, the color-key fallback) showed black, so take the colors from the photo and only the alpha from the model.
     if (photo) {
       const pb = await createImageBitmap(photo), pc = Object.assign(document.createElement('canvas'), { width: w, height: h }), px2 = pc.getContext('2d', { willReadFrequently: true });
-      px2.drawImage(pb, 0, 0, w, h); pb.close?.(); const real = px2.getImageData(0, 0, w, h).data;
+      px2.imageSmoothingQuality = 'high'; px2.drawImage(pb, 0, 0, w, h); pb.close?.(); const real = px2.getImageData(0, 0, w, h).data;
       for (let i = 0; i < d.length; i += 4) { d[i] = real[i]; d[i + 1] = real[i + 1]; d[i + 2] = real[i + 2]; }
     }
     // A tee photo keeps one piece (not the bag or box beside it), shoes keep the pair; chains/bags stay open and multi-part.

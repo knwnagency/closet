@@ -19,6 +19,10 @@ export function cleanAlpha(d, w, h, { cut = 128, keep = 0.25, trim = 0.025, piec
     const opened = dist(core, w, h, false).map((v, p) => v <= r && mask[p]);
     if (sum(opened) >= 0.8 * sum(mask)) mask = opened; // a ruler strip is a sliver; losing >20% means the piece itself was hit
   }
+  // v5.94: the model is unsure on dark fabric (a black work jacket), so its 128 line wobbles and the edge came out furry. A majority
+  // vote over a small square smooths the outline. Only on real photos (200px+) and solid pieces; a chain thinner than the square would vanish.
+  if (fill && Math.max(w, h) >= 200) { const sm = majority(mask, w, h, Math.round(0.004 * Math.max(w, h))), a = sum(mask), b = sum(sm);
+    if (b >= 0.97 * a && b <= 1.03 * a) mask = sm; }
   for (let p = 0; p < n; p++) {
     if (!mask[p]) { d[p * 4 + 3] = 0; continue; }
     const x = p % w, y = (p - x) / w; let on = 0;
@@ -32,6 +36,19 @@ export function cleanAlpha(d, w, h, { cut = 128, keep = 0.25, trim = 0.025, piec
 }
 
 const sum = a => a.reduce((t, v) => t + v, 0);
+
+// Each pixel takes the vote of the (2r+1)² square around it (a summed-area table, so any r costs the same).
+function majority(m, w, h, r) {
+  if (r < 1) return m;
+  const W = w + 1, S = new Uint32Array(W * (h + 1)), out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0, row = 0; x < w; x++) { row += m[y * w + x]; S[(y + 1) * W + x + 1] = S[y * W + x + 1] + row; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(w, x + r + 1), y1 = Math.min(h, y + r + 1);
+    const on = S[y1 * W + x1] - S[y0 * W + x1] - S[y1 * W + x0] + S[y0 * W + x0];
+    out[y * w + x] = 2 * on > (x1 - x0) * (y1 - y0);
+  }
+  return out;
+}
 
 // Connected blobs (4-neighbour): labels + areas.
 function blobs(m, w, h, want = 1) {

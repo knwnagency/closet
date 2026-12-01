@@ -143,6 +143,14 @@ assert.deepEqual(bs.filter(b => b.done).map(b => b.id), ['first', 'streak3'], 'f
   assert.equal(cleanAlpha(shoes(), w, h), 18 / 200, 'both shoes of a pair survive');
   assert.equal(cleanAlpha(shoes(), w, h, { pieces: 1 }), 9 / 200, 'a tee photo keeps one piece, not the bag beside it');
 }
+{ // v5.94: a furry outline (the model unsure on a black jacket) comes out smooth; the piece keeps its size
+  const w = 300, h = 300, d = new Uint8ClampedArray(w * h * 4); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let y = 50; y < 250; y++) for (let x = 50; x < 250; x++) d[(y * w + x) * 4 + 3] = 255;
+  for (let k = 0; k < 400; k++) { const t = 50 + Math.floor(rnd() * 200), bump = rnd() < 0.5, o = 1 + Math.floor(rnd() * 2); for (let j = 0; j < o; j++) { const x = bump ? 49 - j : 50 + j; d[(t * w + x) * 4 + 3] = bump ? 255 : 0; } }
+  const edgeN = () => { let e = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const p = y * w + x; if (d[p * 4 + 3] >= 128 && [p - 1, p + 1, p - w, p + w].some(q => d[q * 4 + 3] < 128)) e++; } return e; };
+  const before = edgeN(), kept = cleanAlpha(d, w, h, { pieces: 1, trim: 0 }), after = edgeN();
+  assert.ok(after < before * 0.9, `furry edge smoothed (${before} → ${after} edge pixels)`); assert.ok(Math.abs(kept - 40000 / 90000) < 0.01, 'piece keeps its size');
+}
 { // v5.87 trim: the piece's box ignores a stray haze speck; the border is 3% of the piece, so tiles show pieces equally big
   const w = 100, h = 100, d = new Uint8ClampedArray(w * h * 4); for (let y = 30; y < 70; y++) for (let x = 20; x < 60; x++) d[(y * w + x) * 4 + 3] = 255; d[(2 * w + 97) * 4 + 3] = 255;
   assert.deepEqual(tightBox(d, w, h), { x0: 20, y0: 30, x1: 59, y1: 69 }, 'speck ignored'); assert.equal(padFor(400, 200), 12); assert.equal(padFor(100, 50), 6);
