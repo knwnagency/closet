@@ -1,2 +1,2 @@
-2026.12.01 · v5.92
-The first Today card is always a fresh pick. Your saved looks still come back, a few cards in.
+2026.12.01 · v5.93
+The bottom menu stays put, and outfit pictures in What's off? show in full. The first Today card is always a fresh pick.
