@@ -1,2 +1,2 @@
-2026.12.01 · v5.95
-Looks now know light and dark: the sandwich (shoes repeat the top), dark dark light, all light with a dark cap. Plus new combos like black, beige and brown.
+2026.12.01 · v5.96
+A loud color up top with quiet colors below now counts as the centerpiece of the look.

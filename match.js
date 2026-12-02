@@ -348,6 +348,9 @@ export function style(ps) {
     const big = Object.values(share).filter(v => v >= 0.25).length, fam = Object.entries(share);
     if (big >= 2) out.push([-0.4, 'Two loud colors the same size, let one lead']);
     else if (fam.length === 1 && fam[0][1] <= 0.15) out.push([0.3, `${cap(fam[0][0])} as the small pop, the 10 in 60/30/10`]);
+    // v5.96 (@andrewpolo_, team logos): the loudest color as the centerpiece up top, quiet colors (neutrals, denim) around and below it
+    else if (fam.length === 1 && fam[0][1] >= 0.25) { const loud = colored(cl); if (loud.length && loud.every(p => p.cat === 'Tops' || p.cat === 'Layers') && hexToHsl(loud[0].color).s >= 0.35)
+      out.push([0.3, `${cap(fam[0][0])} ${loud.at(-1).kind || 'top'} is the centerpiece, quiet colors around it`]); }
   }
   // v5.87: a matching set (camo shirt with camo pants, same print and color) reads as one piece, not two prints
   const pats = patterns(ps), set = pats.length === 2 && colorDist(pats[0].color, pats[1].color) < 45 && printOf(pats[0]) === printOf(pats[1]);

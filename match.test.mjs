@@ -778,5 +778,7 @@ console.log('edges ok');
     assert.match(n([wTee, lgTr, mk5('b1', 'Shoes', 'sneakers', S.cream), mk5('b2', 'Accessories', 'baseball cap', S.black)]), /All light, a dark cap anchors it/, 'all light, dark cap');
     assert.ok(!/All dark/.test(n([bTee, bTr, bLo])) && /All dark, the textures do the work/.test(n([mk5('b3', 'Tops', 'sweater', S.black, { material: 'knit' }), mk5('b4', 'Bottoms', 'trousers', S.black, { material: 'wool' }), bLo])), 'all dark needs texture');
     assert.match(m.combo([mk5('b5', 'Tops', 't-shirt', S.black), stCh, mk5('b6', 'Shoes', 'boots', S.brown)]).label, /chessboard/, 'black, beige, brown');
-    assert.ok(n([bTee, stCh, bLo]).includes('sandwich'), 'dark tee and loafers sandwich beige chinos'); }
+    assert.ok(n([bTee, stCh, bLo]).includes('sandwich'), 'dark tee and loafers sandwich beige chinos');
+    assert.match(n([mk5('c1', 'Tops', 't-shirt', S.red), mk5('c2', 'Bottoms', 'jeans', S.denim), wSn]), /Red t-shirt is the centerpiece/, 'loud color up top, quiet below');
+    assert.ok(!/centerpiece/.test(n([wTee, mk5('c3', 'Bottoms', 'trousers', S.red), wSn])), 'loud pants are not a centerpiece up top'); }
   console.log('logic v2 ok'); }
