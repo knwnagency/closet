@@ -1,2 +1,2 @@
-2026.12.01 · v5.97
-Build: put a tee over a thermal or long sleeve (+ layer). The bottom menu goes back down after any sheet closes.
+2026.12.01 · v5.98
+When no shoes (or any piece) fit, the picker now names the two pieces that clash instead of blaming every pair.

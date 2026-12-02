@@ -250,6 +250,7 @@
   .copybox { width: 100%; height: 50dvh; font: 12px/1.4 ui-monospace, monospace; } .version { margin: 28px 0 0; text-align: center; }
   .bcard.more { gap: 6px; justify-content: center; background: none; box-shadow: inset 0 0 0 1px var(--hair); padding: 10px; } .bcard.more .pill { width: 100%; color: var(--ink); }
   .addrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; max-width: 520px; margin-inline: auto; } .addrow .pill { color: var(--ink); }
+  .pickwhy { padding: 0 18px; margin: -2px 0 10px; font-size: 13px; line-height: 1.4; }
   .pickh { padding: 0 18px; margin: 4px 0 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
   .actions .icon.on svg { fill: var(--bg); }
   .looks { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -18px; padding: 0 18px 2px; }

@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.01 · v5.97'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.01 · v5.98'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1618,7 +1618,13 @@ function openSwap(slot) {
   const opts = swapsFor(slot, S.build), cur = S.build.find(inS(slot))?.id;
   const dup = new Set(opts.map(r => r.item.name).filter((n, i, a) => a.indexOf(n) !== i)), rest0 = S.build.filter(p => !inS(slot)(p)).length;
   const nm = it => dup.has(it.name) ? `${it.name} · ${colorName(it.color)}` : it.name;
-  const others = S.build.filter(p => !inS(slot)(p)); for (const r of opts) if (r.score == null && !r.note && others.length) r.note = whyNot([...others, r.item])?.note ?? null; // a clash always says why
+  // a clash always says why. v5.98: when the clash is between two other pieces (peach sweatpants + green puffer), the cards don't blame it on
+  // each pair of shoes; one line above them names the pieces to swap instead
+  const others = S.build.filter(p => !inS(slot)(p)), blamed = new Map();
+  for (const r of opts) if (r.score == null && !r.note && others.length) { const w = whyNot([...others, r.item]);
+    if (w?.piece && w.piece.id !== r.item.id) blamed.set(w.piece.id, w.piece); else r.note = w?.note ?? null; }
+  const named = p => /black|white|gr[ae]y|navy|blue|green|olive|red|pink|peach|orange|brown|tan|beige|cream|yellow|purple|khaki|camel|rust|burgundy/i.test(p.name) ? p.name.toLowerCase() : `${colorName(p.color)} ${p.name.toLowerCase()}`;
+  const clash = [...blamed.values()].map(named), clashLine = clash.length ? `<p class="sub pickwhy">These aren't the problem. The ${clash.join(' and the ')} ${clash.length > 1 ? "don't go together" : "doesn't go with the rest"}. Swap ${clash.length > 1 ? 'one of them' : 'it'} and more of these work.</p>` : '';
   const tile = r => `<button class="${r.item.id === cur ? 'on' : ''}" data-wearpick="${slot}:${r.item.id}" data-n="${esc(`${r.item.name} ${r.item.brand ?? ''} ${r.item.kind ?? ''} ${colorName(r.item.color)}`.toLowerCase())}"><img src="${src(r.item)}" alt=""><span>${esc(nm(r.item))}</span>${r.note && r.note !== DEFAULT_NOTE && rest0 ? `<small class="why ${r.score == null ? 'neg' : ''}">${esc(r.note.replace(/ · .*/, ''))}</small>` : ''}</button>`;
   const good = opts.filter(r => r.score != null), rest = opts.filter(r => r.score == null), best = S.build.length && good[0];
   const wearing = S.build.some(inS(slot));
@@ -1627,7 +1633,7 @@ function openSwap(slot) {
     <div class="picksearch"><input type="search" data-pickq placeholder="search: black, cargo, nike" aria-label="Search this list"></div>
     ${best && rest0 ? `<p class="pickbest"><b>Best match: ${esc(nm(best.item))}</b><span class="sub">${esc(best.note === DEFAULT_NOTE ? '' : best.note ?? '')}</span></p>` : ''}
     ${good.length ? `<p class="pickh">${rest0 ? 'Goes with this outfit' : 'Your best picks'} · ${good.length}</p><div class="pickgrid">${good.map(tile).join('')}</div>` : ''}
-    ${rest.length ? `<p class="pickh">${good.length ? 'Also yours · doesn\'t pass your rules' : 'Nothing here matches perfectly'} · ${rest.length}</p><div class="pickgrid">${rest.map(tile).join('')}</div>` : ''}`);
+    ${rest.length ? `<p class="pickh">${good.length ? 'Also yours · doesn\'t pass your rules' : 'Nothing here matches perfectly'} · ${rest.length}</p>${clashLine}<div class="pickgrid">${rest.map(tile).join('')}</div>` : ''}`);
 }
 
 
