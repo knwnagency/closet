@@ -228,10 +228,10 @@ export const MODES = {
   complementary: {
     label: 'Opposites', blurb: 'Two colors from opposite sides of the color wheel.',
     score(ps) {
-      // v5.99: orange, peach or rust with a muted or dark teal/green (peach sweats + teal puffer) reads as opposites up to 40° off;
+      // v5.99 (v6.00: 50°, real peach sits near 30°): orange, peach or rust with a muted or dark teal/green (peach sweats + teal puffer) reads as opposites up to 50° off;
       // everything else, red + green included, still needs to be within 30°
       const cs = colored(ps).map(p => hexToHsl(p.color)), warm = cs.filter(c => c.h >= 15 && c.h <= 50), quiet = cs.filter(c => c.h > 120 && c.h < 200 && (c.s < 0.45 || c.l < 0.35));
-      const hs = hues(ps), near = Math.min(Infinity, ...warm.flatMap(a => quiet.map(b => Math.abs(hueDist(a.h, b.h) - 180)))), [off, tol] = compOff(hs) > 30 && near <= 40 ? [near, 40] : [compOff(hs), 30];
+      const hs = hues(ps), near = Math.min(Infinity, ...warm.flatMap(a => quiet.map(b => Math.abs(hueDist(a.h, b.h) - 180)))), [off, tol] = compOff(hs) > 30 && near <= 50 ? [near, 50] : [compOff(hs), 30];
       if (hs.length < 2 || off > tol) return null;
       return 2.5 - off / tol - Math.max(0, hs.length - 3) - (prints(ps) > 1 ? 1.5 : 0);
     },
