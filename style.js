@@ -56,6 +56,9 @@ export const COMBOS = [
   'lime + black: rebel chic', 'lime + white: nomadic heat', 'sage + white + camel: elegant', 'taupe + white + camel: expensive',
   // 2026-11-18 batch (pattern + color reels, @hangingwithmr.jones, @rjmoorelife)
   'forest + denim: easy win', 'charcoal + teal + beige: strong, eased off', 'red + brown: coordinated, not matched', 'black + yellow: monochrome with a pop',
+  // 2026-12-01 (@andrewpolo_ color combos: plants, a chessboard, team logos, light/dark formulas)
+  'green + beige: straight from a plant', 'black + beige + brown: chessboard', 'anyblue + green: blue and green, always works', 'black + lightblue: the forbidden pair, done right',
+  'purple + black + yellow: purple and gold', 'lightblue + grey: soft two-tone', 'lightblue + white + beige: easy summer',
 ];
 
 // What to wear on top, by the color of the pants. Jeans keyed by wash (as the app reads it).

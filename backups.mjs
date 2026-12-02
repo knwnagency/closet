@@ -4,9 +4,10 @@
 import { readdirSync, statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const icloud = join(homedir(), 'Library/Mobile Documents/com~apple~CloudDocs');
-export const ROOTS = [process.env.CLOSET_BACKUP_DIR, icloud, join(homedir(), 'Downloads'), new URL('./hauls', import.meta.url).pathname].filter(Boolean);
+export const ROOTS = [process.env.CLOSET_BACKUP_DIR, icloud, join(homedir(), 'Downloads'), fileURLToPath(new URL('./hauls', import.meta.url))].filter(Boolean);
 const TEST = /closet-backup-58-pieces/; // the old test closet, never your real one
 
 function walk(dir, depth, out) {

@@ -361,9 +361,28 @@ export function style(ps) {
   if (shoes && b && !isDenim(b) && !['black', 'white', 'grey', 'light grey', 'cream'].includes(colorName(shoes.color)) && !['black', 'white', 'grey', 'light grey'].includes(colorName(b.color))) {
     const sh = hexToHsl(shoes.color), bh = hexToHsl(b.color);
     if (hueDist(sh.h, bh.h) <= 25 && sh.s >= 0.15 && bh.s >= 0.15) out.push([0.4, `${cap(colorName(shoes.color))} shoes carry the ${colorName(b.color)} of the pants down`]); }
-  // light against dark, top to bottom (oatmeal knit over black trousers, black half-zip over sage pants). Jeans have their own rule below.
-  const vis = layer ?? top;
-  if (vis && b && !isDenim(b) && Math.abs(hexToHsl(vis.color).l - hexToHsl(b.color).l) >= 0.45) out.push([0.3, hexToHsl(vis.color).l > hexToHsl(b.color).l ? 'Light up top, dark below, a clean split' : 'Dark up top, light below, a clean split']);
+  // v5.95 light and dark (@andrewpolo_): read the top half, pants and shoes as light, mid or dark. Light up top with dark pants (oatmeal
+  // knit over black trousers) was the only version before. Now the named ones: the sandwich (the shoes repeat the top's color or
+  // lightness, the pants break it), dark dark light / light light dark (one piece against two), all dark or all light with mixed
+  // textures, a light shirt under a dark layer. Your looks: a light/dark sandwich in about 1 of 5. Jeans keep their own light/dark rule below.
+  const vis = layer ?? top, band = p => { const l = hexToHsl(p.color).l; return l > 0.62 ? 'L' : l < 0.3 ? 'D' : 'M'; }, word = { L: 'light', D: 'dark' };
+  let value = null;
+  if (vis && b && shoes) {
+    const [u, m, f] = [vis, b, shoes].map(band), cn = colorName(vis.color), mats = new Set(cl.map(material).filter(Boolean));
+    const accs = ps.filter(p => p.cat === 'Accessories' && (isHat(p) || isBag(p)));
+    if (layer && top && colorName(top.color) === colorName(shoes.color) && colorName(layer.color) === colorName(b.color) && colorName(top.color) !== colorName(b.color))
+      value = [0.4, `Shoes repeat the ${top.kind || 'top'}, the ${layer.kind || 'layer'} matches the pants`];
+    else if (cn === colorName(shoes.color) && cn !== colorName(b.color) && !isDenim(shoes)) value = [0.4, `${cap(cn)} ${vis.kind || 'top'} and shoes sandwich the ${colorName(b.color)} ${b.kind || 'pants'}`];
+    else if (!isDenim(b) && u === f && u !== 'M' && m !== 'M' && m !== u) value = [0.4, `${cap(word[u])}, ${word[m]}, ${word[f]}: the sandwich`];
+    else if (u === 'D' && m === 'D' && f === 'D') value = mats.size >= 2 ? [0.3, 'All dark, the textures do the work'] : null;
+    else if (u === 'L' && m === 'L' && f === 'L') { const dk = accs.find(p => band(p) === 'D');
+      value = dk ? [0.3, `All light, a dark ${isBag(dk) ? 'bag' : 'cap'} anchors it`] : mats.size >= 2 ? [0.3, 'All light, the textures break it up'] : null; }
+    else if (!isDenim(b) && ![u, m, f].includes('M')) { const odd = [u, m, f].find((x, _, a) => a.filter(y => y === x).length === 1), two = odd === 'L' ? 'D' : 'L';
+      value = [0.3, `${cap(word[two])}, ${word[two]}, ${word[odd]}: one ${word[odd]} piece ${odd === 'L' ? 'breaks it up' : 'anchors it'}`]; }
+    if (!value && layer && top && band(top) === 'L' && band(layer) === 'D' && m === 'D') value = [0.2, `A light ${top.kind || 'shirt'} under a dark ${layer.kind || 'layer'} breaks it up`];
+  }
+  if (value) out.push(value);
+  else if (vis && b && !isDenim(b) && Math.abs(hexToHsl(vis.color).l - hexToHsl(b.color).l) >= 0.45) out.push([0.3, hexToHsl(vis.color).l > hexToHsl(b.color).l ? 'Light up top, dark below, a clean split' : 'Dark up top, light below, a clean split']);
   // jewelry and necklines: a chain shows on a tee, tank or open collar; it disappears under a hood or turtleneck
   const chain = ps.find(p => p.cat === 'Accessories' && /chain|necklace|pendant/i.test(`${p.kind} ${p.name}`)), neck = layer && /hoodie|turtleneck|zip/i.test(`${layer.kind} ${layer.name}`) ? layer : top;
   if (chain && neck) /turtleneck|hoodie/i.test(`${neck.kind} ${neck.name}`) ? out.push([-0.2, 'A chain gets lost under a high neck']) : /tee|t-shirt|tank|button|polo|jersey/i.test(`${neck.kind} ${neck.name}`) && out.push([0.2, `Chain over ${/button|polo/i.test(neck.kind) ? 'an open collar' : 'a crewneck'}`]);

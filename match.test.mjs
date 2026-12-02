@@ -767,4 +767,16 @@ console.log('edges ok');
   const big = [...many, ...many.map(p => ({ ...p, id: p.id + 'b' })), pants, p2, p3, kicks, boots], d1 = m.today(big, { t: 15, n: 4, rand: m.seeded(2) });
   const seenT = new Set(d1.flatMap(o => o.items.map(p => p.id))), d3 = m.today(big, { t: 15, n: 4, rand: m.seeded(3), shown: seenT });
   assert.ok(d3.length && d3.every(o => !o.items.some(p => p.cat === 'Tops' && seenT.has(p.id))), 'shuffle brings new tops');
+  // v5.95 light and dark (@andrewpolo_): the sandwich, dark dark light, all light with a dark cap, all dark needs texture; new combos
+  { const S = m.SWATCHES, n = ps => m.style(ps).map(([, t]) => t).join(' | '), mk5 = (id, cat, kind, color, extra) => mk(id, cat, kind, color, extra);
+    const wTee = mk5('a1', 'Tops', 't-shirt', S.white), cTee = mk5('a2', 'Tops', 't-shirt', S.cream), bTr = mk5('a3', 'Bottoms', 'trousers', S.black), wSn = mk5('a4', 'Shoes', 'sneakers', S.white);
+    const bTee = mk5('a5', 'Tops', 't-shirt', S.black), bLo = mk5('a6', 'Shoes', 'loafers', S.black), stCh = mk5('a7', 'Bottoms', 'chinos', S.beige), lgTr = mk5('a8', 'Bottoms', 'trousers', S['light grey']);
+    assert.match(n([wTee, bTr, wSn]), /White t-shirt and shoes sandwich the black trousers/, 'color sandwich');
+    assert.match(n([cTee, bTr, wSn]), /Light, dark, light: the sandwich/, 'light/dark sandwich');
+    assert.match(n([bTee, bTr, wSn]), /Dark, dark, light: one light piece breaks it up/, 'dark dark light');
+    assert.match(n([bTee, lgTr, mk5('a9', 'Shoes', 'boots', S.brown)]), /Dark, light, dark: the sandwich/, 'dark top, light pants, dark boots');
+    assert.match(n([wTee, lgTr, mk5('b1', 'Shoes', 'sneakers', S.cream), mk5('b2', 'Accessories', 'baseball cap', S.black)]), /All light, a dark cap anchors it/, 'all light, dark cap');
+    assert.ok(!/All dark/.test(n([bTee, bTr, bLo])) && /All dark, the textures do the work/.test(n([mk5('b3', 'Tops', 'sweater', S.black, { material: 'knit' }), mk5('b4', 'Bottoms', 'trousers', S.black, { material: 'wool' }), bLo])), 'all dark needs texture');
+    assert.match(m.combo([mk5('b5', 'Tops', 't-shirt', S.black), stCh, mk5('b6', 'Shoes', 'boots', S.brown)]).label, /chessboard/, 'black, beige, brown');
+    assert.ok(n([bTee, stCh, bLo]).includes('sandwich'), 'dark tee and loafers sandwich beige chinos'); }
   console.log('logic v2 ok'); }
