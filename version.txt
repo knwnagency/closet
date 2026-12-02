@@ -1,2 +1,2 @@
-2026.12.01 · v5.98
-When no shoes (or any piece) fit, the picker now names the two pieces that clash instead of blaming every pair.
+2026.12.01 · v5.99
+Peach, orange or rust with a muted teal now counts as opposites, and a tee tagged dressy no longer blocks streetwear looks.

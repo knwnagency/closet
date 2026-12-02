@@ -784,5 +784,10 @@ console.log('edges ok');
     // v5.97: a tee over a thermal, whichever was picked first
     const th = mk5('t1', 'Tops', 'thermal shirt', S.black), by = m.bySlot([wTee, th]);
     assert.ok(by.Tops === th && by.Layers === wTee, 'the thermal goes under the tee');
-    assert.ok(m.stacksOver(wTee, th) && !m.stacksOver(th, wTee) && !m.stacksOver(wTee, bTee), 'a tee stacks over a thermal, not over another tee'); }
+    assert.ok(m.stacksOver(wTee, th) && !m.stacksOver(th, wTee) && !m.stacksOver(wTee, bTee), 'a tee stacks over a thermal, not over another tee');
+    // v5.99: peach + a muted teal reads as opposites (38° off); red + a muted green doesn't; a tee tagged formal doesn't block streetwear
+    const pch = mk5('p1', 'Bottoms', 'sweatpants', '#f4b48c'), teal = mk5('p2', 'Layers', 'puffer jacket', '#3a7264');
+    assert.ok(m.scoreOutfit([wTee, teal, pch, wSn], 'complementary') != null, 'peach and a teal puffer are opposites');
+    assert.equal(m.scoreOutfit([wTee, mk5('p3', 'Tops', 'button-up shirt', '#c0392b'), mk5('p4', 'Bottoms', 'track pants', '#3f7a52'), wSn], 'complementary'), null, 'red and green are not');
+    assert.ok(m.scoreOutfit([{ ...wTee, vibe: ['formal'] }, mk5('p5', 'Bottoms', 'sweatpants', S.black, { vibe: ['streetwear'] }), wSn], 'street') != null, 'a dressy-tagged tee still works as streetwear'); }
   console.log('logic v2 ok'); }
