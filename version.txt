@@ -1,2 +1,2 @@
-2026.12.01 · v5.96
-A loud color up top with quiet colors below now counts as the centerpiece of the look.
+2026.12.01 · v5.97
+Build: put a tee over a thermal or long sleeve (+ layer). The bottom menu goes back down after any sheet closes.

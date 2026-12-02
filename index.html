@@ -42,10 +42,10 @@ setTimeout(() => { if (window.__appReady) return; const d = document.createEleme
 </script>
 <script type="module">
 import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } from './progress.js';
-import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
+import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.01 · v5.96'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.01 · v5.97'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -318,7 +318,7 @@ const PRESET_COLLS = ['Everyday', 'Vacation', 'Club', 'Dressy', 'Work', 'Gym', '
 // Builder slots. Outer = a second layer over the first (tee + flannel + jacket), tracked by id in S.outer.
 const extraTop = () => { const by = bySlot(S.build ?? [], S.outer); return [by.Layers, by.Outer].find(p => p?.cat === 'Tops'); }; // a shirt worn open over the tee
 const inS = sl => sl === 'Extra' ? p => p.id === S.acc2 : sl === 'Accessory' ? p => SLOTS.Accessory(p) && p.id !== S.acc2 : sl === 'Outer' ? p => p.id === S.outer : sl === 'Layers' ? (x => p => (p.cat === 'Layers' || p === x) && p.id !== S.outer)(extraTop()) : sl === 'Tops' ? (x => p => p.cat === 'Tops' && p !== x)(extraTop()) : SLOTS[sl];
-const canS = sl => sl === 'Extra' ? (m => p => SLOTS.Accessory(p) && p !== m)((S.build ?? []).find(inS('Accessory'))) : sl === 'Outer' ? SLOTS.Layers : sl === 'Layers' ? p => p.cat === 'Layers' || openShirt(p) && (S.build ?? []).some(q => q.cat === 'Tops' && q !== p && !openShirt(q)) : SLOTS[sl]; // a shirt goes under a jacket, never over it // what can go in a slot (a button-up only once a tee is on)
+const canS = sl => sl === 'Extra' ? (m => p => SLOTS.Accessory(p) && p !== m)((S.build ?? []).find(inS('Accessory'))) : sl === 'Outer' ? SLOTS.Layers : sl === 'Layers' ? p => p.cat === 'Layers' || (S.build ?? []).some(q => stacksOver(p, q) || stacksOver(q, p)) : SLOTS[sl]; // a shirt goes under a jacket, never over it // what can go in a slot (a button-up only once a tee is on)
 // Ranked options for a slot. With two layers, the other layer stays out of the list (and out of the scoring, which knows one layer).
 const swapsFor = (slot, outfit) => { const other = slot === 'Outer' ? outfit.find(inS('Layers')) : slot === 'Layers' ? outfit.find(inS('Outer')) : null;
   const cur = outfit.filter(inS(slot)); return rankSwaps(buildItems().filter(p => p !== other), outfit.filter(p => p !== other), slot === 'Outer' ? 'Layers' : slot, undefined, { rest: outfit.filter(p => p !== other && !cur.includes(p)), fits: canS(slot) }); };
@@ -2199,7 +2199,7 @@ document.addEventListener('toggle', e => { const g = e.target.dataset?.sg; if (g
 const solo = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
 // v5.93: the menu only moves in the few seconds after a keyboard closes (armed), the one time the bug happens. Outside that, a misread
 // height pushed the whole menu below the screen with nothing typed. Once moved it can always come back to 0.
-let stuck = 0, armed = 0; const tallest = {}; const arm = () => { armed = Date.now() + 3000; };
+let stuck = 0, armed = 0; const tallest = {}; const arm = () => { armed = Date.now() + 5000; };
 const fixStuck = () => { const nav = document.querySelector('nav'); if (!solo || !nav) return;
   const o = screen.orientation?.type?.startsWith('landscape') ? 'l' : 'p', cap = o === 'p' ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
   tallest[o] = Math.min(cap, Math.max(tallest[o] ?? 0, innerHeight));
@@ -2217,8 +2217,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) rese
 // safety net: one measurement a second, in case the page shrank without an event
 if (solo) setInterval(fixStuck, 1000);
 const unstick = () => (setTimeout(() => { scrollBy(0, 1); requestAnimationFrame(() => { scrollBy(0, -1); fixStuck(); setTimeout(fixStuck, 400); }); }, 150));
-sheet.addEventListener('close', () => { if (document.activeElement?.matches?.('input, textarea, select, [contenteditable]')) { arm(); document.activeElement.blur(); } unstick(); });
-document.addEventListener('focusout', e => { if (e.target.matches?.('input, textarea, [contenteditable]')) { arm(); unstick(); } });
+// v5.97: every sheet close arms it (the keyboard can close while the sheet is still up, before the menu shows the gap), and so does a picker (select)
+sheet.addEventListener('close', () => { arm(); if (document.activeElement?.matches?.('input, textarea, select, [contenteditable]')) document.activeElement.blur(); unstick(); });
+document.addEventListener('focusout', e => { if (e.target.matches?.('input, textarea, select, [contenteditable]')) { arm(); unstick(); } });
 window.visualViewport?.addEventListener('resize', () => { fixSoon(); if (visualViewport.height >= innerHeight - 2) unstick(); });
 const closeBtn = `<button class="icon close" data-action="close" aria-label="Close">${xIcon}</button>`;
 const kindOptions = it => { const ks = Object.keys(KINDS).filter(k => KINDS[k] === it.cat); if (it.kind && !ks.includes(it.kind)) ks.unshift(it.kind);

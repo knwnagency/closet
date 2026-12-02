@@ -780,5 +780,9 @@ console.log('edges ok');
     assert.match(m.combo([mk5('b5', 'Tops', 't-shirt', S.black), stCh, mk5('b6', 'Shoes', 'boots', S.brown)]).label, /chessboard/, 'black, beige, brown');
     assert.ok(n([bTee, stCh, bLo]).includes('sandwich'), 'dark tee and loafers sandwich beige chinos');
     assert.match(n([mk5('c1', 'Tops', 't-shirt', S.red), mk5('c2', 'Bottoms', 'jeans', S.denim), wSn]), /Red t-shirt is the centerpiece/, 'loud color up top, quiet below');
-    assert.ok(!/centerpiece/.test(n([wTee, mk5('c3', 'Bottoms', 'trousers', S.red), wSn])), 'loud pants are not a centerpiece up top'); }
+    assert.ok(!/centerpiece/.test(n([wTee, mk5('c3', 'Bottoms', 'trousers', S.red), wSn])), 'loud pants are not a centerpiece up top');
+    // v5.97: a tee over a thermal, whichever was picked first
+    const th = mk5('t1', 'Tops', 'thermal shirt', S.black), by = m.bySlot([wTee, th]);
+    assert.ok(by.Tops === th && by.Layers === wTee, 'the thermal goes under the tee');
+    assert.ok(m.stacksOver(wTee, th) && !m.stacksOver(th, wTee) && !m.stacksOver(wTee, bTee), 'a tee stacks over a thermal, not over another tee'); }
   console.log('logic v2 ok'); }

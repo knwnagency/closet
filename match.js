@@ -584,8 +584,12 @@ const denimJ = p => p.cat === 'Layers' && /denim jacket|jean jacket|trucker/i.te
 // leather shoes and boots carry wide pants fine (loafers or brown boots under wide jeans: 6 of your 20 favorite fits)
 const solidShoe = p => /loafer|derby|oxford|boot|chelsea|clog|mule|timb/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
 export const openShirt = p => p.cat === 'Tops' && /button|denim shirt|chambray|oxford|camp shirt|bowling|work shirt|western|overshirt|flannel/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
+// v5.97: a thermal, waffle, henley or long sleeve goes under a tee (tee over a thermal), so two plain tops can stack
+export const underTop = p => p.cat === 'Tops' && /thermal|waffle|long ?sleeve|henley|turtleneck|mock ?neck|base ?layer/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
+export const stacksOver = (p, q) => p.cat === 'Tops' && q.cat === 'Tops' && p !== q && (openShirt(p) ? !openShirt(q) : !openShirt(q) && underTop(q) && !underTop(p));
 export function bySlot(ps, outerId = null, acc2Id = null) {
-  const tops = ps.filter(p => p.cat === 'Tops').sort((a, b) => openShirt(a) - openShirt(b) || level(a) - level(b)); // the tee goes under
+  // the tee goes under a shirt, the thermal under the tee
+  const tops = ps.filter(p => p.cat === 'Tops').sort((a, b) => openShirt(a) - openShirt(b) || underTop(b) - underTop(a) || level(a) - level(b));
   const by = {}, ls = [...tops.slice(1), ...ps.filter(p => p.cat === 'Layers')];
   for (const p of ps) { const sl = slotOf(p); if (sl && sl !== 'Layers' && !(sl === 'Tops' && p !== tops[0])) by[sl] ??= p; }
   // same level: the jacket goes on top of the flannel (v5.77)
