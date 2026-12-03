@@ -1,2 +1,2 @@
-2026.12.02 · v6.02
-+ layer is back to the normal layer list. New Quiz in Favorites: pick your mood and plans, spin, swipe 5 outfits.
+2026.12.02 · v6.03
+Tops now have + layer on top, just like layers: a tee over a thermal, long sleeve or turtleneck, or a jacket over a tee.

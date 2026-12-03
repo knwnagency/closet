@@ -785,6 +785,7 @@ console.log('edges ok');
     const th = mk5('t1', 'Tops', 'thermal shirt', S.black), by = m.bySlot([wTee, th]);
     assert.ok(by.Tops === th && by.Layers === wTee, 'the thermal goes under the tee');
     assert.ok(m.stacksOver(wTee, th) && !m.stacksOver(th, wTee) && !m.stacksOver(wTee, bTee), 'a tee stacks over a thermal, not over another tee');
+    assert.ok(m.underTop({ cat: 'Tops', kind: 'turtle neck', name: 'Black turtle neck' }), 'v6.03: a "turtle neck" (with a space) goes under a tee too');
     // v5.99: peach + a muted teal reads as opposites (38° off); red + a muted green doesn't; a tee tagged formal doesn't block streetwear
     const pch = mk5('p1', 'Bottoms', 'sweatpants', '#f4b48c'), teal = mk5('p2', 'Layers', 'puffer jacket', '#3a7264');
     assert.ok(m.scoreOutfit([wTee, teal, pch, wSn], 'complementary') != null, 'peach and a teal puffer are opposites');
