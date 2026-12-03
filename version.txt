@@ -1,2 +1,2 @@
-2026.12.03 · v6.06
-Build keeps your outfit pinned at the top while you scroll the rows, so you see every swap with the whole look.
+2026.12.03 · v6.07
+Today's looks are back at the top. Your plan and the yesterday check sit right under them.
