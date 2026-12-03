@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.01 · v6.00'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.02 · v6.01'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -317,12 +317,14 @@ const ICON = {
 const PRESET_COLLS = ['Everyday', 'Vacation', 'Club', 'Dressy', 'Work', 'Gym', 'Date night'];
 // Builder slots. Outer = a second layer over the first (tee + flannel + jacket), tracked by id in S.outer.
 const extraTop = () => { const by = bySlot(S.build ?? [], S.outer); return [by.Layers, by.Outer].find(p => p?.cat === 'Tops'); }; // a shirt worn open over the tee
-const inS = sl => sl === 'Extra' ? p => p.id === S.acc2 : sl === 'Accessory' ? p => SLOTS.Accessory(p) && p.id !== S.acc2 : sl === 'Outer' ? p => p.id === S.outer : sl === 'Layers' ? (x => p => (p.cat === 'Layers' || p === x) && p.id !== S.outer)(extraTop()) : sl === 'Tops' ? (x => p => p.cat === 'Tops' && p !== x)(extraTop()) : SLOTS[sl];
-const canS = sl => sl === 'Extra' ? (m => p => SLOTS.Accessory(p) && p !== m)((S.build ?? []).find(inS('Accessory'))) : sl === 'Outer' ? SLOTS.Layers : sl === 'Layers' ? p => p.cat === 'Layers' || (S.build ?? []).some(q => stacksOver(p, q) || stacksOver(q, p)) : SLOTS[sl]; // a shirt goes under a jacket, never over it // what can go in a slot (a button-up only once a tee is on)
+const inS = sl => sl === 'Over' ? p => p === extraTop() && !openShirt(p) : sl === 'Extra' ? p => p.id === S.acc2 : sl === 'Accessory' ? p => SLOTS.Accessory(p) && p.id !== S.acc2 : sl === 'Outer' ? p => p.id === S.outer : sl === 'Layers' ? (x => p => (p.cat === 'Layers' || p === x) && p.id !== S.outer)(extraTop()) : sl === 'Tops' ? (x => p => p.cat === 'Tops' && p !== x)(extraTop()) : SLOTS[sl];
+const canS = sl => sl === 'Extra' ? (m => p => SLOTS.Accessory(p) && p !== m)((S.build ?? []).find(inS('Accessory'))) : sl === 'Outer' ? SLOTS.Layers : sl === 'Layers' ? p => p.cat === 'Layers' || openShirt(p) && (S.build ?? []).some(q => q.cat === 'Tops' && q !== p && !openShirt(q)) : sl === 'Over' ? p => !openShirt(p) && (S.build ?? []).some(q => q !== p && stacksOver(p, q)) : SLOTS[sl];
+// v6.01: plain tees and long sleeves stay out of the layer list; a tee over a thermal has its own button (+ tee over it), slot Over
+const swapSlot = (sl, p) => sl === 'Layers' && p?.cat === 'Tops' && !openShirt(p) ? 'Over' : sl; // a shirt goes under a jacket, never over it // what can go in a slot (a button-up only once a tee is on)
 // Ranked options for a slot. With two layers, the other layer stays out of the list (and out of the scoring, which knows one layer).
 const swapsFor = (slot, outfit) => { const other = slot === 'Outer' ? outfit.find(inS('Layers')) : slot === 'Layers' ? outfit.find(inS('Outer')) : null;
-  const cur = outfit.filter(inS(slot)); return rankSwaps(buildItems().filter(p => p !== other), outfit.filter(p => p !== other), slot === 'Outer' ? 'Layers' : slot, undefined, { rest: outfit.filter(p => p !== other && !cur.includes(p)), fits: canS(slot) }); };
-const SLOT_LABEL = { Tops: 'Top', Layers: 'Layer', Outer: 'Outer layer', Bottoms: 'Bottoms', Shoes: 'Shoes', Hat: 'Hat', Belt: 'Belt', Accessory: 'Accessory', Extra: 'Another accessory' };
+  const cur = outfit.filter(inS(slot)); return rankSwaps(buildItems().filter(p => p !== other), outfit.filter(p => p !== other), slot === 'Outer' ? 'Layers' : slot === 'Over' ? 'Tops' : slot, undefined, { rest: outfit.filter(p => p !== other && !cur.includes(p)), fits: canS(slot) }); };
+const SLOT_LABEL = { Tops: 'Top', Layers: 'Layer', Over: 'Tee over it', Outer: 'Outer layer', Bottoms: 'Bottoms', Shoes: 'Shoes', Hat: 'Hat', Belt: 'Belt', Accessory: 'Accessory', Extra: 'Another accessory' };
 const MEASURE = [['height', 'Height', `5'10"`], ['weight', 'Weight', '170 lb'], ['chest', 'Chest', '40 in'], ['waist', 'Waist', '32 in'], ['hips', 'Hips', '38 in'],
   ['inseam', 'Inseam', '32 in'], ['shoulder', 'Shoulder', '18 in'], ['top', 'Top size', 'L'], ['bottom', 'Bottom size', '32x32'], ['shoe', 'Shoe size', '10.5'],
   ['hat', 'Hat size', '7 3/8'], ['notes', 'Fit notes', 'Size up in tees']];
@@ -429,7 +431,8 @@ function getBasics() {
 // (dark tee on a dark table, red jersey on grey) — ISNet kept the print and dropped the shirt.
 // ponytail: RMBG-1.4 weights are free for non-commercial use only; swap the model id before selling this.
 let tf, seg, clf, onDownload = () => {}; // a failed load is forgotten so the next photo retries instead of failing forever
-const loadTf = () => tf ??= import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1').catch(e => { tf = null; throw e; });
+// v6.01: the models run in onnx's own worker (proxy). On the main thread one cutout froze the page for 9s (black screen when you switched tabs or apps); now the longest freeze is 0.06s, same speed
+const loadTf = () => tf ??= import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1').then(m => { m.env.backends.onnx.wasm.proxy = true; return m; }).catch(e => { tf = null; throw e; });
 const progress_callback = p => { if (p.status === 'progress' && p.total > 1e6) onDownload(p.progress); };
 const loadSeg = () => seg ??= loadTf().then(m => m.pipeline('background-removal', 'briaai/RMBG-1.4', { progress_callback })).catch(e => { seg = null; throw e; });
 const loadClf = () => clf ??= loadTf().then(m => m.pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32', { progress_callback })).catch(e => { clf = null; throw e; });
@@ -900,7 +903,6 @@ function closetView() {
   const c = S.coll && collById(S.coll), inColl = owned();
   const kindAt = i => { const n = Object.keys(KINDS).indexOf(i.kind); return n < 0 ? 99 : n; };
   const words = S.q.toLowerCase().split(/\s+/).filter(Boolean), hit = i => words.every(w => `${i.noPhoto ? 'needs photo ' : ''}${i.name} ${i.brand ?? ''} ${(i.tags ?? []).join(' ')} ${i.from ?? ''} ${i.kind} ${colorName(i.color)} ${[].concat(i.vibe ?? []).join(' ')}`.toLowerCase().includes(w));
-  const hueKey = p => { const h = hexToHsl(p.color); return isNeutral(p.color) ? h.l : 2 + h.h / 360; }; // neutrals dark→light first, then the color wheel
   const SORTS = { color: (a, b) => hueKey(a) - hueKey(b), type: (a, b) => kindAt(a) - kindAt(b) || hexToHsl(a.color).l - hexToHsl(b.color).l, new: (a, b) => b.createdAt - a.createdAt, old: (a, b) => a.createdAt - b.createdAt,
     stale: (a, b) => (a.lastWorn ?? 0) - (b.lastWorn ?? 0) || a.createdAt - b.createdAt, worn: (a, b) => (b.wears || 0) - (a.wears || 0), never: (a, b) => (a.wears || 0) - (b.wears || 0) || (a.lastWorn ?? 0) - (b.lastWorn ?? 0) };
   const vib = i => (!S.vibeF || [].concat(i.vibe ?? []).includes(S.vibeF)) && Object.entries(S.cf ?? {}).every(([k, v]) => !v || FACET[k](i) === v);
@@ -1391,16 +1393,17 @@ const recentHtml = () => { const list = wornLooks().filter(h => h.key !== keyOf(
 
 // What you can pick from: the collection, plus whatever the outfit is already wearing (it may come from outside it).
 const buildItems = () => [...new Set([...pool(), ...S.build])];
-const PICK_TITLE = { Tops: 'Pick a top', Layers: 'Pick a layer', Outer: 'Pick an outer layer', Bottoms: 'Pick bottoms', Shoes: 'Pick shoes', Hat: 'Pick a hat', Belt: 'Pick a belt or wallet chain', Accessory: 'Pick an accessory', Extra: 'Pick another accessory' };
+const PICK_TITLE = { Tops: 'Pick a top', Layers: 'Pick a layer', Over: 'Pick a tee to wear over it', Outer: 'Pick an outer layer', Bottoms: 'Pick bottoms', Shoes: 'Pick shoes', Hat: 'Pick a hat', Belt: 'Pick a belt or wallet chain', Accessory: 'Pick an accessory', Extra: 'Pick another accessory' };
 // Builder = one flat-lay canvas. Each piece sits where it would lie and swipes in place; tap a piece for its list, lock, remove.
 const REQ = ['Tops', 'Bottoms', 'Shoes'];
 // The whole outfit on one big flat lay, every piece where it'd lie. Tap a piece to swap it. Missing must-haves wait as outlines.
 function stage(o, items) {
-  const has = sl => o.find(inS(sl)), slots = Object.keys(SLOT_LABEL).filter(sl => has(sl) || REQ.includes(sl)), L = flatLayout(slots);
+  const has = sl => o.find(inS(sl)), slots = Object.keys(SLOT_LABEL).filter(sl => sl !== 'Over' && (has(sl) || REQ.includes(sl))), L = flatLayout(slots);
   return `<div class="flat stage" style="--tint:${tintOf(o)}">${slots.map(sl => { const p = has(sl), [x, y, w, h] = L[sl], st = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
-    return p ? `<button class="sp ${S.dropped === sl ? 'drop' : ''}" data-swap="${sl}" style="${st}" aria-label="Change ${SLOT_LABEL[sl].toLowerCase()}: ${esc(p.name)}"><img src="${src(p)}" alt="" style="object-position:${ALIGN[sl] ?? '50% 50%'}"></button>`
+    return p ? `<button class="sp ${S.dropped === sl ? 'drop' : ''}" data-swap="${swapSlot(sl, p)}" style="${st}" aria-label="Change ${SLOT_LABEL[sl].toLowerCase()}: ${esc(p.name)}"><img src="${src(p)}" alt="" style="object-position:${ALIGN[sl] ?? '50% 50%'}"></button>`
       : `<button class="sp add" data-swap="${sl}" style="${st}" ${items.some(canS(sl)) ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="${SIL[sl]}"/></svg><span>+ ${SLOT_LABEL[sl].toLowerCase()}</span></button>`; }).join('')}</div>`;
 }
+const hueKey = p => { const h = hexToHsl(p.color); return isNeutral(p.color) ? h.l : 2 + h.h / 360; }; // neutrals dark→light first, then the color wheel (Closet sort and the picker)
 const matchPct = score => Math.max(5, Math.min(99, Math.round(100 * (1 - Math.exp(-Math.max(0, score) / 5))))); // Build's match ring, Favorites and Best all use this
 // Your colors: a color season (by skin, hair and eyes), its best colors and the ones to wear less, an on/off switch, and a collection made from it.
 const SEASON_DOT = { magenta: '#c2185b', lime: '#9bc53d' };
@@ -1517,11 +1520,11 @@ function buildView() {
   const o = S.build, ok = complete(o), v = ok ? bestMode(o) : null, items = buildItems();
   const pct = v?.score == null ? 0 : matchPct(v.score);
   // stacked the way it's worn: hat + accessory, layer + top, bottoms, shoes at the bottom
-  const row = sl => { const cur = o.find(inS(sl)), lab = SLOT_LABEL[sl]; if (!cur) return '';
-    const cs = carouselFor(sl, cur);
-    const lk = S.locks.has(sl);
+  const row = sl0 => { const cur = o.find(inS(sl0)); if (!cur) return '';
+    const sl = swapSlot(sl0, cur), lab = SLOT_LABEL[sl], cs = carouselFor(sl, cur);
+    const lk = S.locks.has(sl0);
     return `<div class="srow ${lk ? 'locked' : ''}"><button class="srname" data-swap="${sl}"><span class="lab">${lab}${lk ? ' · locked' : ''} · ${cs.match === cs.total ? (cs.total === 1 ? 'your only one' : cs.total === 2 ? 'both match' : `all ${cs.total} match`) : cs.match ? `${cs.match} of ${cs.total} match` : `none of ${cs.total} match`}</span><b>${esc(cur.name)}</b></button>
-      <div class="ops"><button data-cyc="${sl}|-1" aria-label="Previous ${lab.toLowerCase()} option" ${cs.at ? '' : 'disabled'}>${svg('M15 5l-7 7 7 7')}</button><span class="mono" aria-label="Option ${cs.at + 1} of ${cs.ids.length}">${cs.at + 1}/${cs.ids.length}</span><button data-cyc="${sl}|1" aria-label="Next best ${lab.toLowerCase()}" ${cs.at < cs.ids.length - 1 ? '' : 'disabled'}>${svg('M9 5l7 7-7 7')}</button><button class="lockbtn" data-lock="${sl}" aria-pressed="${lk}" aria-label="${lk ? 'Unlock' : 'Lock'} the ${lab.toLowerCase()}: Roll keeps it">${ic(lk ? 'lock' : 'unlock')}</button><button data-unwear="${sl}" aria-label="Remove ${lab.toLowerCase()}">${ic('x')}</button></div></div>`; };
+      <div class="ops"><button data-cyc="${sl}|-1" aria-label="Previous ${lab.toLowerCase()} option" ${cs.at ? '' : 'disabled'}>${svg('M15 5l-7 7 7 7')}</button><span class="mono" aria-label="Option ${cs.at + 1} of ${cs.ids.length}">${cs.at + 1}/${cs.ids.length}</span><button data-cyc="${sl}|1" aria-label="Next best ${lab.toLowerCase()}" ${cs.at < cs.ids.length - 1 ? '' : 'disabled'}>${svg('M9 5l7 7-7 7')}</button><button class="lockbtn" data-lock="${sl0}" aria-pressed="${lk}" aria-label="${lk ? 'Unlock' : 'Lock'} the ${lab.toLowerCase()}: Roll keeps it">${ic(lk ? 'lock' : 'unlock')}</button><button data-unwear="${sl0}" aria-label="Remove ${lab.toLowerCase()}">${ic('x')}</button></div></div>`; };
   S.dropped = null;
   const why = ok ? explain(o) : null, tip = ok && v?.score != null ? fixTip(o) : null;
   const tags = why ? why.rows.filter(([l, val]) => Math.abs(val) >= 0.3 && !/^Color rule|^Finished with/.test(l)).slice(0, 3).map(([l, val]) => `<span class="tag ${val < 0 ? 'bad' : 'o'}">${esc(l.replace(/ · .*|, .*/, '').toLowerCase())}</span>`).join('') : '';
@@ -1534,7 +1537,7 @@ function buildView() {
       ${ok ? (n => `<button class="btn sm wide roll" data-action="shufflebuild">${ic('shuffle')} Roll a new look${n ? ` · keeps ${n} locked` : ' · lock what you want to keep'}</button>`)(o.filter(p => S.locks.has(slotOf(p))).length) : ''}
       ${ok ? `<div class="tools halves">${Object.entries(HALVES).map(([k, sls]) => `<button class="tag ${sls.every(x => S.locks.has(x)) ? '' : 'o'}" data-lockhalf="${k}" aria-pressed="${sls.every(x => S.locks.has(x))}">${ic(sls.every(x => S.locks.has(x)) ? 'lock' : 'unlock')} ${k === 'top' ? 'keep the top half' : 'keep pants + shoes'}</button>`).join('')}</div>` : ''}
       ${ok ? quickPicks(o) : ''}
-      <div class="addopt">${['Layers', 'Hat', 'Accessory', 'Belt', 'Extra'].filter(sl => !o.some(inS(sl)) && (sl !== 'Extra' || o.some(inS('Accessory'))) && items.some(canS(sl))).map(sl => `<button class="tag o" data-swap="${sl}">+ ${SLOT_LABEL[sl].toLowerCase()}</button>`).join('')}</div>
+      <div class="addopt">${['Layers', 'Over', 'Hat', 'Accessory', 'Belt', 'Extra'].filter(sl => !o.some(inS(sl)) && (sl !== 'Extra' || o.some(inS('Accessory'))) && items.some(canS(sl))).map(sl => `<button class="tag o" ${sl === 'Layers' && ok ? 'data-lu="quiz"' : `data-swap="${sl}"`}>+ ${SLOT_LABEL[sl].toLowerCase()}</button>`).join('')}</div>
       ${ok ? (v.score == null ? (w => `<p class="verdict bad">Doesn't work · ${esc(w.note)}</p>${w.piece ? `<div class="tools whyfix"><button class="tag" ${w.fix === 'tag' ? `data-open="${w.piece.id}"` : `data-swap="${slotOf(w.piece)}"`}>${w.fix === 'tag' ? `Check its tags` : `Swap the ${esc(SLOT_LABEL[slotOf(w.piece)].toLowerCase())}`}</button></div>` : (b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, 0))}`)(whyNot(o))
         : `<p class="verdict">Works as ${MODES[v.mode].label} · ${esc(v.note)}</p>${(b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, pct))}`) : ''}
       ${tags || tip ? `<div class="tags whytags">${tags}${tip ? `<span class="tag bad">${esc(tip)}</span>` : ''}</div>` : ''}
@@ -1626,16 +1629,75 @@ function openSwap(slot) {
   const named = p => /black|white|gr[ae]y|navy|blue|green|olive|red|pink|peach|orange|brown|tan|beige|cream|yellow|purple|khaki|camel|rust|burgundy/i.test(p.name) ? p.name.toLowerCase() : `${colorName(p.color)} ${p.name.toLowerCase()}`;
   const clash = [...blamed.values()].map(named), clashLine = clash.length ? `<p class="sub pickwhy">These aren't the problem. The ${clash.join(' and the ')} ${clash.length > 1 ? "don't go together" : "doesn't go with the rest"}. Swap ${clash.length > 1 ? 'one of them' : 'it'} and more of these work.</p>` : '';
   const tile = r => `<button class="${r.item.id === cur ? 'on' : ''}" data-wearpick="${slot}:${r.item.id}" data-n="${esc(`${r.item.name} ${r.item.brand ?? ''} ${r.item.kind ?? ''} ${colorName(r.item.color)}`.toLowerCase())}"><img src="${src(r.item)}" alt=""><span>${esc(nm(r.item))}</span>${r.note && r.note !== DEFAULT_NOTE && rest0 ? `<small class="why ${r.score == null ? 'neg' : ''}">${esc(r.note.replace(/ · .*/, ''))}</small>` : ''}</button>`;
+  // v6.01: sort the list by color (neutrals dark to light, then the color wheel); best match stays the default
+  const ord = l => S.pickSort === 'color' ? l.slice().sort((a, b) => hueKey(a.item) - hueKey(b.item)) : l; S.pickSlot = slot;
   const good = opts.filter(r => r.score != null), rest = opts.filter(r => r.score == null), best = S.build.length && good[0];
   const wearing = S.build.some(inS(slot));
   showSheet(`<div class="pickhead"><div><div class="eyebrow">Outfit · you own ${opts.length}</div><h2>${PICK_TITLE[slot]}</h2></div>${closeBtn}</div>
-    ${wearing ? `<div class="tags slotops"><button class="tag ${S.locks.has(slot) ? '' : 'o'}" data-lock="${slot}">${ic(S.locks.has(slot) ? 'lock' : 'unlock')} ${S.locks.has(slot) ? 'Locked' : 'Lock'}</button><button class="tag o" data-unwear="${slot}">Remove</button>${slot === 'Layers' && !S.outer && buildItems().filter(canS('Outer')).length > 1 ? `<button class="tag o" data-swap="Outer">+ Layer on top</button>` : ''}</div>` : ''}
+    ${wearing ? `<div class="tags slotops"><button class="tag ${S.locks.has(slot) ? '' : 'o'}" data-lock="${slot}">${ic(S.locks.has(slot) ? 'lock' : 'unlock')} ${S.locks.has(slot) ? 'Locked' : 'Lock'}</button><button class="tag o" data-unwear="${slot}">Remove</button>${slot === 'Layers' && !S.outer && buildItems().filter(canS('Outer')).length > 1 ? `<button class="tag o" data-swap="Outer">+ Layer on top</button>` : ''}${slot === 'Tops' && !S.build.some(inS('Over')) && buildItems().some(canS('Over')) ? `<button class="tag o" data-swap="Over">+ Tee over it</button>` : ''}</div>` : ''}
+    ${slot === 'Layers' && complete(S.build) ? `<div class="tags slotops"><button class="tag" data-lu="quiz">${ic('shuffle')} Layer up · pick 5 for me</button></div>` : ''}
     <div class="picksearch"><input type="search" data-pickq placeholder="search: black, cargo, nike" aria-label="Search this list"></div>
+    <div class="occ picksort" role="group" aria-label="Sort">${[['', 'best match'], ['color', 'by color']].map(([k, l]) => `<button class="pill ${(S.pickSort ?? '') === k ? 'on' : ''}" data-picksort="${k}" aria-pressed="${(S.pickSort ?? '') === k}">${l}</button>`).join('')}</div>
     ${best && rest0 ? `<p class="pickbest"><b>Best match: ${esc(nm(best.item))}</b><span class="sub">${esc(best.note === DEFAULT_NOTE ? '' : best.note ?? '')}</span></p>` : ''}
-    ${good.length ? `<p class="pickh">${rest0 ? 'Goes with this outfit' : 'Your best picks'} · ${good.length}</p><div class="pickgrid">${good.map(tile).join('')}</div>` : ''}
-    ${rest.length ? `<p class="pickh">${good.length ? 'Also yours · doesn\'t pass your rules' : 'Nothing here matches perfectly'} · ${rest.length}</p>${clashLine}<div class="pickgrid">${rest.map(tile).join('')}</div>` : ''}`);
+    ${good.length ? `<p class="pickh">${rest0 ? 'Goes with this outfit' : 'Your best picks'} · ${good.length}</p><div class="pickgrid">${ord(good).map(tile).join('')}</div>` : ''}
+    ${rest.length ? `<p class="pickh">${good.length ? 'Also yours · doesn\'t pass your rules' : 'Nothing here matches perfectly'} · ${rest.length}</p>${clashLine}<div class="pickgrid">${ord(rest).map(tile).join('')}</div>` : ''}`);
 }
 
+// v6.01: + layer = Layer up. Two quick questions, a jackpot spin, then 5 layered versions of this outfit, one card at a time:
+// swipe right (or Wear it) to put it on, left to skip. Same scoring as the rest of the app, so every card passes your rules.
+const LU_FEEL = { any: 'Surprise me', blend: 'Blend in', pop: 'One pop of color' };
+const luBase = () => S.build.filter(p => p.cat !== 'Layers' && !(openShirt(p) && p === extraTop()));
+function layerLooks(n, feel) {
+  const base = luBase(), sc = ps => bestMode(ps)?.score ?? null;
+  const cands = buildItems().filter(p => !base.includes(p) && (p.cat === 'Layers' || openShirt(p) && base.some(q => q.cat === 'Tops' && !openShirt(q))));
+  const one = cands.map(p => ({ ls: [p], s: sc([...base, p]) })).filter(x => x.s != null).sort((a, b) => b.s - a.s);
+  let looks = one;
+  if (n === 2) { const top = one.slice(0, 18).map(x => x.ls[0]); looks = [];
+    // under: a shirt, flannel, hoodie or sweater; over: a jacket or coat. Never two coats.
+    for (const a of top) for (const b of top) if (a !== b && level(b) >= 3 && level(b) < 4 + (level(a) < 4) && (level(a) < level(b) || openShirt(a) || /flannel|overshirt|shirt|vest/i.test(`${a.kind ?? ''} ${a.name ?? ''}`))) {
+      const s = sc([...base, a, b]); if (s != null) looks.push({ ls: [a, b], s }); }
+    looks.sort((x, y) => y.s - x.s); }
+  const ok = x => feel === 'blend' ? x.ls.every(p => isNeutral(p.color)) : feel === 'pop' ? x.ls.filter(p => !isNeutral(p.color)).length === 1 : true;
+  // the jackpot: 5 at random from the 12 best, no layer in more than two of them
+  const pool = looks.filter(ok).slice(0, 12).sort(() => Math.random() - 0.5), use = {}, out = [];
+  for (const x of pool) if (out.length < 5 && x.ls.every(p => (use[p.id] ?? 0) < 2)) { out.push(x); x.ls.forEach(p => use[p.id] = (use[p.id] ?? 0) + 1); }
+  return out.sort((a, b) => b.s - a.s).map(x => ({ ids: [...base, ...x.ls].map(p => p.id), ls: x.ls.map(p => p.id), s: x.s }));
+}
+function openLayerUp(step = 'quiz') {
+  const lu = S.lu ??= { n: 1, feel: 'any' }, two = luBase().filter(p => p.cat === 'Tops').length < 2;
+  const head = (eb, h) => `<div class="pickhead"><div><div class="eyebrow">${eb}</div><h2>${h}</h2></div>${closeBtn}</div>`;
+  const self = `<button class="tag o luself" data-swap="Layers">Or pick one yourself</button>`;
+  if (step === 'quiz') return showSheet(`<div class="pad lu">${head('Add a layer · 2 quick questions', 'Layer up')}
+    <p class="luq">How many layers?</p><div class="luopts">${[[1, 'One'], ...(two ? [[2, 'Two · shirt + jacket']] : [])].map(([k, l]) => `<button class="pill ${lu.n === k ? 'on' : ''}" data-lun="${k}" aria-pressed="${lu.n === k}">${l}</button>`).join('')}</div>
+    <p class="luq">How should it look?</p><div class="luopts">${Object.entries(LU_FEEL).map(([k, l]) => `<button class="pill ${lu.feel === k ? 'on' : ''}" data-lufeel="${k}" aria-pressed="${lu.feel === k}">${l}</button>`).join('')}</div>
+    <button class="btn wide" data-lu="spin">${ic('shuffle')} Spin</button>${self}</div>`);
+  if (step === 'spin') {
+    lu.looks = layerLooks(two ? lu.n : 1, lu.feel); lu.at = 0;
+    const pics = [...new Set(lu.looks.flatMap(l => l.ls))].map(byId), any = pics.length ? pics : buildItems().filter(p => p.cat === 'Layers').slice(0, 8);
+    const reel = k => `<div class="lureel"><div class="lustrip" style="--d:${0.5 + k * 0.15}s">${[...any, ...any, ...any].slice(k, k + 12).map(p => `<img src="${src(p)}" alt="">`).join('')}</div></div>`;
+    showSheet(`<div class="pad lu">${head('Layer up', 'Spinning…')}<div class="lureels" aria-hidden="true">${[0, 1, 2].map(reel).join('')}</div></div>`);
+    return setTimeout(() => sheet.open && S.lu === lu && openLayerUp('deck'), matchMedia('(prefers-reduced-motion: reduce)').matches ? 200 : 1400);
+  }
+  const l = lu.looks[lu.at];
+  if (!l) return showSheet(`<div class="pad lu">${head('Layer up', lu.looks.length ? `That's all ${lu.looks.length}` : 'Nothing passes')}
+    <p class="sub">${lu.looks.length ? 'Spin again for a new set, or change your answers.' : `None of your layers ${lu.feel === 'any' ? '' : `that ${LU_FEEL[lu.feel].toLowerCase()} `}pass your rules with this outfit${lu.n === 2 ? ' as two layers' : ''}. Try other answers.`}</p>
+    <button class="btn wide" data-lu="spin">${ic('shuffle')} Spin again</button><button class="btn ghost wide" data-lu="quiz">Change answers</button>${self}</div>`);
+  const items = l.ids.map(byId), card = (x, cls) => `<div class="dcard ${cls}"><span class="hint"></span><div class="flatwrap">${flat(x.ids.map(byId))}</div><b class="luname">+ ${esc(x.ls.map(id => byId(id).name).join(' + '))}</b><span class="mono">${esc(MODES[bestMode(x.ids.map(byId)).mode].label)} · ${matchPct(x.s)} match</span></div>`;
+  showSheet(`<div class="pad lu">${head(`${lu.at + 1} of ${lu.looks.length} · ${esc(lookName(items))}`, 'Swipe right to wear')}
+    <div class="stack lustack">${lu.looks[lu.at + 1] ? card(lu.looks[lu.at + 1], 'under') : ''}${card(l, 'live lucard')}</div>
+    <div class="luacts"><button class="btn ghost" data-lu="no">${ic('x')} Skip</button><button class="btn" data-lu="yes">${ic('check')} Wear it</button></div></div>`);
+}
+function luPick(yes) { const lu = S.lu, l = lu?.looks[lu.at]; if (!l) return;
+  if (!yes) { lu.at++; return openLayerUp('deck'); }
+  sheet.onclose = null; sheet.close(); S.outer = null; S.dropped = 'Layers'; setBuild(l.ids.map(byId)); toast(`Layered: ${l.ls.map(id => byId(id).name).join(' + ')}`); }
+// swipe the top card: past 90px it goes, short of that it springs back
+let luDrag = null;
+document.addEventListener('pointerdown', e => { const c = e.target.closest('.lucard'); if (!c) return; luDrag = { c, x: e.clientX, dx: 0 }; c.style.transition = 'none'; try { c.setPointerCapture(e.pointerId); } catch {} });
+document.addEventListener('pointermove', e => { if (!luDrag) return; const d = luDrag; d.dx = e.clientX - d.x; d.c.style.transform = `translateX(${d.dx}px) rotate(${d.dx / 20}deg)`; d.c.dataset.hint = d.dx > 40 ? 'wear' : d.dx < -40 ? 'next' : ''; });
+const luEnd = () => { if (!luDrag) return; const { c, dx } = luDrag; luDrag = null; c.style.transition = '';
+  if (Math.abs(dx) < 90) { c.style.transform = ''; c.dataset.hint = ''; return; }
+  c.style.transform = `translateX(${Math.sign(dx) * 130}%) rotate(${Math.sign(dx) * 12}deg)`; c.style.opacity = '0'; setTimeout(() => luPick(dx > 0), 200); };
+document.addEventListener('pointerup', luEnd); document.addEventListener('pointercancel', luEnd);
 
 // ---------- week planner ----------
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -3248,6 +3310,9 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
     it.vibe = next.length === 1 ? next[0] : next; sheet.querySelector('#vibebox').innerHTML = vibeHtml(it); S.ideas = null; await put('items', it); }
   else if (ds.buildwith) buildWith(byId(ds.buildwith));
   else if (ds.swap) openSwap(ds.swap);
+  else if (ds.lu) { if (ds.lu === 'yes' || ds.lu === 'no') luPick(ds.lu === 'yes'); else openLayerUp(ds.lu); }
+  else if (ds.lun) { S.lu.n = +ds.lun; openLayerUp(); } else if (ds.lufeel) { S.lu.feel = ds.lufeel; openLayerUp(); }
+  else if (ds.picksort != null) { S.pickSort = ds.picksort || null; openSwap(S.pickSlot); }
   else if (ds.unwear) { if (sheet.open) { sheet.onclose = null; sheet.close(); } setBuild(S.build.filter(p => !inS(ds.unwear)(p))); }
   else if (ds.wearpick) { const [slot, id] = ds.wearpick.split(':'); sheet.onclose = null; sheet.close(); S.dropped = slot; const rest = S.build.filter(p => !inS(slot)(p)); if (slot === 'Outer') S.outer = id; if (slot === 'Extra') S.acc2 = id; setBuild([...rest, byId(id)]); }
   else if (ds.rotate) { const it = byId(ds.rotate); await rotate(it); const im = sheet.querySelector('.hero img'); if (im) im.src = src(it); S.ideas = null; }

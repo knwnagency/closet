@@ -1,2 +1,2 @@
-2026.12.01 · v6.00
-Peach with a muted teal or green puffer now passes as opposites for every shade of peach.
+2026.12.02 · v6.01
++ layer now quizzes you, spins and shows 5 layered looks to swipe. Shirts are out of the layer list, the picker sorts by color, and photo uploads no longer freeze the screen.

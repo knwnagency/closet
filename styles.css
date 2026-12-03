@@ -839,3 +839,11 @@
 .ylook .flat { width: 100%; max-width: 64px; margin: 0 auto; }
 .hitbig { display: grid; gap: 2px; margin: 0 0 12px; padding: 14px; border-radius: var(--rad); background: var(--s1); }
 .hitbig b { font-size: 40px; line-height: 1.05; } .hitbig b small { font-size: 15px; font-weight: 500; color: var(--muted); }
+
+  /* v6.01: picker sort pills, Layer up */
+  .picksort { margin: 0 0 10px; }
+  .lu .luq { margin: 4px 0 -4px; font-size: 13px; font-weight: 600; text-transform: lowercase; } .luopts { display: flex; flex-wrap: wrap; gap: 6px; } .luself { justify-self: center; }
+  .lureels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .lureel { aspect-ratio: 3 / 4; overflow: hidden; background: var(--s1); box-shadow: inset 0 0 0 2px var(--ink); }
+  .lustrip { display: grid; grid-auto-rows: 100%; height: 100%; animation: lureel var(--d) linear infinite; } .lustrip img { width: 100%; height: 100%; object-fit: contain; padding: 10px; }
+  @keyframes lureel { to { transform: translateY(-600%); } }
+  .lucard { cursor: grab; } .luname { display: block; font-size: 14px; margin: 0 0 2px; } .luacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .luacts .btn { height: 54px; }
