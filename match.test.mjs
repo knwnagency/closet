@@ -561,6 +561,7 @@ console.log('edges ok');
   const p = pr.points({ items: [it('a'), it('b')], log, saved: [] }, day(2));
   // days: 10, 12, 14 = 36; first wears a + b = 10; Today pick 3; badges done (First Fit, Hat Trick) = 50
   assert.equal(p.total, 36 + 10 + 3 + 50, 'points add up');
+  assert.equal(pr.points({ items: [it('a'), it('b')], log, saved: [], pairs: Array.from({ length: 25 }, () => ({ at: new Date(2026, 10, 2).getTime() })) }, day(2)).total, p.total + 20, 'v6.04: Pair check, 1 point a pair, 20 a day max');
   assert.equal(pr.levelOf(0).name, 'Fresh'); assert.equal(pr.levelOf(150).name, 'Rookie'); assert.equal(pr.levelOf(99999).name, 'Legend'); assert.equal(pr.levelOf(899).next[1], 'Sharp');
   const u = Object.fromEntries(pr.unlocks({ items: [], log, saved: [] }, day(2)).map(x => [x.id, x.done]));
   assert.ok(u.bestdressed && !u.gold && !u.noir, '3-day streak unlocks Best Dressed only');

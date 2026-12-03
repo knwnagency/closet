@@ -847,3 +847,9 @@
   .lustrip { display: grid; grid-auto-rows: 100%; height: 100%; animation: lureel var(--d) linear infinite; } .lustrip img { width: 100%; height: 100%; object-fit: contain; padding: 10px; }
   @keyframes lureel { to { transform: translateY(-600%); } }
   .lucard { cursor: grab; } .luname { display: block; font-size: 14px; margin: 0 0 2px; } .luacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .luacts .btn { height: 54px; }
+/* v6.04 Pair check */
+.paircard { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; margin: 0 0 18px; } .paircard b { display: block; font-size: 16px; } .paircard small { display: block; }
+.pairpics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .pairpics figure { margin: 0; } .pairpics img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; display: block; pointer-events: none; }
+.pairpics figcaption { font-size: 12px; margin-top: 6px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.luacts.three { grid-template-columns: 1fr 1fr 1fr; }
+.dcard[data-kind=pair][data-hint=save] .hint::after { content: 'YES'; } .dcard[data-kind=pair][data-hint=next] .hint::after { content: 'NO'; }

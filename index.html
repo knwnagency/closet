@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.02 · v6.03'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.02 · v6.04'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -122,11 +122,12 @@ const mySeason = () => COLOR_SEASONS[S.profile?.colorSeason] ?? null, colorsOn =
 const seasonOfMonth = m => m >= 10 || m <= 2 ? 'cold' : m >= 4 && m <= 8 ? 'warm' : null;
 const ageW = ms => { ms ??= Date.now(); const sn = seasonNow(); return 0.5 ** ((Date.now() - ms) / (90 * 864e5)) * (sn && seasonOfMonth(new Date(ms).getMonth()) === sn ? 1.5 : 1); };
 const logW = l => ageW(l.at) * (l.sug == null ? 1 : l.sug >= 0 ? 0.6 : 1.4);
-const tasteArgs = () => { const ix = new Map(S.items.map(i => [i.id, i])), pcs = r => r.ids.map(id => ix.get(id)).filter(Boolean), hits = S.saved.filter(s => s.hit), times = {};
+const tasteArgs = () => { const ix = new Map(S.items.map(i => [i.id, i])), pcs = r => r.ids.map(id => ix.get(id)).filter(Boolean), hits = S.saved.filter(s => s.hit), times = {}, pc = S.profile?.pairs ?? [];
   for (const l of S.log) times[l.key] = (times[l.key] ?? 0) + 1;
   // liked: favorites, plus hits a second time. likedColors / likedKinds: the same looks plus what you wore, as color names and type:color tokens
-  const liked = [...S.saved, ...hits].map(r => ({ ids: r.ids, w: ageW(r.savedAt) })), rows = [...S.saved.map(r => [r, ageW(r.savedAt) * (!r.hit && r.why === 'colors' ? 1.5 : 1)]), ...hits.map(r => [r, ageW(r.savedAt) * (r.why === 'colors' ? 2 : 1)]), ...S.log.map(l => [l, logW(l)])];
-  return { shirtStack: !!S.profile?.shirtStack, liked, worn: S.log.map(l => ({ ids: l.ids, w: logW(l) })), nope: S.nope, good: [...(colorsOn() ? mySeason().good : []), ...(S.profile?.colors?.good ?? [])], avoid: [...(colorsOn() ? mySeason().avoid : []), ...(S.profile?.colors?.avoid ?? [])],
+  // v6.04 Pair check: a yes is half a favorite, a no a soft minus (not a block); both also teach the type:color and color pairs
+  const liked = [...S.saved, ...hits].map(r => ({ ids: r.ids, w: ageW(r.savedAt) })).concat(pc.filter(p => p.y).map(p => ({ ids: p.ids, w: 0.5 * ageW(p.at) }))), rows = [...S.saved.map(r => [r, ageW(r.savedAt) * (!r.hit && r.why === 'colors' ? 1.5 : 1)]), ...hits.map(r => [r, ageW(r.savedAt) * (r.why === 'colors' ? 2 : 1)]), ...S.log.map(l => [l, logW(l)]), ...pc.map(p => [p, (p.y ? 0.5 : -0.5) * ageW(p.at)])];
+  return { shirtStack: !!S.profile?.shirtStack, liked, worn: S.log.map(l => ({ ids: l.ids, w: logW(l) })), nope: [...S.nope, ...pc.filter(p => !p.y).map(p => p.ids)], good: [...(colorsOn() ? mySeason().good : []), ...(S.profile?.colors?.good ?? [])], avoid: [...(colorsOn() ? mySeason().avoid : []), ...(S.profile?.colors?.avoid ?? [])],
     skipped: S.profile?.skips ?? [], hair: S.profile?.hair ?? null, never: S.profile?.never ?? [], colorNo: S.profile?.colorNo ?? [], dressBias: (S.profile?.dressBias ?? 0) + learnedDress(), busyBias: S.profile?.busyBias ?? 0,
     likedColors: rows.map(([r, w]) => ({ ids: pcs(r).map(p => colorName(p.color)), w })), likedKinds: rows.map(([r, w]) => ({ ids: kindTokens(pcs(r)), w })),
     // trusted: hits and looks worn twice; no rule blocks them. shapes: hits that worked because of the fit. pins: color names you picked.
@@ -329,7 +330,7 @@ const MEASURE = [['height', 'Height', `5'10"`], ['weight', 'Weight', '170 lb'], 
   ['inseam', 'Inseam', '32 in'], ['shoulder', 'Shoulder', '18 in'], ['top', 'Top size', 'L'], ['bottom', 'Bottom size', '32x32'], ['shoe', 'Shoe size', '10.5'],
   ['hat', 'Hat size', '7 3/8'], ['notes', 'Fit notes', 'Size up in tees']];
 
-const progressCtx = () => ({ items: S.items, log: S.log, saved: S.saved });
+const progressCtx = () => ({ items: S.items, log: S.log, saved: S.saved, pairs: S.profile?.pairs ?? [] });
 const FLAME = 'M12 3c1 3 4 4.5 4 8.5A4 4 0 0 1 8 11.5c0-1.6.8-2.6 1.6-3.4.2 1.4 1 2.2 1.9 2.2C11 7.5 10.8 5 12 3zM12 21a6 6 0 0 1-6-6';
 const streakChip = () => { const st = streaks(S.log); return `<button class="tag ${st.today ? '' : 'o'} streaktag" data-go="progress" aria-label="${st.cur ? `${st.cur} day streak, see points and unlocks` : 'Start a streak'}">${svg(FLAME)} ${st.cur}</button>`; };
 // Unlocks stay once earned: a broken streak never takes Gold or Noir back.
@@ -1654,7 +1655,7 @@ function quizLooks(mood, occ) {
 const quizQs = () => { const qz = S.quiz ??= { mood: '', occ: '' };
   const pills = (key, opts) => `<div class="luopts">${Object.entries(opts).map(([k, l]) => `<button class="pill ${qz[key] === k ? 'on' : ''}" data-qz${key}="${k}" aria-pressed="${qz[key] === k}">${l}</button>`).join('')}</div>`;
   return `<p class="luq">What's your mood?</p>${pills('mood', { '': 'Any', ...MOODS })}<p class="luq">What are you doing today?</p>${pills('occ', QZ_DO)}`; };
-const quizView = () => `<div class="pad lu quizpage"><p class="sub">Two questions, a spin, then 5 outfits from your closet. Swipe right to keep one in favorites, left to skip.</p>
+const quizView = () => `<div class="pad lu quizpage">${pairCard()}<p class="sub">Two questions, a spin, then 5 outfits from your closet. Swipe right to keep one in favorites, left to skip.</p>
   ${quizQs()}<button class="btn wide" data-qz="spin">${ic('shuffle')} Spin</button>
   ${S.quiz?.kept?.length ? `<div class="looks-h"><span>Kept last spin</span></div><div class="looks">${S.quiz.kept.map(o => mini(o, isFav(o.key))).join('')}</div>` : ''}
   <button class="tag o luself" data-sub="tab:drill">Or try the 3×3×3 drill</button></div>`;
@@ -1686,8 +1687,39 @@ document.addEventListener('pointerdown', e => { const c = e.target.closest('.luc
 document.addEventListener('pointermove', e => { if (!luDrag) return; const d = luDrag; d.dx = e.clientX - d.x; d.c.style.transform = `translateX(${d.dx}px) rotate(${d.dx / 20}deg)`; d.c.dataset.hint = d.dx > 40 ? 'save' : d.dx < -40 ? 'next' : ''; });
 const luEnd = () => { if (!luDrag) return; const { c, dx } = luDrag; luDrag = null; c.style.transition = '';
   if (Math.abs(dx) < 90) { c.style.transform = ''; c.dataset.hint = ''; return; }
-  c.style.transform = `translateX(${Math.sign(dx) * 130}%) rotate(${Math.sign(dx) * 12}deg)`; c.style.opacity = '0'; setTimeout(() => quizPick(dx > 0), 200); };
+  c.style.transform = `translateX(${Math.sign(dx) * 130}%) rotate(${Math.sign(dx) * 12}deg)`; c.style.opacity = '0'; setTimeout(() => c.dataset.kind === 'pair' ? pairPick(dx > 0) : quizPick(dx > 0), 200); };
 document.addEventListener('pointerup', luEnd); document.addEventListener('pointercancel', luEnd);
+
+// v6.04: Pair check. 10 a day: two of your pieces, do they go? Most pairs come from looks the app would suggest and has no
+// read on yet (nothing saved, worn or answered), a few are random so it also learns where the rules are wrong. Answers feed taste (tasteArgs).
+const PAIR_OK = new Set(['Bottoms|Tops', 'Layers|Tops', 'Bottoms|Layers', 'Bottoms|Shoes']), pairKey = ids => [...ids].sort().join('|');
+const pairStats = () => { const pc = S.profile?.pairs ?? [], st = streaks(pc.map(p => ({ day: dayKey(p.at) }))); return { n: pc.length, today: pc.filter(p => dayKey(p.at) === dayKey()).length, cur: st.cur }; };
+function pairDeck(n = 10) {
+  const known = new Set([...(S.profile?.pairs ?? []).map(p => pairKey(p.ids)), ...(S.profile?.never ?? []).map(pairKey), ...[...S.saved, ...S.log].flatMap(r => pairsOf(r.ids).map(pairKey))]);
+  const items = S.items.filter(i => !i.dirty && !i.stored), rand = seeded(Math.floor(Math.random() * 1e9)), out = [], used = {};
+  const take = ([a, b]) => { const k = pairKey([a.id, b.id]); if (out.length >= n || known.has(k) || a.cat === b.cat || !PAIR_OK.has([a.cat, b.cat].sort().join('|')) || used[a.id] > 1 || used[b.id] > 1) return; known.add(k); used[a.id] = (used[a.id] ?? 0) + 1; used[b.id] = (used[b.id] ?? 0) + 1; out.push([a, b].sort((x, y) => CATS.indexOf(x.cat) - CATS.indexOf(y.cat))); };
+  const looks = today(items, { t: dressTemp(weatherNow()?.t), season: seasonNow(), rand, n: 30 });
+  looks.flatMap(o => pairsOf(o.items)).map(pr => [rand(), pr]).sort((a, b) => a[0] - b[0]).forEach(([, pr]) => out.length < n - 3 && take(pr));
+  const wear = items.filter(i => ['Tops', 'Layers', 'Bottoms', 'Shoes'].includes(i.cat));
+  for (let k = 0; k < 400 && out.length < n && wear.length > 1; k++) take([wear[Math.floor(rand() * wear.length)], wear[Math.floor(rand() * wear.length)]]);
+  return out;
+}
+const pairCard = () => { const st = pairStats(), left = Math.max(0, 10 - st.today);
+  return `<div class="nudge glass paircard"><div><span class="mono">Pair check${st.cur ? ` · ${st.cur}-day streak` : ''}</span><b>${left ? `${st.today ? `${left} left today` : '10 pairs today'}` : 'Done for today'}</b><small class="sub">Do these two go? Every answer tunes your outfits${st.n ? ` · ${st.n} taught` : ''}.</small></div><button class="btn ghost" data-pc="start">${left ? (st.today ? 'Keep going' : 'Start') : '10 more'}</button></div>`; };
+function openPairs(fresh = true) {
+  const pq = fresh ? (S.pq = { deck: pairDeck(), at: 0, y: 0, no: 0 }) : S.pq, pr = pq.deck[pq.at], st = pairStats();
+  const head = (eb, h) => `<div class="pickhead"><div><div class="eyebrow">${eb}</div><h2>${h}</h2></div>${closeBtn}</div>`;
+  if (!pr) { render(); return showSheet(`<div class="pad lu">${head(st.cur ? `${st.cur}-day streak · ${st.n} taught` : `${st.n} taught`, !pq.deck.length ? 'Nothing new to ask' : st.today >= 10 ? 'Done for today' : `${10 - st.today} left today`)}
+    <p class="sub">${pq.deck.length ? `${pq.y} yes, ${pq.no} no. Your outfits now lean on the yeses and steer around the nos.${st.today >= 10 ? ' Come back tomorrow to keep the streak.' : ''}` : 'You already answered every pair it could ask. Add pieces, or come back after you wear more.'}</p>
+    ${pq.deck.length ? `<button class="btn wide" data-pc="start">10 more</button>` : ''}<button class="btn ghost wide" data-action="close">Done</button></div>`); }
+  const card = (x, cls) => `<div class="dcard ${cls}" data-kind="pair"><span class="hint"></span><div class="pairpics">${x.map(p => `<figure><img src="${src(p)}" alt=""><figcaption>${esc(p.name)}</figcaption></figure>`).join('')}</div></div>`;
+  showSheet(`<div class="pad lu">${head(`${pq.at + 1} of ${pq.deck.length} · right yes, left no`, 'Do these go?')}
+    <div class="stack lustack">${pq.deck[pq.at + 1] ? card(pq.deck[pq.at + 1], 'under') : ''}${card(pr, 'live lucard')}</div>
+    <div class="luacts three"><button class="btn ghost" data-pc="no">${ic('x')} No</button><button class="btn ghost" data-pc="skip">Not sure</button><button class="btn" data-pc="yes">${heart} Yes</button></div></div>`);
+}
+async function pairPick(y) { const pq = S.pq, pr = pq?.deck[pq.at]; if (!pr) return;
+  if (y != null) { S.profile = { ...S.profile, pairs: [...(S.profile?.pairs ?? []), { ids: pr.map(p => p.id), y: y ? 1 : 0, at: Date.now() }].slice(-600) }; await put('profile', S.profile); syncTaste(); pq[y ? 'y' : 'no']++; }
+  pq.at++; openPairs(false); }
 
 // ---------- week planner ----------
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -3301,6 +3333,7 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.buildwith) buildWith(byId(ds.buildwith));
   else if (ds.swap) openSwap(ds.swap);
   else if (ds.qz) { if (ds.qz === 'yes' || ds.qz === 'no') quizPick(ds.qz === 'yes'); else openQuiz(ds.qz); }
+  else if (ds.pc) { if (ds.pc === 'start') openPairs(); else pairPick(ds.pc === 'skip' ? null : ds.pc === 'yes'); }
   else if (ds.qzmood != null) { S.quiz.mood = ds.qzmood; render(); } else if (ds.qzocc != null) { S.quiz.occ = ds.qzocc; render(); }
   else if (ds.picksort != null) { S.pickSort = ds.picksort || null; openSwap(S.pickSlot); }
   else if (ds.unwear) { if (sheet.open) { sheet.onclose = null; sheet.close(); } setBuild(S.build.filter(p => !inS(ds.unwear)(p))); }

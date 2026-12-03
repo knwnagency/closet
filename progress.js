@@ -44,7 +44,7 @@ export function badges({ items, log, saved }, today) {
 // ---------- style points, levels, unlocks (Me › Streak) ----------
 // Points come from what you did (logged days, streaks, first wears, saves, badges), so they sync with your backup and never drift.
 export const LEVELS = [[0, 'Fresh'], [150, 'Rookie'], [400, 'Regular'], [900, 'Sharp'], [1800, 'Fly'], [3500, 'Tastemaker'], [7000, 'Icon'], [14000, 'Legend']];
-export function points({ items, log, saved }, today = dayKey()) {
+export function points({ items, log, saved, pairs = [] }, today = dayKey()) {
   const byDay = {}, add = (d, n) => { byDay[d] = (byDay[d] ?? 0) + n; }, worn = new Set();
   let run = 0, last;
   for (const d of [...new Set(log.map(l => l.day.slice(0, 10)))].sort()) { run = last && prevDay(d) === last ? run + 1 : 1; last = d; add(d, 10 + Math.min(run - 1, 10) * 2); } // a logged day: 10, plus 2 per streak day (up to +20)
@@ -52,6 +52,8 @@ export function points({ items, log, saved }, today = dayKey()) {
     if (l.day.includes('#')) add(d, 5); if (l.src === 'today') add(d, 3); // a second outfit that day, a pick from Today
     for (const id of l.ids ?? []) if (!worn.has(id)) { worn.add(id); add(d, 5); } } // every piece's first wear: wear your whole closet
   for (const s of saved) if (s.savedAt) add(dayKey(s.savedAt), 3);
+  // Pair check: 1 a pair, up to 20 a day
+  const pd = {}; for (const p of pairs) { const d = dayKey(p.at); if ((pd[d] = (pd[d] ?? 0) + 1) <= 20) add(d, 1); }
   const total = Object.values(byDay).reduce((t, n) => t + n, 0) + badges({ items, log, saved }, today).filter(b => b.done).length * 25;
   return { total, byDay };
 }
