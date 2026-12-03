@@ -842,7 +842,7 @@
 
   /* v6.01: picker sort pills, Layer up */
   .picksort { margin: 0 0 10px; }
-  .lu .luq { margin: 4px 0 -4px; font-size: 13px; font-weight: 600; text-transform: lowercase; } .luopts { display: flex; flex-wrap: wrap; gap: 6px; } .luself { justify-self: center; }
+  .quizpage { padding: 0; } .lu .luq { margin: 4px 0 -4px; font-size: 13px; font-weight: 600; text-transform: lowercase; } .luopts { display: flex; flex-wrap: wrap; gap: 6px; } .luself { justify-self: center; }
   .lureels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .lureel { aspect-ratio: 3 / 4; overflow: hidden; background: var(--s1); box-shadow: inset 0 0 0 2px var(--ink); }
   .lustrip { display: grid; grid-auto-rows: 100%; height: 100%; animation: lureel var(--d) linear infinite; } .lustrip img { width: 100%; height: 100%; object-fit: contain; padding: 10px; }
   @keyframes lureel { to { transform: translateY(-600%); } }

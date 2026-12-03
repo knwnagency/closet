@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.02 · v6.01'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.02 · v6.02'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -957,10 +957,11 @@ function favList() {
 function outfitsView() {
   const items = pool(), c = S.coll && collById(S.coll);
   if (S.tab === 'ideas' || S.tab === 'history') { S.tab = 'saved'; S.view = 'today'; return todayView(); } // old "ideas" links (collection outfits, color wheel, inspo) open Today
-  const top = head(S.tab === 'saved' ? `${S.saved.length} saved` : S.tab === 'best' ? 'by match score' : S.tab === 'drill' ? 'styling drill' : `${S.log.length} day${S.log.length === 1 ? '' : 's'} logged`, S.tab === 'saved' ? 'Favorites' : S.tab === 'best' ? 'Best outfits' : S.tab === 'drill' ? '3×3×3' : 'Calendar') + subnav('tab', [['saved', 'Favorites'], ['best', 'Best'], ['drill', '3×3×3'], ['cal', 'Calendar'], ['week', 'Week']])
+  const top = head(S.tab === 'saved' ? `${S.saved.length} saved` : S.tab === 'best' ? 'by match score' : S.tab === 'drill' ? 'styling drill' : S.tab === 'quiz' ? 'mood + plans, 5 outfits' : `${S.log.length} day${S.log.length === 1 ? '' : 's'} logged`, S.tab === 'saved' ? 'Favorites' : S.tab === 'best' ? 'Best outfits' : S.tab === 'drill' ? '3×3×3' : S.tab === 'quiz' ? 'Quiz' : 'Calendar') + subnav('tab', [['saved', 'Favorites'], ['best', 'Best'], ['quiz', 'Quiz'], ['cal', 'Calendar'], ['week', 'Week']])
     + (c && S.tab === 'saved' ? capBar() : '');
   if (S.tab === 'best') return top + bestView();
   if (S.tab === 'drill') return top + drillView();
+  if (S.tab === 'quiz') return top + quizView();
   if (S.tab === 'week') return top + weekView();
   if (S.tab === 'cal') return top + calView();
   if (S.tab === 'history') {
@@ -1537,7 +1538,7 @@ function buildView() {
       ${ok ? (n => `<button class="btn sm wide roll" data-action="shufflebuild">${ic('shuffle')} Roll a new look${n ? ` · keeps ${n} locked` : ' · lock what you want to keep'}</button>`)(o.filter(p => S.locks.has(slotOf(p))).length) : ''}
       ${ok ? `<div class="tools halves">${Object.entries(HALVES).map(([k, sls]) => `<button class="tag ${sls.every(x => S.locks.has(x)) ? '' : 'o'}" data-lockhalf="${k}" aria-pressed="${sls.every(x => S.locks.has(x))}">${ic(sls.every(x => S.locks.has(x)) ? 'lock' : 'unlock')} ${k === 'top' ? 'keep the top half' : 'keep pants + shoes'}</button>`).join('')}</div>` : ''}
       ${ok ? quickPicks(o) : ''}
-      <div class="addopt">${['Layers', 'Over', 'Hat', 'Accessory', 'Belt', 'Extra'].filter(sl => !o.some(inS(sl)) && (sl !== 'Extra' || o.some(inS('Accessory'))) && items.some(canS(sl))).map(sl => `<button class="tag o" ${sl === 'Layers' && ok ? 'data-lu="quiz"' : `data-swap="${sl}"`}>+ ${SLOT_LABEL[sl].toLowerCase()}</button>`).join('')}</div>
+      <div class="addopt">${['Layers', 'Over', 'Hat', 'Accessory', 'Belt', 'Extra'].filter(sl => !o.some(inS(sl)) && (sl !== 'Extra' || o.some(inS('Accessory'))) && items.some(canS(sl))).map(sl => `<button class="tag o" data-swap="${sl}">+ ${SLOT_LABEL[sl].toLowerCase()}</button>`).join('')}</div>
       ${ok ? (v.score == null ? (w => `<p class="verdict bad">Doesn't work · ${esc(w.note)}</p>${w.piece ? `<div class="tools whyfix"><button class="tag" ${w.fix === 'tag' ? `data-open="${w.piece.id}"` : `data-swap="${slotOf(w.piece)}"`}>${w.fix === 'tag' ? `Check its tags` : `Swap the ${esc(SLOT_LABEL[slotOf(w.piece)].toLowerCase())}`}</button></div>` : (b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, 0))}`)(whyNot(o))
         : `<p class="verdict">Works as ${MODES[v.mode].label} · ${esc(v.note)}</p>${(b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, pct))}`) : ''}
       ${tags || tip ? `<div class="tags whytags">${tags}${tip ? `<span class="tag bad">${esc(tip)}</span>` : ''}</div>` : ''}
@@ -1635,7 +1636,6 @@ function openSwap(slot) {
   const wearing = S.build.some(inS(slot));
   showSheet(`<div class="pickhead"><div><div class="eyebrow">Outfit · you own ${opts.length}</div><h2>${PICK_TITLE[slot]}</h2></div>${closeBtn}</div>
     ${wearing ? `<div class="tags slotops"><button class="tag ${S.locks.has(slot) ? '' : 'o'}" data-lock="${slot}">${ic(S.locks.has(slot) ? 'lock' : 'unlock')} ${S.locks.has(slot) ? 'Locked' : 'Lock'}</button><button class="tag o" data-unwear="${slot}">Remove</button>${slot === 'Layers' && !S.outer && buildItems().filter(canS('Outer')).length > 1 ? `<button class="tag o" data-swap="Outer">+ Layer on top</button>` : ''}${slot === 'Tops' && !S.build.some(inS('Over')) && buildItems().some(canS('Over')) ? `<button class="tag o" data-swap="Over">+ Tee over it</button>` : ''}</div>` : ''}
-    ${slot === 'Layers' && complete(S.build) ? `<div class="tags slotops"><button class="tag" data-lu="quiz">${ic('shuffle')} Layer up · pick 5 for me</button></div>` : ''}
     <div class="picksearch"><input type="search" data-pickq placeholder="search: black, cargo, nike" aria-label="Search this list"></div>
     <div class="occ picksort" role="group" aria-label="Sort">${[['', 'best match'], ['color', 'by color']].map(([k, l]) => `<button class="pill ${(S.pickSort ?? '') === k ? 'on' : ''}" data-picksort="${k}" aria-pressed="${(S.pickSort ?? '') === k}">${l}</button>`).join('')}</div>
     ${best && rest0 ? `<p class="pickbest"><b>Best match: ${esc(nm(best.item))}</b><span class="sub">${esc(best.note === DEFAULT_NOTE ? '' : best.note ?? '')}</span></p>` : ''}
@@ -1643,60 +1643,50 @@ function openSwap(slot) {
     ${rest.length ? `<p class="pickh">${good.length ? 'Also yours · doesn\'t pass your rules' : 'Nothing here matches perfectly'} · ${rest.length}</p>${clashLine}<div class="pickgrid">${ord(rest).map(tile).join('')}</div>` : ''}`);
 }
 
-// v6.01: + layer = Layer up. Two quick questions, a jackpot spin, then 5 layered versions of this outfit, one card at a time:
-// swipe right (or Wear it) to put it on, left to skip. Same scoring as the rest of the app, so every card passes your rules.
-const LU_FEEL = { any: 'Surprise me', blend: 'Blend in', pop: 'One pop of color' };
-const luBase = () => S.build.filter(p => p.cat !== 'Layers' && !(openShirt(p) && p === extraTop()));
-function layerLooks(n, feel) {
-  const base = luBase(), sc = ps => bestMode(ps)?.score ?? null;
-  const cands = buildItems().filter(p => !base.includes(p) && (p.cat === 'Layers' || openShirt(p) && base.some(q => q.cat === 'Tops' && !openShirt(q))));
-  const one = cands.map(p => ({ ls: [p], s: sc([...base, p]) })).filter(x => x.s != null).sort((a, b) => b.s - a.s);
-  let looks = one;
-  if (n === 2) { const top = one.slice(0, 18).map(x => x.ls[0]); looks = [];
-    // under: a shirt, flannel, hoodie or sweater; over: a jacket or coat. Never two coats.
-    for (const a of top) for (const b of top) if (a !== b && level(b) >= 3 && level(b) < 4 + (level(a) < 4) && (level(a) < level(b) || openShirt(a) || /flannel|overshirt|shirt|vest/i.test(`${a.kind ?? ''} ${a.name ?? ''}`))) {
-      const s = sc([...base, a, b]); if (s != null) looks.push({ ls: [a, b], s }); }
-    looks.sort((x, y) => y.s - x.s); }
-  const ok = x => feel === 'blend' ? x.ls.every(p => isNeutral(p.color)) : feel === 'pop' ? x.ls.filter(p => !isNeutral(p.color)).length === 1 : true;
-  // the jackpot: 5 at random from the 12 best, no layer in more than two of them
-  const pool = looks.filter(ok).slice(0, 12).sort(() => Math.random() - 0.5), use = {}, out = [];
-  for (const x of pool) if (out.length < 5 && x.ls.every(p => (use[p.id] ?? 0) < 2)) { out.push(x); x.ls.forEach(p => use[p.id] = (use[p.id] ?? 0) + 1); }
-  return out.sort((a, b) => b.s - a.s).map(x => ({ ids: [...base, ...x.ls].map(p => p.id), ls: x.ls.map(p => p.id), s: x.s }));
+// v6.01: the quiz, its own feature (Today is untouched). Your mood and what you're doing today, a jackpot spin, then 5 outfits one card at a time:
+// swipe right (or Keep) saves it to favorites, left skips. Same outfit engine as Today, fed only your answers and the weather.
+const QZ_DO = { '': 'Just chilling', ...Object.fromEntries(Object.entries(OCCASIONS).map(([k, o]) => [k, o.label])) };
+function quizLooks(mood, occ) {
+  const occDress = occ === 'work' ? ({ casual: 1, smart: 1.5, dressy: 2 })[S.profile?.workDress ?? 'smart'] : null;
+  return today(pool(), { occDress, t: dressTemp(weatherNow()?.t), season: seasonNow(), occasion: occ || null, mood: mood || null, favs: S.saved.map(r => r.ids.map(byId).filter(Boolean)), rain: wetToday(), wind: windy(), rand: seeded(Math.floor(Math.random() * 1e9)), n: 5 }).slice(0, 5)
+    .map(o => ({ key: o.key, ids: o.items.map(p => p.id), items: o.items, mode: o.mode ?? bestMode(o.items)?.mode }));
 }
-function openLayerUp(step = 'quiz') {
-  const lu = S.lu ??= { n: 1, feel: 'any' }, two = luBase().filter(p => p.cat === 'Tops').length < 2;
+const quizQs = () => { const qz = S.quiz ??= { mood: '', occ: '' };
+  const pills = (key, opts) => `<div class="luopts">${Object.entries(opts).map(([k, l]) => `<button class="pill ${qz[key] === k ? 'on' : ''}" data-qz${key}="${k}" aria-pressed="${qz[key] === k}">${l}</button>`).join('')}</div>`;
+  return `<p class="luq">What's your mood?</p>${pills('mood', { '': 'Any', ...MOODS })}<p class="luq">What are you doing today?</p>${pills('occ', QZ_DO)}`; };
+const quizView = () => `<div class="pad lu quizpage"><p class="sub">Two questions, a spin, then 5 outfits from your closet. Swipe right to keep one in favorites, left to skip.</p>
+  ${quizQs()}<button class="btn wide" data-qz="spin">${ic('shuffle')} Spin</button>
+  ${S.quiz?.kept?.length ? `<div class="looks-h"><span>Kept last spin</span></div><div class="looks">${S.quiz.kept.map(o => mini(o, isFav(o.key))).join('')}</div>` : ''}
+  <button class="tag o luself" data-sub="tab:drill">Or try the 3×3×3 drill</button></div>`;
+function openQuiz(step = 'spin') {
+  const qz = S.quiz ??= { mood: '', occ: '' };
   const head = (eb, h) => `<div class="pickhead"><div><div class="eyebrow">${eb}</div><h2>${h}</h2></div>${closeBtn}</div>`;
-  const self = `<button class="tag o luself" data-swap="Layers">Or pick one yourself</button>`;
-  if (step === 'quiz') return showSheet(`<div class="pad lu">${head('Add a layer · 2 quick questions', 'Layer up')}
-    <p class="luq">How many layers?</p><div class="luopts">${[[1, 'One'], ...(two ? [[2, 'Two · shirt + jacket']] : [])].map(([k, l]) => `<button class="pill ${lu.n === k ? 'on' : ''}" data-lun="${k}" aria-pressed="${lu.n === k}">${l}</button>`).join('')}</div>
-    <p class="luq">How should it look?</p><div class="luopts">${Object.entries(LU_FEEL).map(([k, l]) => `<button class="pill ${lu.feel === k ? 'on' : ''}" data-lufeel="${k}" aria-pressed="${lu.feel === k}">${l}</button>`).join('')}</div>
-    <button class="btn wide" data-lu="spin">${ic('shuffle')} Spin</button>${self}</div>`);
   if (step === 'spin') {
-    lu.looks = layerLooks(two ? lu.n : 1, lu.feel); lu.at = 0;
-    const pics = [...new Set(lu.looks.flatMap(l => l.ls))].map(byId), any = pics.length ? pics : buildItems().filter(p => p.cat === 'Layers').slice(0, 8);
+    qz.looks = quizLooks(qz.mood, qz.occ); qz.at = 0; qz.kept = [];
+    const pics = [...new Set(qz.looks.flatMap(l => l.items.filter(p => p.cat === 'Tops' || p.cat === 'Layers')))], any = pics.length ? pics : pool().filter(p => p.cat === 'Tops').slice(0, 8);
     const reel = k => `<div class="lureel"><div class="lustrip" style="--d:${0.5 + k * 0.15}s">${[...any, ...any, ...any].slice(k, k + 12).map(p => `<img src="${src(p)}" alt="">`).join('')}</div></div>`;
-    showSheet(`<div class="pad lu">${head('Layer up', 'Spinning…')}<div class="lureels" aria-hidden="true">${[0, 1, 2].map(reel).join('')}</div></div>`);
-    return setTimeout(() => sheet.open && S.lu === lu && openLayerUp('deck'), matchMedia('(prefers-reduced-motion: reduce)').matches ? 200 : 1400);
+    showSheet(`<div class="pad lu">${head(`${qz.mood ? MOODS[qz.mood] : 'any mood'} · ${QZ_DO[qz.occ].toLowerCase()}`, 'Spinning…')}<div class="lureels" aria-hidden="true">${[0, 1, 2].map(reel).join('')}</div></div>`);
+    return setTimeout(() => sheet.open && S.quiz === qz && openQuiz('deck'), matchMedia('(prefers-reduced-motion: reduce)').matches ? 200 : 1400);
   }
-  const l = lu.looks[lu.at];
-  if (!l) return showSheet(`<div class="pad lu">${head('Layer up', lu.looks.length ? `That's all ${lu.looks.length}` : 'Nothing passes')}
-    <p class="sub">${lu.looks.length ? 'Spin again for a new set, or change your answers.' : `None of your layers ${lu.feel === 'any' ? '' : `that ${LU_FEEL[lu.feel].toLowerCase()} `}pass your rules with this outfit${lu.n === 2 ? ' as two layers' : ''}. Try other answers.`}</p>
-    <button class="btn wide" data-lu="spin">${ic('shuffle')} Spin again</button><button class="btn ghost wide" data-lu="quiz">Change answers</button>${self}</div>`);
-  const items = l.ids.map(byId), card = (x, cls) => `<div class="dcard ${cls}"><span class="hint"></span><div class="flatwrap">${flat(x.ids.map(byId))}</div><b class="luname">+ ${esc(x.ls.map(id => byId(id).name).join(' + '))}</b><span class="mono">${esc(MODES[bestMode(x.ids.map(byId)).mode].label)} · ${matchPct(x.s)} match</span></div>`;
-  showSheet(`<div class="pad lu">${head(`${lu.at + 1} of ${lu.looks.length} · ${esc(lookName(items))}`, 'Swipe right to wear')}
-    <div class="stack lustack">${lu.looks[lu.at + 1] ? card(lu.looks[lu.at + 1], 'under') : ''}${card(l, 'live lucard')}</div>
-    <div class="luacts"><button class="btn ghost" data-lu="no">${ic('x')} Skip</button><button class="btn" data-lu="yes">${ic('check')} Wear it</button></div></div>`);
+  const l = qz.looks[qz.at];
+  if (!l) return showSheet(`<div class="pad lu">${head(qz.looks.length ? `That's all ${qz.looks.length}` : 'Nothing passes', qz.kept.length ? `You kept ${qz.kept.length}` : 'None kept')}
+    ${qz.kept.length ? `<div class="looks">${qz.kept.map(o => mini(o, true)).join('')}</div><p class="sub">Saved to favorites. Tap one to open it in Build.</p>` : `<p class="sub">${qz.looks.length ? 'Spin again for 5 new ones, or change your answers.' : 'Not enough pieces pass for those answers. Try others.'}</p>`}
+    <button class="btn wide" data-qz="spin">${ic('shuffle')} Spin again</button><button class="btn ghost wide" data-action="close">Change answers</button></div>`);
+  const card = (x, cls) => `<div class="dcard ${cls}"><span class="hint"></span><div class="flatwrap">${flat(x.items)}</div><b class="luname">${esc(lookName(x.items))}</b><span class="mono">${esc(MODES[x.mode]?.label ?? '')}${(b => b?.score != null ? ` · ${matchPct(b.score)} match` : '')(bestMode(x.items))}</span></div>`;
+  showSheet(`<div class="pad lu">${head(`${qz.at + 1} of ${qz.looks.length} · right keeps it, left skips`, 'Swipe')}
+    <div class="stack lustack">${qz.looks[qz.at + 1] ? card(qz.looks[qz.at + 1], 'under') : ''}${card(l, 'live lucard')}</div>
+    <div class="luacts"><button class="btn ghost" data-qz="no">${ic('x')} Skip</button><button class="btn" data-qz="yes">${heart} Keep</button></div></div>`);
 }
-function luPick(yes) { const lu = S.lu, l = lu?.looks[lu.at]; if (!l) return;
-  if (!yes) { lu.at++; return openLayerUp('deck'); }
-  sheet.onclose = null; sheet.close(); S.outer = null; S.dropped = 'Layers'; setBuild(l.ids.map(byId)); toast(`Layered: ${l.ls.map(id => byId(id).name).join(' + ')}`); }
+async function quizPick(yes) { const qz = S.quiz, l = qz?.looks[qz.at]; if (!l) return;
+  if (yes) { qz.kept.push(l); if (!isFav(l.key)) { const rec = { key: l.key, ids: l.items.map(p => p.id), mode: l.mode ?? 'custom', savedAt: Date.now() }; await put('outfits', rec); S.saved.unshift(rec); syncTaste(); } }
+  qz.at++; openQuiz('deck'); }
 // swipe the top card: past 90px it goes, short of that it springs back
 let luDrag = null;
 document.addEventListener('pointerdown', e => { const c = e.target.closest('.lucard'); if (!c) return; luDrag = { c, x: e.clientX, dx: 0 }; c.style.transition = 'none'; try { c.setPointerCapture(e.pointerId); } catch {} });
-document.addEventListener('pointermove', e => { if (!luDrag) return; const d = luDrag; d.dx = e.clientX - d.x; d.c.style.transform = `translateX(${d.dx}px) rotate(${d.dx / 20}deg)`; d.c.dataset.hint = d.dx > 40 ? 'wear' : d.dx < -40 ? 'next' : ''; });
+document.addEventListener('pointermove', e => { if (!luDrag) return; const d = luDrag; d.dx = e.clientX - d.x; d.c.style.transform = `translateX(${d.dx}px) rotate(${d.dx / 20}deg)`; d.c.dataset.hint = d.dx > 40 ? 'save' : d.dx < -40 ? 'next' : ''; });
 const luEnd = () => { if (!luDrag) return; const { c, dx } = luDrag; luDrag = null; c.style.transition = '';
   if (Math.abs(dx) < 90) { c.style.transform = ''; c.dataset.hint = ''; return; }
-  c.style.transform = `translateX(${Math.sign(dx) * 130}%) rotate(${Math.sign(dx) * 12}deg)`; c.style.opacity = '0'; setTimeout(() => luPick(dx > 0), 200); };
+  c.style.transform = `translateX(${Math.sign(dx) * 130}%) rotate(${Math.sign(dx) * 12}deg)`; c.style.opacity = '0'; setTimeout(() => quizPick(dx > 0), 200); };
 document.addEventListener('pointerup', luEnd); document.addEventListener('pointercancel', luEnd);
 
 // ---------- week planner ----------
@@ -2836,7 +2826,7 @@ fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
 
 // ---------- outfits: find one by key wherever it lives ----------
 function outfitByKey(k) {
-  const idea = S.ideas?.find(o => o.key === k) ?? S.made?.find(o => o.key === k) ?? S.best?.looks.find(o => o.key === k) ?? S.drillLooks?.find(o => o.key === k); if (idea) return idea;
+  const idea = S.ideas?.find(o => o.key === k) ?? S.made?.find(o => o.key === k) ?? S.best?.looks.find(o => o.key === k) ?? S.drillLooks?.find(o => o.key === k) ?? S.quiz?.looks?.find(o => o.key === k); if (idea) return idea;
   const dl = S.deck?.looks.find(o => o.key === k); if (dl) return { key: k, items: dl.ids.map(byId).filter(Boolean), mode: dl.mode };
   if (S.build && keyOf(S.build) === k) return { key: k, items: S.build };
   const s = S.saved.find(x => x.key === k) ?? S.log.find(x => x.key === k) ?? [...Object.values(S.plan.days), ...Object.values(S.plan.weekly)].find(x => x.key === k); return s && { key: k, items: s.ids.map(byId).filter(Boolean) };
@@ -3310,8 +3300,8 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
     it.vibe = next.length === 1 ? next[0] : next; sheet.querySelector('#vibebox').innerHTML = vibeHtml(it); S.ideas = null; await put('items', it); }
   else if (ds.buildwith) buildWith(byId(ds.buildwith));
   else if (ds.swap) openSwap(ds.swap);
-  else if (ds.lu) { if (ds.lu === 'yes' || ds.lu === 'no') luPick(ds.lu === 'yes'); else openLayerUp(ds.lu); }
-  else if (ds.lun) { S.lu.n = +ds.lun; openLayerUp(); } else if (ds.lufeel) { S.lu.feel = ds.lufeel; openLayerUp(); }
+  else if (ds.qz) { if (ds.qz === 'yes' || ds.qz === 'no') quizPick(ds.qz === 'yes'); else openQuiz(ds.qz); }
+  else if (ds.qzmood != null) { S.quiz.mood = ds.qzmood; render(); } else if (ds.qzocc != null) { S.quiz.occ = ds.qzocc; render(); }
   else if (ds.picksort != null) { S.pickSort = ds.picksort || null; openSwap(S.pickSlot); }
   else if (ds.unwear) { if (sheet.open) { sheet.onclose = null; sheet.close(); } setBuild(S.build.filter(p => !inS(ds.unwear)(p))); }
   else if (ds.wearpick) { const [slot, id] = ds.wearpick.split(':'); sheet.onclose = null; sheet.close(); S.dropped = slot; const rest = S.build.filter(p => !inS(slot)(p)); if (slot === 'Outer') S.outer = id; if (slot === 'Extra') S.acc2 = id; setBuild([...rest, byId(id)]); }

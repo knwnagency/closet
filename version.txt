@@ -1,2 +1,2 @@
-2026.12.02 · v6.01
-+ layer now quizzes you, spins and shows 5 layered looks to swipe. Shirts are out of the layer list, the picker sorts by color, and photo uploads no longer freeze the screen.
+2026.12.02 · v6.02
++ layer is back to the normal layer list. New Quiz in Favorites: pick your mood and plans, spin, swipe 5 outfits.
