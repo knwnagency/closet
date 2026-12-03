@@ -866,3 +866,8 @@
 .build .stagebar { position: sticky; top: 0; z-index: 3; margin: calc(-1 * env(safe-area-inset-top)) -18px 0; padding: env(safe-area-inset-top) 18px 8px; background: var(--bg); }
 .build .stagebar .flat.stage { width: min(100%, calc(44dvh * .75)); margin-bottom: 0; }
 body:has(.demobar) .build .stagebar { top: 28px; }
+
+/* v6.08 the to-do bell on Today: the pop color marks how many things need you */
+.favbtn.bell { position: relative; width: 44px; justify-content: center; padding: 0; } .favbtn.bell svg { width: 18px; height: 18px; fill: none; stroke: var(--ink); stroke-width: 1.6; }
+.favbtn.bell .badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; background: var(--pop); color: var(--on-pop); font: 700 11px/1 var(--mono); }
+.inbox { display: grid; gap: 10px; padding-bottom: 24px; } .inbox .pickhead { padding-left: 0; padding-right: 0; }
