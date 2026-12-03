@@ -861,3 +861,8 @@
 .popsw button, .popsw label { width: 44px; height: 44px; }
 .favbtn, .update button { height: 44px; }
 .tbar.ctrl { flex-wrap: wrap; overflow: visible; mask-image: none; margin: 0 0 8px; padding: 0; }
+
+/* v6.06 Build: the outfit stays pinned at the top while you scroll the rows, so a swap shows with the whole look */
+.build .stagebar { position: sticky; top: 0; z-index: 3; margin: calc(-1 * env(safe-area-inset-top)) -18px 0; padding: env(safe-area-inset-top) 18px 8px; background: var(--bg); }
+.build .stagebar .flat.stage { width: min(100%, calc(44dvh * .75)); margin-bottom: 0; }
+body:has(.demobar) .build .stagebar { top: 28px; }
