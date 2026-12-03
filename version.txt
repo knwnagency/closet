@@ -1,2 +1,2 @@
-2026.12.02 · v6.04
-Pair check, in Favorites › Quiz: 10 pairs a day, yes or no. Every answer tunes your outfits, earns points and keeps a streak.
+2026.12.03 · v6.05
+Your planned look now sits on top of Today. Plus 50 fixes: sync keeps what you brought back, Pair check answers and notes, new photos clear "photo missing", layers stack the right way, and Build keeps the pieces you pick.

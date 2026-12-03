@@ -792,4 +792,12 @@ console.log('edges ok');
     assert.ok(m.scoreOutfit([wTee, teal, pch, wSn], 'complementary') != null, 'peach and a teal puffer are opposites');
     assert.equal(m.scoreOutfit([wTee, mk5('p3', 'Tops', 'button-up shirt', '#c0392b'), mk5('p4', 'Bottoms', 'track pants', '#3f7a52'), wSn], 'complementary'), null, 'red and green are not');
     assert.ok(m.scoreOutfit([{ ...wTee, vibe: ['formal'] }, mk5('p5', 'Bottoms', 'sweatpants', S.black, { vibe: ['streetwear'] }), wSn], 'street') != null, 'a dressy-tagged tee still works as streetwear'); }
+    // v6.05 QA fixes
+  { const S = m.SWATCHES, mk5 = (id, cat, kind, color) => ({ id, cat, kind, name: id, color, fit: 1 }), wTee = mk5('q0', 'Tops', 't-shirt', S.white), bTr = mk5('q4', 'Bottoms', 'trousers', S.black), wSn = mk5('q5', 'Shoes', 'sneakers', S.white);
+    const hd = mk5('q1', 'Layers', 'hoodie', S.black), fl = mk5('q2', 'Tops', 'flannel shirt', S.brown), by5 = m.bySlot([wTee, hd, fl]);
+    assert.equal(by5.Outer, hd, 'v6.05: an open flannel goes under the hoodie, not over it');
+    assert.ok(m.possibilities([wTee, fl, bTr, wSn, mk5('q3', 'Shoes', 'boots', S.black)], [wTee, fl]).every(o => o.items.includes(wTee) && o.items.includes(fl)), 'v6.05: two picked tops both stay in every possibility');
+    assert.ok(m.warmth({ cat: 'Layers', kind: 'puffer vest' }) < m.warmth({ cat: 'Layers', kind: 'puffer jacket' }) && m.level({ cat: 'Layers', kind: 'sweater vest' }) === 2, 'v6.05: a puffer vest is not a coat, a sweater vest is a knit');
+    assert.ok(Number.isFinite(m.colorDist(undefined, S.black)), 'v6.05: a piece with no color does not crash scoring');
+  }
   console.log('logic v2 ok'); }
