@@ -862,11 +862,14 @@
 .favbtn, .update button { height: 44px; }
 .tbar.ctrl { flex-wrap: wrap; overflow: visible; mask-image: none; margin: 0 0 8px; padding: 0; }
 
-/* v6.06 Build: the outfit stays pinned at the top while you scroll the rows, so a swap shows with the whole look */
-.build .stagebar { position: sticky; top: 0; z-index: 3; margin: calc(-1 * env(safe-area-inset-top)) -18px 0; padding: env(safe-area-inset-top) 18px 8px; background: var(--bg); }
-.build .stagebar .flat.stage { width: min(100%, calc(44dvh * .75)); margin-bottom: 0; }
-body:has(.demobar) .build .stagebar { top: 28px; }
-
+/* v6.09 Build: a big outfit up top; once it scrolls away a small copy rides along at the top (fixed, so the page never jumps) */
+.build .stagebar .flat.stage { width: min(100%, calc(52dvh * .75)); }
+.ministage { position: fixed; left: 0; right: 0; top: 0; z-index: 6; padding: calc(env(safe-area-inset-top) + 8px) 18px 8px; background: var(--bg); box-shadow: 0 1px 0 var(--hair); transform: translateY(-105%); transition: transform .22s ease; }
+.ministage.on { transform: none; } .ministage .flat.stage { width: calc(24dvh * .75); margin: 0 auto; } .ministage .stage .sp.add span { display: none; }
+body:has(.demobar) .ministage { top: 28px; }
+@media (prefers-reduced-motion: reduce) { .ministage { transition: none; } }
+.build .stagebar { transition: opacity .2s; } .build .stagebar.away { opacity: 0; }
+.build .halves + .addopt { margin-top: 6px; max-width: 420px; }
 /* v6.08 the to-do bell on Today: the pop color marks how many things need you */
 .favbtn.bell { position: relative; width: 44px; justify-content: center; padding: 0; } .favbtn.bell svg { width: 18px; height: 18px; fill: none; stroke: var(--ink); stroke-width: 1.6; }
 .favbtn.bell .badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; background: var(--pop); color: var(--on-pop); font: 700 11px/1 var(--mono); }

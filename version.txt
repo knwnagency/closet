@@ -1,2 +1,2 @@
-2026.12.03 · v6.08
-A bell by your streak holds today's plan and anything that needs you, like the yesterday check or a backup. The number shows how many.
+2026.12.03 · v6.09
+Build: scroll the rows and a small copy of your outfit rides along at the top. + layer and + hat now sit with keep the top half.
