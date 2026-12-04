@@ -793,7 +793,7 @@
 .outfit.drillno { opacity: .45; }
 
   /* v5.79: moods are a quiet choice, not a second main button: an outline when picked, so the screen keeps one pop color */
-  .moods .pill.on, .moodset .pill.on { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .moods .pill.on, .moodpick .pill.on { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
   .pinned { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 12px; font-size: 13px; color: var(--muted); } .pinned b { color: var(--ink); font-weight: 600; }
   /* a small bounce when you save or wear a look (iPhone web apps can't buzz) */
   @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
@@ -877,12 +877,28 @@ body:has(.demobar) .ministage { top: 28px; }
 .thead .right { gap: 8px; } .thead .right > button { min-width: 64px; justify-content: center; }
 .favbtn.bell svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .favbtn.bell.has { background: var(--pop); color: var(--on-pop); box-shadow: none; }
-.wxbar { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; margin: 0 0 10px; background: var(--s1); border-radius: var(--rad); text-align: left; color: var(--ink); }
-.wxbar .wxi svg { width: 20px; height: 20px; stroke-width: 1.5; } .wxbar b { font-size: 15px; font-weight: 600; flex: none; }
-.wxbar .wxtip { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .wxbar > svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
-.wxmore { margin: -4px 0 10px; padding: 10px 14px 12px; background: var(--s1); border-radius: var(--rad); display: grid; gap: 4px; } .wxmore p { margin: 0; font-size: 13px; line-height: 1.4; } .wxmore .wxs { margin: 0; }
 .tbar.tday { gap: 6px; margin: 0 0 12px; } .tbar.tday > button { flex: none; }
-.tscroll { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; margin-left: -18px; padding-left: 18px; -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
-.tscroll::-webkit-scrollbar { display: none; } .tscroll > *, .moodset > * { flex: none; } .moodset { display: contents; }
 .dtags2 { display: flex; gap: 6px; } .hitstar svg { width: 14px; height: 14px; } .hitstar.on { background: var(--ink); color: var(--bg); box-shadow: none; } .hitstar.on svg { fill: currentColor; }
 .inbox .dayask { margin: 8px 0 0; }
+
+/* v6.11 Today top: title + bell first, a weather card you read at a glance, one light row of controls, the outfit bigger with its badges on it */
+.thead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.thead .ttl { display: grid; gap: 4px; min-width: 0; } .thead h1 { margin: 0; line-height: 1; } .hdate { font: 500 11px/1 var(--mono); color: var(--muted); letter-spacing: .04em; white-space: nowrap; }
+.thead .right { flex: none; } .thead .right > button { min-width: 56px; }
+.wxcard2 { display: grid; grid-template-columns: 24px auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 10px; background: var(--s1); border-radius: var(--rad); }
+.wxcard2 .wxi svg { width: 24px; height: 24px; stroke-width: 1.4; }
+.wxnow { display: grid; gap: 2px; padding-right: 12px; border-right: 1px solid var(--hair); } .wxnow b { font-size: 22px; font-weight: 500; line-height: 1.05; } .wxnow small { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.wxsay { font-size: 13px; line-height: 1.35; } .wxsay .wxs { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.tbar.tday { gap: 0; margin: 0 -8px 6px; } .tbar.tday .tag.o { box-shadow: none; background: none; padding: 0 8px; font-size: 13px; } .tbar.tday .tag.o svg { width: 18px; height: 18px; }
+.tbar.tday .capbtn svg, .tbar.tday .moodbtn svg { width: 14px; height: 14px; margin-left: 2px; } .tbar.tday .moodbtn.set { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.moodpick .tags { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 24px; }
+.dhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; } .dhead .dtitle { margin: 0 0 2px; } .dhead .mono { flex: none; font-size: 11px; color: var(--muted); }
+.dcard .dwhy { margin: 0 0 8px; }
+.dcard .flatbox { position: relative; width: min(100%, calc(45dvh * .8)); margin: 0 auto 8px; } .dcard .flatbox .flatwrap { width: 100%; margin: 0; }
+.dbadges { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; pointer-events: none; } .dbadges > *, .dbadges .dtags2 > * { pointer-events: auto; } .dbadges .tag { min-height: 32px; }
+.dbadges .hitstar { min-height: 44px; }
+.dbadges .tag { background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hair); } .dbadges .tag.best, .dbadges .tag.hot, .dbadges .hitstar.on { background: var(--ink); color: var(--bg); box-shadow: none; }
+.dcard .dwhy { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wxadd { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 14px; margin: 0 0 10px; background: var(--s1); border-radius: var(--rad); font-size: 13px; color: var(--muted); text-align: left; } .wxadd svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.4; } .wxadd span { flex: 1; } .wxadd b { font-size: 18px; color: var(--ink); }
+.tbar.tday .capbtn, .tbar.tday .moodbtn { min-width: 0; max-width: 42%; } .tbar.tday .capbtn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hdate { text-transform: lowercase; }

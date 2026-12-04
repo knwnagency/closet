@@ -1,2 +1,2 @@
-2026.12.04 · v6.10
-Today's looks sit higher: weather is one slim line (tap it for details), moods share the capsule row, and the bell is a pill like the others. What's today? lives in the bell, and you mark a hit with the star on the look you wore.
+2026.12.04 · v6.11
+Today's top is cleaner: title and bell first, a weather card you can read at a glance, one light row for capsule, mood, filter and shuffle, and a bigger outfit with its badges on it.
