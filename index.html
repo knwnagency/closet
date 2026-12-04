@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.03 · v6.09'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.04 · v6.10'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1161,7 +1161,7 @@ function deckCard(o, i, n, cls, used) {
   // the colors (unless the title already says them) and the mood (v5.79)
   const md = moodOf(o), tags = (cmb && cmb.toLowerCase() !== title.toLowerCase() ? `<span class="tag">${esc(cmb)}</span>` : '') + (md && MOODS[md] !== title.toLowerCase() ? `<span class="tag o">${MOODS[md]}</span>` : '');
   return `<article class="dcard ${cls}" data-key="${o.key}" style="--tint:${tintOf(o.items)}" aria-label="Look ${i + 1} of ${n}: ${esc(o.items.map(p => `${colorName(p.color)} ${p.kind || p.cat}`).join(', '))}">
-    <div class="dtop"><span class="mono">${pad2(i + 1)} / ${pad2(n)}</span>${worn ? '<span class="tag hot">Worn today</span>' : isFav(o.key) ? '<span class="tag">Saved</span>' : i === 0 && !S.src ? '<span class="tag best">best bet</span>' : ''}</div>
+    <div class="dtop"><span class="mono">${pad2(i + 1)} / ${pad2(n)}</span>${worn ? `<span class="dtags2"><button class="tag o hitstar ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="${isHit(o.key) ? 'A hit. Tap to unmark' : 'Got compliments? Mark it a hit'}">${ic('star')} hit</button><span class="tag hot">Worn today</span></span>` : isFav(o.key) ? '<span class="tag">Saved</span>' : i === 0 && !S.src ? '<span class="tag best">best bet</span>' : ''}</div>
     <h2 class="display dtitle">${esc(title)}</h2>${(why => why ? `<p class="dwhy">${esc(why)}</p>` : '')(restNote(o) || whyLine(o, title, cmb))}
     <button class="flatwrap" data-buildkey="${o.key}" aria-label="Open this look in the builder">${flat(o.items)}</button>
     <div class="tags dtags">${(cs => cs.length > 1 ? `<span class="cstrip" role="img" aria-label="Colors: ${cs.map(colorName).join(', ')}">${cs.map(h => `<i style="background:${h}"></i>`).join('')}</span>` : '')([...new Map(o.items.filter(p => p.cat !== 'Accessories' || isHat(p)).map(p => [isMetal(p) ? metalOf(p) : colorName(p.color), p.color])).values()].slice(0, 5))}${tags}${w && wetToday(w) && o.items.some(rainy) ? '<span class="tag">rain-ready</span>' : ''}<button class="tag o lookmore" data-lookmenu="${o.key}" aria-label="More for this look">•••</button></div></article>`;
@@ -1188,8 +1188,6 @@ const tomorrowLine = w => { if (new Date().getHours() < 17) return ''; const f =
 // v5.70: once a day, one tap: work day leans dressier, day off leans casual. Same as the Work / Errands filter, just asked up front
 const dayAsk = () => S.occ || S.src || S.profile?.week || S.profile?.dayOcc?.day === dayKey() || S.items.length < 10 ? '' :
   `<div class="dayask"><span class="mono">What's today?</span><button class="pill" data-dayocc="work">Work day</button><button class="pill" data-dayocc="errands">Day off</button><button class="pill" data-dayocc="">Skip</button></div>`;
-// After you log today's fit: one tap if it got compliments (or you just love it). Gone once marked.
-const hitAsk = () => { const l = S.log.find(x => x.day === dayKey()); return l && !isHit(l.key) && complete(l.ids.map(byId).filter(Boolean)) ? `<button class="tag o wxnew" data-hit="${l.key}">${ic('star')} Getting compliments on today's fit? Mark it a hit</button>` : ''; };
 // v6.08: the bell on Today (next to the streak) holds your plan and anything that needs you, so the looks stay up top
 function todos() {
   const out = [], card = (mono, b, btns, thumb = '') => `<div class="nudge glass rd">${thumb}<div><span class="mono">${mono}</span><b>${b}</b></div>${btns}</div>`;
@@ -1214,7 +1212,7 @@ function todos() {
   if (lh) out.push(card('You keep passing on looks with it', `Suggest the ${esc(lh.name.toLowerCase())} less?`, `<button class="tag" data-rate="${lh.id}|-1">Less</button><button class="tag o" data-rate="${lh.id}|0">Keep</button>`));
   return out;
 }
-const inboxHtml = () => { const t = todos(); return `<div class="pad inbox"><div class="pickhead"><div><div class="eyebrow">${t.length ? `${t.length} to do` : 'all clear'}</div><h2>To do</h2></div>${closeBtn}</div>${t.join('') || '<p class="sub">Nothing needs you right now. Plans and reminders land here.</p>'}</div>`; };
+const inboxHtml = () => { const t = todos(), q = dayAsk(); return `<div class="pad inbox"><div class="pickhead"><div><div class="eyebrow">${t.length ? `${t.length} to do` : 'all clear'}</div><h2>To do</h2></div>${closeBtn}</div>${t.join('') || '<p class="sub">Nothing needs you right now. Plans and reminders land here.</p>'}${q}</div>`; };
 function todayView() {
   const items = pool(), w = weatherNow(), c = S.coll && collById(S.coll);
   if (!MODES[S.mode] && S.mode !== 'today') S.mode = 'today';
@@ -1226,12 +1224,11 @@ function todayView() {
   S.occ ??= S.profile?.dayOcc?.day === dayKey() ? S.profile.dayOcc.occ || null : S.profile?.week?.[new Date().getDay()] || null; // your week (Me › Settings) unless you said otherwise today // what you said today is (work, day off) sticks till midnight
   const date = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   const nf = (S.mode !== 'today' ? 1 : 0) + (S.occ ? 1 : 0) + (S.src ? 1 : 0);
-  const top = `<header class="thead"><div><div class="eyebrow">${greet()} · ${date}</div><h1>Today</h1></div><div class="right">${streakChip()}${(n => `<button class="favbtn bell" data-action="inbox" aria-label="${n ? `${n} thing${n > 1 ? 's' : ''} to do` : 'To do, all clear'}">${svg(BELL)}${n ? `<b class="badge">${n}</b>` : ''}</button>`)(todos().length)}<button class="favbtn" data-favs aria-label="Favorites, ${S.saved.length} saved">${heart}<b>${S.saved.length}</b></button></div></header>
-    ${w ? `<div class="wxcard"><span class="wxi">${svg(RAINY(w.code) ? 'M7 15a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 9 3.5 3.5 0 0 1 17 16H7zM9 19l-1 2M13 19l-1 2M17 19l-1 2' : w.code >= 2 ? 'M7 18a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 11 3.5 3.5 0 0 1 17 18z' : (h => h >= 18 || h < 6)(new Date().getHours()) ? 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z' : 'M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z')}</span>
-      <span class="wxt"><b>${tempText(w.air ?? w.t)}</b><small>feels ${tempText(w.t)}${w.hi != null && w.lo != null ? ` · ${tempText(w.hi)} / ${tempText(w.lo)}` : ''}</small></span><span class="wxl">${esc(wxLine(w))}${tomorrowLine(w)}</span></div>` : ''}${w && S.deck?.day === dayKey() && S.deck.band && S.deck.band !== band(w) && !S.src ? `<button class="tag o wxnew" data-action="shuffle">Weather changed · ${ic('shuffle')} new looks</button>` : ''}${hitAsk()}${dayAsk()}
-    <div class="tbar">${capBtn()}${w ? `<span class="tag" hidden title="${esc(wxLine(w))}">${tempText(w.t)} ${esc(WX[w.code] ?? '')}</span>${w.lo != null && w.lo < w.t - 6 && w.hi == null ? `<span class="tag o"><span class="nc">${tempText(w.lo)}</span> later</span>` : ''}` : `<button class="tag o" data-action="weather">+ Weather</button>`}
-      <span class="sp"></span><button class="tag o" data-action="filters" aria-label="Filter">${ic('filter')}${nf ? ` ${nf}` : ''}</button>${shufN() && S.shuf?.prev ? `<button class="tag o" data-action="unshuffle" aria-label="Back to the last deck">back</button>` : ''}<button class="tag o" data-action="shuffle" aria-label="Shuffle">${ic('shuffle')}</button></div>
-    ${S.src ? '' : `<div class="occ moods" role="group" aria-label="Mood">${[['', 'any mood'], ...Object.entries(MOODS)].map(([k, l]) => `<button class="pill ${(moodNow() ?? '') === k ? 'on' : ''}" data-mood="${k}" aria-pressed="${(moodNow() ?? '') === k}">${l}</button>`).join('')}</div>`}
+  const top = `<header class="thead"><div><div class="eyebrow">${greet()} · ${date}</div><h1>Today</h1></div><div class="right">${streakChip()}${(n => `<button class="favbtn bell ${n ? 'has' : ''}" data-action="inbox" aria-label="${n ? `${n} thing${n > 1 ? 's' : ''} to do` : 'To do, all clear'}">${svg(BELL)}<b>${n}</b></button>`)(todos().length)}<button class="favbtn" data-favs aria-label="Favorites, ${S.saved.length} saved">${heart}<b>${S.saved.length}</b></button></div></header>
+    ${w ? `<button class="wxbar" data-action="wxmore" aria-expanded="${!!S.wxOpen}"><span class="wxi">${svg(RAINY(w.code) ? 'M7 15a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 9 3.5 3.5 0 0 1 17 16H7zM9 19l-1 2M13 19l-1 2M17 19l-1 2' : w.code >= 2 ? 'M7 18a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 11 3.5 3.5 0 0 1 17 18z' : (h => h >= 18 || h < 6)(new Date().getHours()) ? 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z' : 'M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z')}</span><b>${tempText(w.air ?? w.t)}</b><span class="wxtip">${S.wxOpen ? `feels ${tempText(w.t)}${w.hi != null && w.lo != null ? ` · high ${tempText(w.hi)} · low ${tempText(w.lo)}` : ''}` : esc(wxLine(w))}</span>${svg(S.wxOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6')}</button>
+      ${S.wxOpen ? `<div class="wxmore"><p>${esc(wxLine(w))}</p>${tomorrowLine(w)}</div>` : ''}` : ''}${w && S.deck?.day === dayKey() && S.deck.band && S.deck.band !== band(w) && !S.src ? `<button class="tag o wxnew" data-action="shuffle">Weather changed · ${ic('shuffle')} new looks</button>` : ''}
+    <div class="tbar tday"><div class="tscroll">${capBtn()}${w ? '' : `<button class="tag o" data-action="weather">+ Weather</button>`}${w ? `${w.lo != null && w.lo < w.t - 6 && w.hi == null ? `<span class="tag o"><span class="nc">${tempText(w.lo)}</span> later</span>` : ''}` : ''}${S.src ? '' : `<span class="moodset" role="group" aria-label="Mood">${[['', 'any mood'], ...Object.entries(MOODS)].map(([k, l]) => `<button class="pill ${(moodNow() ?? '') === k ? 'on' : ''}" data-mood="${k}" aria-pressed="${(moodNow() ?? '') === k}">${l}</button>`).join('')}</span>`}</div>
+      <button class="tag o" data-action="filters" aria-label="Filter">${ic('filter')}${nf ? ` ${nf}` : ''}</button>${shufN() && S.shuf?.prev ? `<button class="tag o" data-action="unshuffle" aria-label="Back to the last deck">back</button>` : ''}<button class="tag o" data-action="shuffle" aria-label="Shuffle">${ic('shuffle')}</button></div>
     ${!S.src && pinNow() ? `<div class="pinned"><span>Built around your <b>${esc(pinNow().name.toLowerCase())}</b></span><button class="tag o" data-pinday="${pinNow().id}" aria-label="Stop building around it">${ic('x')} clear</button></div>` : ''}`;
   if (!complete(items)) return top + `<div class="empty"><h2>Need a few more pieces</h2><p>${c ? `${esc(c.name)} needs at least a top, bottoms and shoes.` : 'Add at least one top, one bottom and one pair of shoes. Then this is where your looks land every morning.'}</p>
     <button class="btn" data-action="${c && !c.smart ? 'collpick' : 'add'}">${c && !c.smart ? 'Add pieces' : 'Add clothes'}</button></div>`;
@@ -2305,7 +2302,7 @@ function pipCheck(instant) { const big = S.view === 'build' && document.querySel
   if (instant) { mini.offsetHeight; mini.style.transition = big.style.transition = ''; } }
 addEventListener('scroll', pipCheck, { passive: true });
 function render() {
-  const app = document.getElementById('app'), scrollers = () => document.querySelectorAll('.strip, .colls, .chips, .deck, .occ, .shelf, .tbar.ctrl, .looks');
+  const app = document.getElementById('app'), scrollers = () => document.querySelectorAll('.strip, .colls, .chips, .deck, .occ, .tscroll, .shelf, .tbar.ctrl, .looks');
   const keep = render.view === S.view ? [...scrollers()].map(e => e.scrollLeft) : []; // swapping in the builder keeps each strip where it was
   if (S.view === 'today' && render.view === 'today' && S.deck && render.deck === S.deck && Date.now() - lastSwipe < 1500) deckAtNow();
   let html; try { html = VIEWS[S.view](); } catch (err) { console.error(err); // a broken screen says why instead of silently not opening
@@ -3210,6 +3207,7 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.action === 'lookbook') printLookbook();
   else if (ds.action === 'sharelookbook') { const files = S.lookFiles ?? []; if (navigator.canShare?.({ files })) navigator.share({ files, title: 'Lookbook' }).catch(e => { if (e.name !== 'AbortError') files.forEach(download); }); else files.forEach(download); }
   else if (ds.action === 'quickreview') openQuick();
+  else if (ds.action === 'wxmore') { S.wxOpen = !S.wxOpen; render(); }
   else if (ds.action === 'inbox') { showSheet(inboxHtml()); S.inbox = true; sheet.onclose = () => { S.inbox = false; render(); }; }
   else if (ds.action === 'rename') openRename();
   else if (ds.rnclear) { const i = sheet.querySelector(`[name="rn_${ds.rnclear}"]`); if (i) { i.value = ''; i.focus(); } }

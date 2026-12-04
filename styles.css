@@ -793,7 +793,7 @@
 .outfit.drillno { opacity: .45; }
 
   /* v5.79: moods are a quiet choice, not a second main button: an outline when picked, so the screen keeps one pop color */
-  .moods .pill.on { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .moods .pill.on, .moodset .pill.on { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
   .pinned { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 12px; font-size: 13px; color: var(--muted); } .pinned b { color: var(--ink); font-weight: 600; }
   /* a small bounce when you save or wear a look (iPhone web apps can't buzz) */
   @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
@@ -871,6 +871,18 @@ body:has(.demobar) .ministage { top: 28px; }
 .build .stagebar { transition: opacity .2s; } .build .stagebar.away { opacity: 0; }
 .build .halves + .addopt { margin-top: 6px; max-width: 420px; }
 /* v6.08 the to-do bell on Today: the pop color marks how many things need you */
-.favbtn.bell { position: relative; width: 44px; justify-content: center; padding: 0; } .favbtn.bell svg { width: 18px; height: 18px; fill: none; stroke: var(--ink); stroke-width: 1.6; }
-.favbtn.bell .badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; background: var(--pop); color: var(--on-pop); font: 700 11px/1 var(--mono); }
 .inbox { display: grid; gap: 10px; padding-bottom: 24px; } .inbox .pickhead { padding-left: 0; padding-right: 0; }
+
+/* v6.10 Today: the looks come first. Bell is a pill like its neighbours (pop color when something waits), weather is one slim line, capsule + moods share one scrolling row */
+.thead .right { gap: 8px; } .thead .right > button { min-width: 64px; justify-content: center; }
+.favbtn.bell svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.favbtn.bell.has { background: var(--pop); color: var(--on-pop); box-shadow: none; }
+.wxbar { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; margin: 0 0 10px; background: var(--s1); border-radius: var(--rad); text-align: left; color: var(--ink); }
+.wxbar .wxi svg { width: 20px; height: 20px; stroke-width: 1.5; } .wxbar b { font-size: 15px; font-weight: 600; flex: none; }
+.wxbar .wxtip { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .wxbar > svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.wxmore { margin: -4px 0 10px; padding: 10px 14px 12px; background: var(--s1); border-radius: var(--rad); display: grid; gap: 4px; } .wxmore p { margin: 0; font-size: 13px; line-height: 1.4; } .wxmore .wxs { margin: 0; }
+.tbar.tday { gap: 6px; margin: 0 0 12px; } .tbar.tday > button { flex: none; }
+.tscroll { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; margin-left: -18px; padding-left: 18px; -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
+.tscroll::-webkit-scrollbar { display: none; } .tscroll > *, .moodset > * { flex: none; } .moodset { display: contents; }
+.dtags2 { display: flex; gap: 6px; } .hitstar svg { width: 14px; height: 14px; } .hitstar.on { background: var(--ink); color: var(--bg); box-shadow: none; } .hitstar.on svg { fill: currentColor; }
+.inbox .dayask { margin: 8px 0 0; }
