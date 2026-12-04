@@ -527,6 +527,8 @@ console.log('edges ok');
   const code = [...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(m => m[1]).sort((a, b) => b.length - a.length)[0];
   writeFileSync(join(dir, 'app.mjs'), code);
   for (const f of [join(dir, 'app.mjs'), decodeURIComponent(new URL('./sw.js', import.meta.url).pathname)]) execSync(`node --check "${f}"`, { stdio: 'pipe' });
+  // v6.12: v6.08 shipped an empty sw.js (it parses, so the check above passed) and the app lost its offline cache
+  assert.match(readFileSync(new URL('./sw.js', import.meta.url), 'utf8'), /const CACHE = 'closet-v\d+'[\s\S]*addEventListener\('fetch'/, 'sw.js has its cache and fetch handler');
   console.log('app parses ok'); }
 
 // Combos library: looks for one combo wear exactly its colors (2026-11-18)
@@ -799,5 +801,11 @@ console.log('edges ok');
     assert.ok(m.possibilities([wTee, fl, bTr, wSn, mk5('q3', 'Shoes', 'boots', S.black)], [wTee, fl]).every(o => o.items.includes(wTee) && o.items.includes(fl)), 'v6.05: two picked tops both stay in every possibility');
     assert.ok(m.warmth({ cat: 'Layers', kind: 'puffer vest' }) < m.warmth({ cat: 'Layers', kind: 'puffer jacket' }) && m.level({ cat: 'Layers', kind: 'sweater vest' }) === 2, 'v6.05: a puffer vest is not a coat, a sweater vest is a knit');
     assert.ok(Number.isFinite(m.colorDist(undefined, S.black)), 'v6.05: a piece with no color does not crash scoring');
+    // v6.12: a tie only with a collared shirt
+    const tie = mk5('r1', 'Accessories', 'tie', S.burgundy ?? '#6d2232'), tn = mk5('r2', 'Tops', 'turtleneck', S.black), bu = mk5('r3', 'Tops', 'button-up shirt', S.white);
+    assert.ok(m.proportion([tn, bTr, wSn, tie]).veto, 'v6.12: a tie with a turtleneck is vetoed');
+    assert.ok(m.proportion([wTee, bTr, wSn, tie]).veto, 'v6.12: a tie with a tee is vetoed');
+    assert.ok(!m.proportion([bu, bTr, wSn, tie]).veto, 'v6.12: a tie with a button-up is fine');
+    assert.ok(!m.proportion([wTee, bTr, wSn, { ...mk5('r4', 'Accessories', 'bandana', S.black), name: 'Tie-dye bandana' }]).veto, 'v6.12: tie-dye is not a tie');
   }
   console.log('logic v2 ok'); }

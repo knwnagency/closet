@@ -1,2 +1,2 @@
-2026.12.04 · v6.11
-Today's top is cleaner: title and bell first, a weather card you can read at a glance, one light row for capsule, mood, filter and shuffle, and a bigger outfit with its badges on it.
+2026.12.04 · v6.12
+Today is calmer: filters as one quiet line (capsule and mood moved into Filter, each mood explained), the outfit photo clean edge to edge with no badge on it, one card at a time. A tie only goes with a collared shirt. The duplicate warning shows both pieces, and it now needs the photos to look alike. Favorites show why you saved a look.

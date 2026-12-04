@@ -146,6 +146,9 @@ export function proportion(ps) {
   const lvl = layerLevel;
   if (layer && top && lvl(layer) < lvl(top)) add(-2, `A ${layer.kind || 'layer'} doesn't go over a ${top.kind || 'heavier top'}`);
   if (layer && top && lvl(layer) === lvl(top) && lvl(top) >= 2) add(-2, lvl(top) === 2 ? 'Two knits or hoodies stacked is too bulky' : 'Two jackets at once, drop one');
+  // v6.12: a tie needs a collar to sit in. A tie with a turtleneck, tee or hoodie is a miss, not a look.
+  const tie = ps.find(p => p.cat === 'Accessories' && /\b(neck|bow ?)?tie\b(?!.?dye)/i.test(`${p.kind ?? ''} ${p.name ?? ''}`));
+  if (tie && !ps.some(p => (p.cat === 'Tops' || p.cat === 'Layers') && /button|dress shirt|oxford|collar|poplin|chambray|denim shirt|flannel|work shirt/i.test(`${p.kind ?? ''} ${p.name ?? ''}`))) add(-2, 'A tie needs a collared shirt under it');
   // a flannel or overshirt under a jacket is the tee + flannel + jacket look (v5.77), not two jackets; so is a denim jacket under a work or flight jacket (v5.85). Two knits stacked is still too bulky.
   if (outer && layer && lvl(outer) === lvl(layer) && lvl(layer) >= 2 && !(shirtish(layer) && !shirtish(outer)) && !(denimJ(layer) && !denimJ(outer) && !shirtish(outer))) add(-2, lvl(layer) === 2 ? 'Two knits or hoodies stacked is too bulky' : 'Two jackets at once, drop one');
   // shirt on shirt: a button-up under a flannel or overshirt (two collars, two sets of long sleeves). A tee goes under a flannel instead.

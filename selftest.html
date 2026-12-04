@@ -28,8 +28,8 @@ for (const [go, title] of [['today', 'Today'], ['closet', 'Closet'], ['build', '
 }
 tap('nav [data-go="today"]'); await wait(900);
 log(!!d().querySelector('.dcard.slide, .empty'), 'Today shows its looks (or an empty state)'); { const im = [...d().querySelectorAll('.dcard img')]; log(im.every(i => i.complete && i.naturalWidth), `Today photos load (${im.filter(i => i.complete && i.naturalWidth).length}/${im.length})`); }
-if (tap('[data-action="capsules"]')) { await wait(400); log(!!d().querySelector('.caprow'), 'Capsules sheet lists capsules'); fits('Capsules'); await close(); }
-if (tap('[data-action="filters"]')) { await wait(400); fits('Filter'); await close(); }
+// v6.12: capsule and mood live in Filter on Today
+if (tap('[data-action="filters"]')) { await wait(400); fits('Filter'); log(!!d().querySelector('#sheet .moodlist [data-mood]'), 'Filter lists the moods'); if (tap('#sheet [data-action="capsules"]')) { await wait(400); log(!!d().querySelector('.caprow'), 'Capsules sheet lists capsules'); fits('Capsules'); } await close(); }
 tap('nav [data-go="closet"]'); await wait(900); { const im = [...d().querySelectorAll('main img')]; log(im.every(i => i.complete && i.naturalWidth), `Closet photos load (${im.filter(i => i.complete && i.naturalWidth).length}/${im.length})`); }
 if (tap('.item[data-open]', 'pieces in the closet')) { await wait(500); log(!!d().querySelector('#sheet .pname'), 'A piece opens'); fits('Piece page'); await close(); }
 tap('nav [data-go="build"]'); await wait(900); log(!!d().querySelector('.stage'), 'Builder shows the outfit stage'); fits('Builder');
@@ -39,7 +39,8 @@ for (const t of ['Best', '3×3×3', 'Calendar', 'Week']) { tap('nav [data-go="ou
 tap('nav [data-go="closet"]'); await wait(900);
 if (tap('[data-action="selmode"]', 'pieces in the closet')) { await wait(300); tap('[data-selitem]'); await wait(300); fits('Select mode'); tap('[data-action="selmode"]'); await wait(300); }
 { const it = d().querySelector('.item[data-open]'); if (it) { it.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, clientX: 60, clientY: 400 })); await wait(650); it.dispatchEvent(new w.PointerEvent('pointerup', { bubbles: true })); await wait(300); log(!!d().querySelector('#sheet .quick'), 'Long-press opens quick actions'); await close(); } }
-if (tap('[data-action="capsules"]')) { await wait(400); if (d().querySelector('[data-capedit]')) { tap('[data-capedit]'); await wait(400); log(!!d().querySelector('#sheet .pickgrid'), 'Capsule pieces picker opens'); fits('Capsule picker'); } await close(); }
+// v6.12: main only. It used to find a stale capsule button left in the closed Filter sheet
+if (tap('main [data-action="capsules"]', 'pieces in the closet')) { await wait(400); if (d().querySelector('[data-capedit]')) { tap('[data-capedit]'); await wait(400); log(!!d().querySelector('#sheet .pickgrid'), 'Capsule pieces picker opens'); fits('Capsule picker'); } await close(); }
 if (tap('.item[data-open]', 'pieces in the closet')) { await wait(500); if (tap('[data-edit]', 'a piece')) { await wait(600); log(!!d().getElementById('ec'), 'Adjust photo opens'); } await close(); }
 if (d().querySelector('[data-action="patreview"]')) { tap('[data-action="patreview"]'); await wait(400); log(!!d().querySelector('[data-patset]'), 'Pattern review opens'); fits('Pattern review'); await close(); }
 tap('nav [data-go="build"]'); await wait(900); if (!d().querySelector('.stage .sp:not(.add)')) { tap('.starters [data-buildkey]', 'a saved or worn look'); await wait(800); }
