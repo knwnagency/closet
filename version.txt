@@ -1,2 +1,2 @@
-2026.12.05 · v6.15
-See what you can make shows 12 looks to start (12 more a tap), takes turns across styles (classic, tonal, color pop, opposites, streetwear) instead of five near-copies, never repeats the same top, pants and shoes types until every new mix has had a turn, and each card says its style. In a capsule, one tap widens it to your whole closet.
+2026.12.05 · v6.16
+Shrink photos now shows just what your closet uses (like 393 MB). The browser's limit only shows up as "almost full" if you ever get close to it, and the version line no longer repeats it.

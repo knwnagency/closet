@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.05 · v6.15'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.05 · v6.16'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -2064,7 +2064,9 @@ function inspoView() {
     <span class="pals">${on.map(h => `<i style="background:${h}"></i>`).join('')}<span class="mono">${i.reading ? 'Reading colors…' : [...new Set(on.map(colorName))].slice(0, 3).join(' · ')}</span></span></button>`; }).join('')}</div>`;
 }
 
-navigator.storage?.estimate?.().then(e => { S.storage = e.usage > 0 ? `${Math.round(e.usage / 1e6)} MB${e.quota ? ` of ${Math.round(e.quota / 1e9 * 10) / 10} GB` : ''}` : null; }).catch(() => {});
+// v6.16: just what the closet uses; the browser's limit only shows once you're near it
+const storageText = e => e.usage > 0 ? `${Math.round(e.usage / 1e6)} MB${e.quota && e.usage / e.quota > 0.8 ? ', almost full' : ''}` : null;
+navigator.storage?.estimate?.().then(e => { S.storage = storageText(e); }).catch(() => {});
 // This month at a glance + what you could sell (6 months unworn, with what you paid), on Me.
 function bestDressed() {
   const since = dayKey(new Date(Date.now() - 7 * 864e5)), wk = S.log.filter(l => l.day.slice(0, 10) >= since).map(l => { const ps = l.ids.map(byId).filter(Boolean); return { l, ps, b: complete(ps) ? bestMode(ps) : null }; }).filter(x => x.b?.score != null).sort((a, b) => b.b.score - a.b.score)[0];
@@ -2256,8 +2258,8 @@ function meView() {
     <div class="row"><button class="btn ghost sm" data-askclaude="">Ask Claude</button><button class="btn ghost sm" data-action="copyclaude">Copy closet as text</button></div>
     </details>
     <button class="btn ghost wide" data-action="fixpatches">Fix black patches</button><p class="help">Re-cuts pieces from before v5.82 that show black where they should be see-through. Takes a few seconds a piece.</p>
-    <button class="btn ghost wide" data-action="shrinkpics">Shrink photos${S.storage ? ` · using ${S.storage}` : ''}</button>
-    <p class="mono version">Version ${VERSION}${S.storage ? ` · using ${S.storage}` : ''}${Object.keys(perf).length ? ` · checks ${Object.entries(perf).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)}s`).join(', ')}` : ''}</p>
+    <button class="btn ghost wide" data-action="shrinkpics">Shrink photos${S.storage ? ` · ${S.storage}` : ''}</button>
+    <p class="mono version">Version ${VERSION}${Object.keys(perf).length ? ` · checks ${Object.entries(perf).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)}s`).join(', ')}` : ''}</p>
     ${p.news?.length ? `<details class="more news"><summary><span>What's new</span><span class="mono">${p.news.length} update${p.news.length > 1 ? 's' : ''}</span></summary>${p.news.map(n => `<p class="sub"><b>${esc(n.v.split('·').pop().trim())}</b> · ${esc(n.notes)}</p>`).join('')}</details>` : ''}
     `}`;
 }
@@ -2762,7 +2764,7 @@ async function shrinkPics(btn) {
     try { const o = await loadPic('orig', it.id); if (o && o.size > 350e3) { const r = await recode(o, 1100, 'image/jpeg', 0.82); if (r.blob.size < o.size) { await putQuiet('orig', { id: it.id, photo: r.blob }); saved += o.size - r.blob.size; n++; } }
       const f = await imgOf(it); if (f) { const r = await recode(f, 1000, 'image/webp', 0.88); if (r.big && r.blob.size < f.size) { it.img = r.blob; await putQuiet('full', { id: it.id, img: r.blob }); onDisk.add(r.blob); resetSrc(it); saved += f.size - r.blob.size; n++; } } }
     catch (e) { console.warn(e); } }
-  navigator.storage?.estimate?.().then(e => { S.storage = `${Math.round(e.usage / 1e6)} MB${e.quota ? ` of ${Math.round(e.quota / 1e9 * 10) / 10} GB` : ''}`; render(); }).catch(() => {});
+  navigator.storage?.estimate?.().then(e => { S.storage = storageText(e); render(); }).catch(() => {});
   toast(n ? `Saved ${Math.round(saved / 1e6)} MB across ${n} photos` : 'Your photos are already small');
 }
 // v5.90: a big closet with original photos takes up to a minute to pack; say so, and say if it fails (it used to sit silent)
