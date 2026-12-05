@@ -764,7 +764,18 @@ const collect = (items, opts, modes = VISIBLE(), per = 10) => {
   for (const m of modes) for (const o of generate(items, m, { n: per, ...opts })) if ((best.get(o.key)?.score ?? -99) < o.score) best.set(o.key, { ...o, mode: m, anchor: opts.anchor });
   return [...best.values()];
 };
-export const madeWith = (items, anchor, n = 5, opts = {}) => varied(collect(items, { anchor, ...opts }, VISIBLE(), Math.max(10, n * 2)), n); // opts.tries: fewer random tries for quick checks. Asking for more looks digs deeper per style
+// v6.15: around one piece, styles take turns (classic, tonal, color pop, streetwear... not 5 classics), and a look made of the same kinds
+// as one already shown (polo + trousers + sneakers again, just other colors) waits until every new mix has had a turn.
+// Then the usual piece caps so one pair of pants can't fill the list. opts.tries: fewer random tries for quick checks.
+export const madeWith = (items, anchor, n = 5, opts = {}) => {
+  const all = collect(items, { anchor, ...opts }, VISIBLE(), Math.max(10, n * 2)).sort((a, b) => b.score - a.score), main = o => o.items.filter(p => p !== anchor && p.cat !== 'Accessories');
+  const kinds = o => main(o).map(p => `${p.cat}:${p.kind}`).sort().join(), lanes = Object.values(Object.groupBy(all, o => o.mode)), seen = new Set(), used = new Map(), out = [];
+  // first pass: a new mix of kinds, no piece on more than 2 cards, a "less" piece on 1; second pass: whatever's left, best first
+  const ok = o => !seen.has(kinds(o)) && main(o).every(p => (used.get(p.id) ?? 0) < (p.rate < 0 ? 1 : 2));
+  for (const fresh of [true, false]) for (let more = true; more && out.length < n;) { more = false;
+    for (const l of lanes) { const i = l.findIndex(o => !fresh || ok(o)); if (i < 0) continue; const [o] = l.splice(i, 1); seen.add(kinds(o)); main(o).forEach(p => used.set(p.id, (used.get(p.id) ?? 0) + 1)); out.push(o); more = true; if (out.length === n) break; } }
+  return out;
+};
 // Rules library (Inspo › Rules): a wide pool of looks from your closet, plus looks built around each all-over pattern
 // (pattern pairs score lower, so they'd hardly show up otherwise). Then every rule a look follows, as its reason lines.
 export const lookPool = items => { const out = new Map(); for (const o of collect(items, { rand: seeded() }, VISIBLE(), 60)) out.set(o.key, o);

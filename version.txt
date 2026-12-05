@@ -1,2 +1,2 @@
-2026.12.05 · v6.14
-Material tags are picked only from what fits the type (no more suede tees or linen boots), and the AI asks when it isn't sure. Uploads get a real progress bar that moves inside each photo and says what step it's on. New Quick check in To do: flip pieces wrongly tagged small logo to plain, and fix materials that don't fit. Capsule is now the first choice in Today's filter.
+2026.12.05 · v6.15
+See what you can make shows 12 looks to start (12 more a tap), takes turns across styles (classic, tonal, color pop, opposites, streetwear) instead of five near-copies, never repeats the same top, pants and shoes types until every new mix has had a turn, and each card says its style. In a capsule, one tap widens it to your whole closet.

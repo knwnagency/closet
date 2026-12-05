@@ -261,6 +261,12 @@ console.log('style notes ok');
   const closet = [tee, hood, it('t2', 'Tops', '#7d7b78', { kind: 't-shirt' }), pants, it('p2', 'Bottoms', '#1e2a45', { kind: 'jeans' }), kicks, it('k2', 'Shoes', '#151515', { kind: 'boots' })];
   const made = m.madeWith(closet, pants);
   assert.ok(made.length >= 2 && made.every(o => o.items.includes(pants)), 'madeWith keeps the anchor');
+  // v6.15: around one piece, the first looks are new mixes of kinds and more than one style
+  const wide = [...closet, it('t3', 'Tops', '#6b8e23', { kind: 'polo shirt' }), it('t4', 'Tops', '#f6f5f1', { kind: 'button-up shirt' }), it('p3', 'Bottoms', '#c8b48a', { kind: 'chinos' }), it('p4', 'Bottoms', '#556b2f', { kind: 'cargo pants' }), it('k3', 'Shoes', '#7a4a2a', { kind: 'loafers' })];
+  const mw = m.madeWith(wide, pants, 6), sig = o => o.items.filter(p => p !== pants && p.cat !== 'Accessories').map(p => `${p.cat}:${p.kind}`).sort().join();
+  assert.ok(mw.length >= 4 && mw.every(o => o.items.includes(pants)), 'madeWith finds several looks around the piece');
+  assert.equal(new Set(mw.slice(0, 4).map(sig)).size, Math.min(4, mw.length), 'the first looks are all different kind mixes');
+  assert.ok(new Set(mw.map(o => o.mode)).size >= 2, 'more than one style shows up');
   // weather: hot drops hoodies, cold drops shorts
   assert.ok(!m.forWeather(closet, 30).includes(hood)); assert.ok(m.forWeather([...closet, it('sh', 'Bottoms', '#151515', { kind: 'shorts' })], 5).every(p => p.kind !== 'shorts'));
   assert.ok(m.today(closet, { n: 5 }).length >= 2, 'today makes picks');
