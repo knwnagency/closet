@@ -1,2 +1,2 @@
-2026.12.05 · v6.16
-Shrink photos now shows just what your closet uses (like 393 MB). The browser's limit only shows up as "almost full" if you ever get close to it, and the version line no longer repeats it.
+2026.12.05 · v6.17
+Today's chips under a look no longer pile on top of each other: they keep their size and slide sideways, and the color dots are full circles again. Color combos show big color blocks again, and each combo has a Build in these colors button that starts a look with one of your pieces in each color.

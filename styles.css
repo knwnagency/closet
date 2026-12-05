@@ -811,7 +811,7 @@
 .deckwhy { margin: -2px 0 10px; font-size: 12px; color: var(--muted); }
 /* v5.87: the first Today card, and each card's colors at a glance */
 .dcard .dtop .tag.best, .tag.best { background: var(--ink); color: var(--bg); box-shadow: none; }
-.cstrip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; } .cstrip i { width: 16px; height: 16px; border-radius: 50%; margin-left: -4px; box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1px rgb(0 0 0 / .12); } .cstrip i:first-child { margin-left: 0; }
+.dtags .cstrip { display: inline-flex; align-items: center; height: auto; min-height: 44px; padding: 0 4px; border-radius: 0; overflow: visible; box-shadow: none; } .dtags .cstrip i { flex: none; width: 20px; height: 20px; border-radius: 50%; margin-left: -5px; box-shadow: 0 0 0 2px var(--bg), inset 0 0 0 1px rgb(0 0 0 / .12); } .dtags .cstrip i:first-child { margin-left: 0; }
 /* v5.87 Ask Claude: a short thread, your messages on the right, outfit cards inline */
 .ask .thread { display: grid; gap: 10px; max-height: 46dvh; overflow-y: auto; margin: 0 0 12px; overscroll-behavior: contain; }
 .cmsg { padding: 10px 12px; border-radius: 16px; font-size: 15px; line-height: 1.45; max-width: 92%; overflow-wrap: anywhere; }
@@ -932,3 +932,8 @@ body:has(.demobar) .ministage { top: 28px; }
 .qtile img { width: 100%; aspect-ratio: 1; object-fit: contain; } .qtile span { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .qtile em { font-style: normal; font-size: 11px; color: var(--muted); }
 .qtile[aria-pressed="true"] { border-color: var(--ink); } .qtile[aria-pressed="true"] em { color: var(--ink); font-weight: 600; }
 
+
+/* v6.16: Today's chip row never squeezes: chips keep their size and slide sideways, ••• stays put on the right */
+.dcard .dtags { overflow-x: auto; scrollbar-width: none; } .dcard .dtags::-webkit-scrollbar { display: none; }
+.dcard .dtags > * { flex: none; } .dcard .dtags .lookmore { position: sticky; right: 0; margin-left: auto; background: var(--bg); box-shadow: -10px 0 10px var(--bg); }
+.combo .cstrip { height: 72px; } .combobuild { width: 100%; margin: 4px 0 14px; }

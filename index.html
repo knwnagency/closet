@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.05 · v6.16'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.05 · v6.17'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1543,10 +1543,11 @@ function openCombo(text) {
   S.made = [...own, ...(x.have === x.c.slots.length ? comboLooks(pool(), text, 6).filter(o => !own.some(m => m.key === o.key)) : [])]; // yours first; Save and Open in Build find these
   showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">${esc(x.c.label)}</div><h2>${esc(x.c.text)}</h2></div>${closeBtn}</div>
     <span class="cstrip big">${x.per.map(k => `<i style="background:${hexOf(k.show)}" class="${k.ps.length ? '' : 'miss'}"></i>`).join('')}</span>
+    ${x.have ? `<button class="btn wide combobuild" data-combobuild="${esc(text)}">Build in these colors</button>` : ''}
     ${x.per.map(k => `<div class="crow"><span class="mono"><i class="cdot" style="background:${hexOf(k.show)}"></i>${esc(k.sl.join(' or '))} · ${k.ps.length}</span>
       ${k.ps.length ? `<div class="thumbs">${k.ps.slice(0, 10).map(p => `<button data-open="${p.id}"><img src="${src(p)}" alt="${esc(p.name)}"></button>`).join('')}</div>` : `<button class="tag o" data-wishcolor="${esc(k.sl[0])}|${esc(text)}">Missing · add to wishlist</button>`}</div>`).join('')}
     ${S.made.length ? `<h3><span>Looks you can make</span><span>${S.made.length}</span></h3><div class="rulelooks">${S.made.map(o => `<div><button class="flatbtn" data-buildkey="${o.key}" aria-label="Open in Build">${flat(o.items)}</button>${o.mine ? '<span class="mono">♡ yours</span>' : ''}</div>`).join('')}</div>`
-      : x.have === x.c.slots.length ? `<p class="sub">You own every color, but no full look passes your style rules with them yet (often the shoes). Try it in Build.</p>` : ''}</div>`);
+      : x.have === x.c.slots.length ? `<p class="sub">You own every color, but no full look passes your style rules with them yet (often the shoes). Build in these colors to try your own.</p>` : ''}</div>`);
 }
 function colorsSection(p) {
   const s = mySeason(), n = s ? SMART.mine[1](S.items).length : 0;
@@ -3537,6 +3538,10 @@ ${list.map(i => `${i.id} · now called "${i.name}" · ${i.kind || i.cat} · ${co
   }
   else if (ds.inspo) openInspo(ds.inspo);
   else if (ds.combo) openCombo(ds.combo);
+  // v6.16: one piece per combo color, each a different kind of piece, then you finish it in Build
+  else if (ds.combobuild) { const x = comboCards().find(k => k.c.text === ds.combobuild); if (!x) return; const picks = [];
+    for (const k of x.per) { const p = k.ps.find(p => !picks.some(q => q.cat === p.cat)); if (p) picks.push(p); }
+    sheet.close(); startBuild(picks); }
   else if (ds.rule) openRule(ds.rule);
   else if (ds.combof) { S.comboF = ds.combof; render(); }
   else if (ds.wishcolor) { const [n, text] = ds.wishcolor.split('|'), w = { id: uid(), name: `${n[0].toUpperCase() + n.slice(1)} piece`, color: hexOf(n), note: `For ${text}`, got: false, at: Date.now() };
