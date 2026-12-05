@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.05 · v6.17'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.05 · v6.18'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1191,7 +1191,7 @@ function deckCard(o, i, n, cls, used) {
   return `<article class="dcard ${cls}" data-key="${o.key}" style="--tint:${tintOf(o.items)}" aria-label="Look ${i + 1} of ${n}: ${esc(o.items.map(p => `${colorName(p.color)} ${p.kind || p.cat}`).join(', '))}">
     <div class="dhead"><h2 class="display dtitle">${esc(title)}</h2><span class="mono">${pad2(i + 1)} / ${pad2(n)}${worn ? ' · worn today' : isFav(o.key) ? ' · saved' : i === 0 && !S.src ? ' · best bet' : ''}</span></div>${(why => why ? `<p class="dwhy">${esc(why)}</p>` : '')(restNote(o) || whyLine(o, title, cmb))}
     <div class="flatbox"><button class="flatwrap" data-buildkey="${o.key}" aria-label="Open this look in the builder">${flat(o.items)}</button></div>
-    <div class="tags dtags">${(cs => cs.length > 1 ? `<span class="cstrip" role="img" aria-label="Colors: ${cs.map(colorName).join(', ')}">${cs.map(h => `<i style="background:${h}"></i>`).join('')}</span>` : '')([...new Map(o.items.filter(p => p.cat !== 'Accessories' || isHat(p)).map(p => [isMetal(p) ? metalOf(p) : colorName(p.color), p.color])).values()].slice(0, 5))}${tags}${w && wetToday(w) && o.items.some(rainy) ? '<span class="tag">rain-ready</span>' : ''}${isFav(o.key) && !worn ? `<button class="tag o whyask" data-whyedit="${o.key}" aria-label="Why you saved it">${(r => r?.why ? `saved for: ${whyText(r)}` : 'why you saved it?')(S.saved.find(x => x.key === o.key))}</button>` : ''}${worn ? `<button class="tag o hitstar ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="${isHit(o.key) ? 'A hit. Tap to unmark' : 'Got compliments? Mark it a hit'}">${ic('star')} hit</button>` : ''}<button class="tag o lookmore" data-lookmenu="${o.key}" aria-label="More for this look">•••</button></div></article>`;
+    <div class="tags dtags">${(cs => cs.length > 1 ? `<span class="cstrip" role="img" aria-label="Colors: ${cs.map(colorName).join(', ')}">${cs.map(h => `<i style="background:${h}"></i>`).join('')}</span>` : '')([...new Map(o.items.filter(p => p.cat !== 'Accessories' || isHat(p)).map(p => [isMetal(p) ? metalOf(p) : colorName(p.color), p.color])).values()].slice(0, 5))}${worn && !hasPic(S.log.find(x => x.day === dayKey())) ? `<button class="tag o ootd" data-selfie="${dayKey()}">${ic('camera')} add OOTD pic</button>` : ''}${tags}${w && wetToday(w) && o.items.some(rainy) ? '<span class="tag">rain-ready</span>' : ''}${isFav(o.key) && !worn ? `<button class="tag o whyask" data-whyedit="${o.key}" aria-label="Why you saved it">${(r => r?.why ? `saved for: ${whyText(r)}` : 'why you saved it?')(S.saved.find(x => x.key === o.key))}</button>` : ''}${worn ? `<button class="tag o hitstar ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="${isHit(o.key) ? 'A hit. Tap to unmark' : 'Got compliments? Mark it a hit'}">${ic('star')} hit</button>` : ''}<button class="tag o lookmore" data-lookmenu="${o.key}" aria-label="More for this look">•••</button></div></article>`;
 }
 // A piece in 4+ looks you passed on ("Not for me") and in none you saved or wore: offer to suggest it less. Asked once per piece.
 const lessHint = () => { const liked = new Set([...S.saved, ...S.log].flatMap(r => r.ids)), n = new Map();
@@ -1853,7 +1853,7 @@ async function logDay(day, o, quiet = false, how = null) {
   setTimeout(checkUnlocks, 1200);
   // v5.87: on a cold day, ask once later whether the outfit was warm enough; the answer shifts this season's dressing temperature
   if (wt != null && wt < 15 && S.profile?.warmAsked !== date) setTimeout(() => toast('Warm enough today?', { label: 'Tell it', fn: openWarmCheck }), 7000);
-  if (!quiet || fresh) toast(fresh ? `Badge unlocked · ${fresh.name}` : how === 'add' ? `Logged outfit ${same.length + 1} for the day` : date !== dayKey() ? 'Logged' : prev ? "Swapped today's fit" : `Day ${streaks(S.log).cur} streak`);
+  if (!quiet || fresh) toast(fresh ? `Badge unlocked · ${fresh.name}` : how === 'add' ? `Logged outfit ${same.length + 1} for the day` : date !== dayKey() ? 'Logged' : prev ? "Swapped today's fit" : `Day ${streaks(S.log).cur} streak`, how !== 'add' && !hasPic(entry) ? { label: 'Add OOTD pic', fn: () => { const i = selfieIn(); i.day = day; i.click(); } } : undefined);
   return entry;
 }
 function openWarmCheck() { S.profile = { k: 'me', ...S.profile, warmAsked: dayKey() }; putQuiet('profile', S.profile);
@@ -1869,7 +1869,7 @@ const picFor = k => S.log.filter(l => l.key === k && hasPic(l)).sort((a, b) => b
 const fitCar = (l, items, sm = false) => `<div class="fitcar ${sm ? 'sm' : ''}"><figure><img class="selfie" src="${selfieSrc(l)}" alt="Fit pic"><span class="fcn">1/2 · swipe</span></figure>
   <figure><button class="flatbtn" data-buildkey="${l.key}" aria-label="Open in builder">${flat(items)}</button>${sm ? '' : `<ul class="fitlist">${items.map(p => `<li><i style="background:${p.color}"></i>${esc(p.name)}</li>`).join('')}</ul>`}<span class="fcn">2/2</span></figure></div>`;
 let selfieInput; const selfieIn = () => selfieInput ??= picker('image/*', false, async ([f]) => { const day = selfieInput.day, l = S.log.find(x => x.day === day); if (!l) return;
-  l.selfie = await shrink(f, 900); URL.revokeObjectURL(selfieUrls.get(day)); selfieUrls.delete(day); await put('log', l); openDay(day); toast('Fit pic saved'); }); // made on first use
+  l.selfie = await shrink(f, 900); URL.revokeObjectURL(selfieUrls.get(day)); selfieUrls.delete(day); await put('log', l); render(); openDay(day); toast('OOTD saved'); }); // made on first use
 async function unlogDay(day) {
   const prev = S.log.find(l => l.day === day); if (!prev) return;
   for (const id of prev.ids) { const it = byId(id); if (it) { it.wears = Math.max(0, (it.wears || 1) - 1); await put('items', it); } }
@@ -1892,7 +1892,7 @@ function calView() {
   const recap = mlog.length ? `<div class="recap"><button data-action="wrapped"><span class="mono">Colors you wore ›</span><b>${topCols.join(' · ') || 'none yet'}</b></button>${idle ? `<button data-action="wearall" data-wearlist="idle"><span class="mono">Haven't worn in a while ›</span><b>${idle}</b><small>pieces</small></button>` : ''}</div>` : '';
   return recap + `<div class="weekbar"><button class="icon" data-cal="-1" aria-label="Previous month">${svg('M15 5l-7 7 7 7')}</button><span>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })} · ${logged} logged</span><button class="icon" data-cal="1" aria-label="Next month">${svg('M9 5l7 7-7 7')}</button></div>
     <div class="cal">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<b>${d}</b>`).join('')}${'<i></i>'.repeat(lead)}${[...Array(days)].map((_, i) => cell(i + 1)).join('')}</div>
-    <p class="sub">${S.log.length ? 'Tap a day to see what you wore, add a fit pic, or log a day you missed.' : 'Nothing logged yet. Hit Wear today on Today and your first day shows up here.'}</p>
+    <p class="sub">${S.log.length ? 'Tap a day to see what you wore, add your OOTD pic, or log a day you missed.' : 'Nothing logged yet. Hit Wear today on Today and your first day shows up here.'}</p>
     ${hist.length ? `<div class="looks-h"><span>Recently worn</span><span>tap to open</span></div><div class="feed">${hist.map(outfitCard).join('')}</div>` : ''}`;
 }
 // A day: what you wore (change or remove it), or pick a look to log. Future days go to the planner.
@@ -1904,7 +1904,7 @@ function openDay(k) {
   const date = new Date(k + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">${date}${l?.t != null ? ` · ${tempText(l.t)}` : ''}</div><h2>${l ? 'You wore' : 'Log a look'}</h2></div>${closeBtn}</div>
     ${l && complete(items) ? `${hasPic(l) ? fitCar(l, items) : `<div class="dayview"><button class="slotbtn" data-buildkey="${l.key}" aria-label="Open in builder">${flat(items)}</button></div>`}
-      <div class="row"><button class="btn ghost sm" data-selfie="${k}">${ic('camera')} ${hasPic(l) ? 'New photo' : 'Add a fit pic'}</button><button class="btn ghost sm hitbtn ${isHit(l.key) ? 'on' : ''}" data-hit="${l.key}" aria-pressed="${isHit(l.key)}">${ic('star')} ${isHit(l.key) ? 'A hit' : 'Got compliments'}</button><button class="btn ghost sm" data-unlog="${k}">Remove</button></div><p class="pickh">Or change it to</p>` : ''}
+      <div class="row"><button class="btn ghost sm" data-selfie="${k}">${ic('camera')} ${hasPic(l) ? 'New OOTD pic' : 'Add OOTD pic'}</button><button class="btn ghost sm hitbtn ${isHit(l.key) ? 'on' : ''}" data-hit="${l.key}" aria-pressed="${isHit(l.key)}">${ic('star')} ${isHit(l.key) ? 'A hit' : 'Got compliments'}</button><button class="btn ghost sm" data-unlog="${k}">Remove</button></div><p class="pickh">Or change it to</p>` : ''}
     ${S.log.filter(x => x.day.startsWith(k + '#')).map(x => `<p class="pickh">Also wore</p><div class="dayview"><button class="slotbtn" data-buildkey="${x.key}">${flat(x.ids.map(byId).filter(Boolean))}</button></div><div class="row"><button class="btn ghost sm" data-unlog="${x.day}">Remove</button></div>`).join('')}
     ${list.length ? `<div class="picklooks">${list.map(r => `<button data-logpick="${k}|${r.key}" aria-label="Log this look">${flat(r.ids.map(byId).filter(Boolean))}</button>`).join('')}</div>` : '<p class="sub">Favorite or build a few looks first, then log them here.</p>'}</div>`);
   openDay.list = list;
@@ -3218,7 +3218,7 @@ document.addEventListener('click', async e => {
   else if (ds.wishdel) { await del('wish', ds.wishdel, !/^selftest /i.test(S.wish.find(x => x.id === ds.wishdel)?.name ?? '')); S.wish = S.wish.filter(x => x.id !== ds.wishdel); render(); }
   else if (ds.action === 'add' && t.closest('nav')) showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">Closet</div><h2>Add</h2></div>${closeBtn}</div>
     <p class="sub">Shoot flat from above on a plain floor that contrasts with the clothes: light on dark, dark on light.</p>${addWays()}
-    <div class="quick"><button class="btn ghost" data-action="addinspo">Inspo pic</button><button class="btn ghost" data-calday="${dayKey()}">Log today's fit</button><button class="btn ghost" data-go="list" data-listtab="mine">Something I want (wishlist)</button></div></div>`);
+    <div class="quick"><button class="btn ghost" data-action="addinspo">Inspo pic</button><button class="btn ghost" data-calday="${dayKey()}">Today's OOTD</button><button class="btn ghost" data-go="list" data-listtab="mine">Something I want (wishlist)</button></div></div>`);
   else if (ds.action === 'addpile') { if (sheet.open) { sheet.onclose = null; sheet.close(); } (pileInput ??= picker('image/*', true, addPile)).click(); }
   else if (ds.action === 'quickadd') openQuickAdd();
   else if (ds.qatype) { S.qa.type = ds.qatype; openQuickAdd(); }

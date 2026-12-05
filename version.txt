@@ -1,2 +1,2 @@
-2026.12.05 · v6.17
-Today's chips under a look no longer pile on top of each other: they keep their size and slide sideways, and the color dots are full circles again. Color combos show big color blocks again, and each combo has a Build in these colors button that starts a look with one of your pieces in each color.
+2026.12.05 · v6.18
+OOTD: after you hit Wear today, the look shows an add OOTD pic chip, so your outfit photo is one tap (it goes away once the photo is in). The day sheet and the + menu say OOTD too, and the pop-up's button (undo, plan) is now easy to read on any pop color.

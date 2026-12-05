@@ -937,3 +937,6 @@ body:has(.demobar) .ministage { top: 28px; }
 .dcard .dtags { overflow-x: auto; scrollbar-width: none; } .dcard .dtags::-webkit-scrollbar { display: none; }
 .dcard .dtags > * { flex: none; } .dcard .dtags .lookmore { position: sticky; right: 0; margin-left: auto; background: var(--bg); box-shadow: -10px 0 10px var(--bg); }
 .combo .cstrip { height: 72px; } .combobuild { width: 100%; margin: 4px 0 14px; }
+/* v6.18: the toast's button (undo, add OOTD pic) reads on the dark toast whatever the pop color; 44px tall without growing the toast */
+#toast button { color: var(--bg); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; margin: -13px 0; }
+.dtags .ootd svg { width: 14px; height: 14px; }
