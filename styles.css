@@ -910,4 +910,11 @@ body:has(.demobar) .ministage { top: 28px; }
 .moodlist button b { font-size: 13px; font-weight: 600; } .moodlist button small { font-size: 11px; line-height: 1.3; color: var(--muted); } .moodlist button.on { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .issue .dp { margin: 0; } .issue .dp img { background: var(--bg); } .issue .dp figcaption { display: grid; gap: 2px; font-size: 12px; } .issue .dp figcaption .mono { font-size: 11px; color: var(--muted); }
 .whychip { min-height: 44px; margin: 0 0 6px; font-size: 11px; color: var(--muted); }
-
+/* v6.13: upload progress with something to do, the compliments breakdown, the save reason on the look */
+.uphead { display: grid; gap: 8px; margin: 0 0 12px; } .uprow { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .uprow .mono { font-size: 11px; color: var(--muted); }
+.upbar { height: 4px; border-radius: 999px; background: var(--s1); overflow: hidden; } .upbar i { display: block; height: 100%; background: var(--ink); transition: width .4s; }
+.compl { margin: 0 0 16px; padding: 12px 14px; border-radius: var(--rad); background: var(--s1); } .compl summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; } .compl .mono { font-size: 11px; }
+.compl ul { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 8px; } .compl li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; font-size: 13px; }
+.compl li i { grid-column: 1 / -1; height: 3px; border-radius: 999px; background: linear-gradient(90deg, var(--ink) var(--w), var(--hair) var(--w)); } .compl li .mono { color: var(--muted); }
+.whyask { min-height: 44px; font-size: 11px; color: var(--muted); } .whychip { color: var(--muted); }
+.compl li b { font-weight: 500; } .compl li b small { display: inline-block; min-width: 64px; margin-right: 8px; font: 500 11px/1 var(--mono); color: var(--muted); }

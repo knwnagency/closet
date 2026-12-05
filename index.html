@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } fr
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.04 · v6.12'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.05 · v6.13'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -171,7 +171,9 @@ const resetSrc = it => { for (const k of [it.id, it.id + ':t']) { URL.revokeObje
 // Background work (previews, weather, photo checks) redraws with bgRender: it waits while you're swiping Today's cards,
 // since a redraw mid-swipe threw you back a card (v5.58).
 // The card Today's deck shows right now (the scroll handler records it only once a swipe settles).
-const deckAtNow = () => { const dk = document.querySelector('.deck'), w = (dk?.firstElementChild?.offsetWidth ?? 0) + 12; if (S.deck && dk && w > 12) S.deck.at = Math.max(0, Math.min(dk.children.length - 1, Math.round(dk.scrollLeft / w))); };
+// one card's step, measured (card + gap + margin), so the math never drifts when the spacing changes
+const deckStep = dk => dk?.children[1] ? dk.children[1].offsetLeft - dk.children[0].offsetLeft : (dk?.firstElementChild?.offsetWidth ?? 0) + 12;
+const deckAtNow = () => { const dk = document.querySelector('.deck'), w = deckStep(dk); if (S.deck && dk && w > 12) S.deck.at = Math.max(0, Math.min(dk.children.length - 1, Math.round(dk.scrollLeft / w))); };
 let lastSwipe = 0, bgT = null; const bgRender = () => { clearTimeout(bgT); if (Date.now() - lastSwipe < 1500) bgT = setTimeout(bgRender, 800); else render(); };
 const thumbQ = new Set(); let thumbBusy = false;
 function queueThumb(it) { if (thumbQ.has(it)) return; thumbQ.add(it); if (!thumbBusy) setTimeout(makeThumbs, 300); }
@@ -507,7 +509,10 @@ async function tag(dataUrl) {
   const vs = await c(dataUrl, Object.values(VIBES), { hypothesis_template: 'a photo of {}' }), vk = l => Object.keys(VIBES).find(k => VIBES[k] === l);
   const vibe = vs[1].score > vs[0].score * 0.6 ? [vk(vs[0].label), vk(vs[1].label)] : vk(vs[0].label); // close call: both, you untick the wrong one
   const PAT = { 'plain solid-color clothing with no print': 'solid', 'plain clothing with a small chest logo': 'logo', 'clothing with a large graphic print on it': 'graphic', 'clothing with an all-over pattern like stripes, camo or plaid': 'allover' };
-  const pat = PAT[await top(Object.keys(PAT), 'a photo of {}', 'pattern')];
+  // v6.13: the AI reads buttons, pockets and the neck label as a chest logo. Call it a logo only when it clearly beats plain.
+  const pr = await c(dataUrl, Object.keys(PAT), { hypothesis_template: 'a photo of {}' }), psc = v => pr.find(x => PAT[x.label] === v)?.score ?? 0;
+  let pat = PAT[pr[0].label]; if (pat === 'logo' && psc('solid') > psc('logo') * 0.4) pat = 'solid';
+  if (pr[1]?.score > pr[0].score * 0.6) unsure.push('pattern');
   const person = (await top(['a product photo of clothing on its own', 'a photo of a person wearing clothes'], '{}')).includes('person'); // store photo on a model: the legs and shoes come along
   const fp = (FIT_PROMPTS[cat] ?? FIT_PROMPTS.default).map(p => `${p} ${kind}`);
   const fit = cat === 'Accessories' ? 1 : fp.indexOf(await top(fp, 'a photo of {}', 'fit'));
@@ -721,6 +726,7 @@ let soon = null; const renderSoon = () => { soon ??= setTimeout(() => { soon = n
 // the next open picks up where it stopped. A photo that was mid-way through twice in a row is dropped, so it can't crash the app forever.
 async function addFiles(files, left = []) {
   const jobs = [...left, ...[...files].map(f => ({ id: uid(), file: f, name: f.name, url: URL.createObjectURL(f), status: 'Saving…', at: Date.now(), coll: S.coll }))]; // coll: the capsule open when you picked them
+  if (!S.pending.length) S.upDone = S.upMs = null; // a new batch: start the "done" list and the timing over
   S.upTotal = (S.pending.length ? S.upTotal ?? 0 : 0) + jobs.length; S.pending.push(...jobs); const moved = S.view !== 'closet'; S.view = 'closet'; render(); if (moved || files.length) { scrollTo(0, 0); setTimeout(settle, 120); } // after the photo picker, iOS can leave the page shifted
   for (const j of jobs) if (!j.saved) try { const small = await shrink(j.file); await putQuiet('queue', { id: j.id, file: small, name: j.name, at: j.at, tries: 0 }); Object.assign(j, { file: small, saved: true }); if (!S.pending.includes(j)) await del('queue', j.id); }
     catch (e) { console.warn(e); } finally { if (j.status === 'Saving…') j.status = 'Waiting…'; document.querySelector(`[data-pending="${j.id}"] span`)?.replaceChildren(j.status); }
@@ -736,7 +742,7 @@ async function addOne(j) {
   const status = s => { j.status = s; document.querySelector(`[data-pending="${j.id}"] span`)?.replaceChildren(s); };
   try {
     if (j.saved) await putQuiet('queue', { id: j.id, file: j.file, name: j.name, at: j.at, tries: (j.tries ?? 0) + 1 });
-    const small = await shrink(j.file), fp = await fpOf(small);
+    const t0 = Date.now(), small = await shrink(j.file), fp = await fpOf(small);
     if (S.items.some(i => i.fp && fpDist(i.fp, fp) <= FP_SAME)) { skipped++; return; }
     const { img, color, color2, accents, photo, tags, hard, turn, frame } = await ai(() => cutout(small, status)), cfp = await fpOf(img);
     if (S.items.some(i => i.cfp && fpDist(i.cfp, cfp) <= CFP_SAME)) { skipped++; return; }
@@ -744,7 +750,7 @@ async function addOne(j) {
     if (hard) toast('Tricky background. Light clothes cut out best on a dark, plain surface');
     const item = { ...(tags ? { ai: { kind: tags.kind, fit: tags.fit, pattern: tags.pattern } } : {}), id: j.id, img, photo, frame, fp, cfp, color, ...(color2 ? { color2 } : {}), accents, orientChecked: true, ...(turn ? { turnHint: turn } : {}), ...(tags ?? { cat: 'Tops', name: 'New item', kind: '', vibe: 'casual', patterned: false, fit: 1 }), review: !tags || !!tags.unsure?.length, wears: 0, lastWorn: null, createdAt: Date.now() };
     try { item.thumb = await thumbOf(img); } catch (e) { console.warn(e); } // small preview now: full-size cut-outs in the grid eat the memory the AI needs
-    await put('items', item); S.items.push(item); S.ideas = null; added++;
+    await put('items', item); S.items.push(item); S.ideas = null; added++; (S.upDone ??= []).push(item.id); (S.upMs ??= []).push(Date.now() - t0);
     { const cid = 'coll' in j ? j.coll : S.coll, c = cid && collById(cid); if (c && !c.smart) { c.ids.push(item.id); await put('colls', c); toast(`Added to ${c.name}`); } } // adding while inside one of your collections files it there too (not an automatic one or a combination)
   } catch (e) { console.warn(e);
     // v6.05: a full phone stops the batch and keeps the rest queued for the next open (they used to error one by one and vanish)
@@ -903,7 +909,7 @@ function drillView() {
 }
 function favCard(o) { const title = lookName(o.items), worn = wornOn(dayKey(), o.key), pic = picFor(o.key);
   return `<article class="outfit fav" style="--tint:${tintOf(o.items)}">${pic ? fitCar(pic, o.items, true) : `<button class="flatbtn" data-buildkey="${o.key}" aria-label="Open ${esc(title)} in the builder">${flat(o.items)}</button>`}
-    <h3 class="display ftitle">${esc(title)}</h3>${(r => r?.why ? `<button class="tag o whychip" data-whyedit="${o.key}" aria-label="Why you saved it. Change">saved for: ${r.why === 'colors' ? 'the colors' : r.why === 'fit' ? 'the fit' : esc((byId(r.whyPiece)?.name ?? 'one piece').toLowerCase())}</button>` : '')(S.saved.find(s => s.key === o.key))}<span class="mono wcount">${(b => b?.score != null ? `${matchPct(b.score)} match` : "doesn't pass your rules")(bestMode(o.items))}${(n => n ? ` · worn ${n}×` : '')(S.log.filter(l => l.key === o.key).length)}</span><div class="facts"><button class="btn sm ghost ${worn ? 'done' : ''}" data-wear="${o.key}">${worn ? 'Worn today ✓' : 'Wear today'}</button><button class="icon on" data-save="${o.key}" aria-label="Remove from favorites">${heart}</button><button class="btn sm ghost hitbtn ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="Got compliments">${ic('star')} ${isHit(o.key) ? 'A hit' : 'Compliments'}</button><button class="icon cmpbtn ${S.cmp?.includes(o.key) ? 'on' : ''}" data-cmp="${o.key}" aria-label="Compare this look" aria-pressed="${!!S.cmp?.includes(o.key)}">⇆</button></div></article>`; }
+    <h3 class="display ftitle">${esc(title)}</h3>${(r => `<button class="tag o whychip" data-whyedit="${o.key}" aria-label="Why you saved it. Change">${r?.why ? `saved for: ${whyText(r)}` : 'why you saved it?'}</button>`)(S.saved.find(s => s.key === o.key))}<span class="mono wcount">${(b => b?.score != null ? `${matchPct(b.score)} match` : "doesn't pass your rules")(bestMode(o.items))}${(n => n ? ` · worn ${n}×` : '')(S.log.filter(l => l.key === o.key).length)}</span><div class="facts"><button class="btn sm ghost ${worn ? 'done' : ''}" data-wear="${o.key}">${worn ? 'Worn today ✓' : 'Wear today'}</button><button class="icon on" data-save="${o.key}" aria-label="Remove from favorites">${heart}</button><button class="btn sm ghost hitbtn ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="Got compliments">${ic('star')} ${isHit(o.key) ? 'A hit' : 'Compliments'}</button><button class="icon cmpbtn ${S.cmp?.includes(o.key) ? 'on' : ''}" data-cmp="${o.key}" aria-label="Compare this look" aria-pressed="${!!S.cmp?.includes(o.key)}">⇆</button></div></article>`; }
 function outfitCard(o) {
   const isSaved = S.saved.some(s => s.key === o.key);
   return `<article class="outfit"><button class="flatbtn" data-buildkey="${o.key}" aria-label="Open in builder">${flat(o.items)}</button>
@@ -953,7 +959,7 @@ function closetView() {
     ${S.q && !groups.length ? `<p class="sub">Nothing matches "${esc(S.q)}".</p>` : ''}
     ${groups.length > 1 ? `<div class="chips sticky">${groups.map(([k, l]) => `<button class="chip" data-jump="${k}">${k}<small>${l.length}</small></button>`).join('')}</div>` : ''}
     ${c && !inColl.length ? `<div class="empty"><h2>${esc(c.name)} is empty</h2><p>Pick its pieces once. Then Today, the builder and packing only use them.</p><button class="btn" data-action="collpick">Add pieces</button></div>` : ''}
-    ${S.pending.length ? `<div class="grid">${S.pending.slice(0, 3).map(p => `<div class="item pending" data-pending="${p.id}"><div class="ph"><img src="${p.url}" alt=""></div><b>Processing</b><span>${p.status}</span></div>`).join('')}${S.pending.length > 3 ? `<div class="item pending"><div class="ph"></div><b>+${S.pending.length - 3} waiting</b><span>Keep the app open</span></div>` : ''}</div>` : '' /* only a few full-size photos on screen: 174 at once ran the phone out of memory */}
+    ${S.pending.length ? upHead() : ''}${S.pending.length ? `<div class="grid">${S.pending.slice(0, 3).map(p => `<div class="item pending" data-pending="${p.id}"><div class="ph"><img src="${p.url}" alt=""></div><b>Processing</b><span>${p.status}</span></div>`).join('')}${S.pending.length > 3 ? `<div class="item pending"><div class="ph"></div><b>+${S.pending.length - 3} waiting</b><span>Keep the app open</span></div>` : ''}</div>` : '' /* only a few full-size photos on screen: 174 at once ran the phone out of memory */}
     ${S.sel ? `<div class="selbar"><span>${S.sel.size} selected</span><span class="row2">${S.sel.size ? `<select data-selcoll aria-label="Add to a capsule"><option value="">Add to capsule…</option>${S.colls.map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('')}</select><select data-selset aria-label="Change the selected pieces"><option value="">Set…</option><optgroup label="Category">${CATS.map(c => `<option value="cat:${c}">${c}</option>`).join('')}</optgroup><optgroup label="Vibe">${Object.keys(VIBES).map(v => `<option value="vibe:${v}">${v}</option>`).join('')}</optgroup><optgroup label="Suggest it">${[['-1', 'Less'], ['0', 'Normal'], ['1', 'More']].map(([v, l]) => `<option value="rate:${v}">${l}</option>`).join('')}</optgroup><optgroup label="New pieces"><option value="review:ok">Tags look right</option></optgroup><optgroup label="Names"><option value="rename:1">Rename these…</option></optgroup><optgroup label="Doubles"><option value="merge:1">Merge into one (same piece)</option></optgroup></select><select data-selmat aria-label="Set material"><option value="">Material…</option>${MATERIALS.map(m => `<option>${m}</option>`).join('')}</select><button class="btn ghost sm" data-action="selwash">Laundry</button><button class="btn ghost sm" data-action="seldel">Delete</button>` : ''}</span></div>` : ''}
     ${!S.q && !S.sel && !S.pending.length ? (fresh => fresh.length ? `<h3 class="sec">New this week<small>${fresh.length}</small></h3><div class="shelf">${fresh.slice(0, 24).map(itemCard).join('')}</div>` : '')(owned().filter(i => Date.now() - (i.createdAt ?? 0) < 7 * 864e5).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))) : ''}
     ${groups.map(([k, l]) => `<h3 class="sec" id="sec-${k}">${k}<small>${l.length}</small></h3><div class="${shelf ? 'shelf' : 'grid'}">${l.map(itemCard).join('')}</div>`).join('')}`;
@@ -962,6 +968,24 @@ function closetView() {
 // The favorites on screen: the open collection, search and sort all apply. Lookbook uses it too.
 // v5.79: a look's formula, the way you'd say it: "tee + flannel + jacket · jeans". Favorites group by it.
 const fRole = p => /flannel|overshirt|shacket/i.test(`${p.kind ?? ''} ${p.name ?? ''}`) ? 'flannel' : String(roleOf(p)).toLowerCase();
+// v6.13: what your compliments have in common. Each hit (★ on a favorite) counts a trait once; a trait shows when half or more share it (at least 2).
+function complimentsCard() {
+  const hits = S.saved.filter(r => r.hit).map(r => ({ r, ps: r.ids.map(byId).filter(Boolean) })).filter(h => h.ps.length), n = hits.length;
+  if (!n) return '';
+  if (n === 1) return `<div class="compl"><span class="mono">Your compliments</span><p class="sub">One hit so far. Tap ★ Compliments on another look that got noticed, and this shows what they have in common.</p></div>`;
+  const count = new Map(), add = (k, label, kind) => { const c = count.get(k) ?? { label, kind, n: 0 }; c.n++; count.set(k, c); };
+  for (const { r, ps } of hits) { const cl = ps.filter(p => p.cat !== 'Accessories' || isHat(p)), seen = new Set(), once = (k, l, kind) => { if (!seen.has(k)) { seen.add(k); add(k, l, kind); } };
+    for (const p of cl) { once(`c:${colorName(p.color)}`, colorName(p.color), 'color'); once(`p:${p.id}`, `your ${p.name.toLowerCase()}`, 'piece'); }
+    const f = complete(ps) && formulaOf(ps); if (f) once(`f:${f}`, f, 'formula');
+    const md = moodOf({ items: ps, mode: r.mode }); if (md) once(`m:${md}`, MOODS[md], 'mood');
+    const b = ps.find(p => p.cat === 'Bottoms'); if (b) once(`b:${b.fit ?? 1}`, `${String(FITS.Bottoms[b.fit ?? 1]).toLowerCase()} pants`, 'fit');
+    if (ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers').length >= 3) once('three', 'three layers up top', 'layers');
+    if (ps.some(p => PRINTABLE.includes(p.cat) && patternOf(p) === 'allover')) once('print', 'a pattern in it', 'print'); else once('solid', 'all solids', 'print');
+    if (ps.some(isHat)) once('hat', 'a hat on', 'extra');
+    if (r.why) once(`w:${r.why}`, r.why === 'colors' ? 'the colors' : r.why === 'fit' ? 'the fit' : 'one piece', 'you said'); }
+  const rows = [...count.values()].filter(c => c.n >= Math.max(2, Math.ceil(n / 2))).sort((a, b) => b.n - a.n).slice(0, 7);
+  return `<details class="compl" open><summary><span class="mono">Your ${n} compliments have this in common</span></summary>${rows.length ? `<ul>${rows.map(c => `<li><b><small>${c.kind}</small>${esc(c.label)}</b><span class="mono">${c.n} of ${n}</span><i style="--w:${Math.round(100 * c.n / n)}%"></i></li>`).join('')}</ul>` : '<p class="sub">Nothing shared by half of them yet. They work for different reasons.</p>'}<p class="sub">Sort by hits first to see them all.</p></details>`;
+}
 const formulaOf = ps => { const by = bySlot(ps); return [[by.Tops, by.Layers, by.Outer].filter(Boolean).map(fRole).join(' + '), by.Bottoms && fRole(by.Bottoms)].filter(Boolean).join(' · '); };
 function favList() {
   const c = S.coll && collById(S.coll);
@@ -993,7 +1017,7 @@ function outfitsView() {
   if (S.tab === 'saved') {
     const list = favList();
     return top + (S.saved.length ? `<div class="ctools favtools"><input type="search" data-favq placeholder="search" value="${esc(S.favQ ?? '')}" aria-label="Search favorites"><select data-favsort aria-label="Sort favorites">${[['new', 'sort: newest'], ['hits', 'sort: hits first'], ['top', 'sort: highest rated'], ['worn', 'sort: most worn'], ['stale', "sort: haven't worn lately"]].map(([k, l]) => `<option value="${k}" ${(S.favSort ?? 'new') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>${(fs => fs.length ? `<div class="occ favforms" role="group" aria-label="Formulas">${[['', 'all formulas', S.saved.length], ...fs].map(([k, l, n]) => `<button class="pill ${(S.favF ?? '') === k ? 'on' : ''}" data-favf="${esc(k)}">${esc(l)}<small>${n}</small></button>`).join('')}</div>` : '')(Object.entries(S.saved.reduce((t, r) => { const ps = r.ids.map(byId).filter(Boolean); if (complete(ps)) { const f = formulaOf(ps); t[f] = (t[f] ?? 0) + 1; } return t; }, {})).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([f, n]) => [f, f, n]))}<div class="row favacts"><button class="tag o" data-action="lookbook">Lookbook (PDF)</button>${S.cmp?.length === 1 ? '<span class="mono">Pick one more look to compare</span>' : '<span class="mono">Tap ⇆ on two looks to compare</span>'}</div>` : '')
-      + (list.length ? `<p class="sub">Tap a look to change it in the builder.</p><div class="feed favs">${list.map(o => favCard(o)).join('')}</div>`
+      + complimentsCard() + (list.length ? `<p class="sub">Tap a look to change it in the builder.</p><div class="feed favs">${list.map(o => favCard(o)).join('')}</div>`
       : `<div class="empty"><h2>No favorites ${c ? `in ${esc(c.name)} ` : ''}yet</h2><p>Swipe right on a look in Today, or tap Save in the builder. Your keepers land here.</p><button class="btn" data-go="today">Go to Today</button></div>`);
   }
   if (!complete(items)) return top + `<div class="empty"><h2>Need a few more pieces</h2><p>${c ? `${esc(c.name)} needs at least a top, bottoms and shoes.` : 'Add at least one top, one bottom and one pair of shoes to start getting outfits.'}</p>
@@ -1163,7 +1187,7 @@ function deckCard(o, i, n, cls, used) {
   return `<article class="dcard ${cls}" data-key="${o.key}" style="--tint:${tintOf(o.items)}" aria-label="Look ${i + 1} of ${n}: ${esc(o.items.map(p => `${colorName(p.color)} ${p.kind || p.cat}`).join(', '))}">
     <div class="dhead"><h2 class="display dtitle">${esc(title)}</h2><span class="mono">${pad2(i + 1)} / ${pad2(n)}${worn ? ' · worn today' : isFav(o.key) ? ' · saved' : i === 0 && !S.src ? ' · best bet' : ''}</span></div>${(why => why ? `<p class="dwhy">${esc(why)}</p>` : '')(restNote(o) || whyLine(o, title, cmb))}
     <div class="flatbox"><button class="flatwrap" data-buildkey="${o.key}" aria-label="Open this look in the builder">${flat(o.items)}</button></div>
-    <div class="tags dtags">${(cs => cs.length > 1 ? `<span class="cstrip" role="img" aria-label="Colors: ${cs.map(colorName).join(', ')}">${cs.map(h => `<i style="background:${h}"></i>`).join('')}</span>` : '')([...new Map(o.items.filter(p => p.cat !== 'Accessories' || isHat(p)).map(p => [isMetal(p) ? metalOf(p) : colorName(p.color), p.color])).values()].slice(0, 5))}${tags}${w && wetToday(w) && o.items.some(rainy) ? '<span class="tag">rain-ready</span>' : ''}${worn ? `<button class="tag o hitstar ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="${isHit(o.key) ? 'A hit. Tap to unmark' : 'Got compliments? Mark it a hit'}">${ic('star')} hit</button>` : ''}<button class="tag o lookmore" data-lookmenu="${o.key}" aria-label="More for this look">•••</button></div></article>`;
+    <div class="tags dtags">${(cs => cs.length > 1 ? `<span class="cstrip" role="img" aria-label="Colors: ${cs.map(colorName).join(', ')}">${cs.map(h => `<i style="background:${h}"></i>`).join('')}</span>` : '')([...new Map(o.items.filter(p => p.cat !== 'Accessories' || isHat(p)).map(p => [isMetal(p) ? metalOf(p) : colorName(p.color), p.color])).values()].slice(0, 5))}${tags}${w && wetToday(w) && o.items.some(rainy) ? '<span class="tag">rain-ready</span>' : ''}${isFav(o.key) && !worn ? `<button class="tag o whyask" data-whyedit="${o.key}" aria-label="Why you saved it">${(r => r?.why ? `saved for: ${whyText(r)}` : 'why you saved it?')(S.saved.find(x => x.key === o.key))}</button>` : ''}${worn ? `<button class="tag o hitstar ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="${isHit(o.key) ? 'A hit. Tap to unmark' : 'Got compliments? Mark it a hit'}">${ic('star')} hit</button>` : ''}<button class="tag o lookmore" data-lookmenu="${o.key}" aria-label="More for this look">•••</button></div></article>`;
 }
 // A piece in 4+ looks you passed on ("Not for me") and in none you saved or wore: offer to suggest it less. Asked once per piece.
 const lessHint = () => { const liked = new Set([...S.saved, ...S.log].flatMap(r => r.ids)), n = new Map();
@@ -1255,8 +1279,8 @@ async function deckAct(act) {
   const o = { key: l.key, items: l.ids.map(byId).filter(Boolean), mode: l.mode };
   if (act === 'fav' && isFav(l.key)) { await del('outfits', l.key); S.saved = S.saved.filter(x => x.key !== l.key); syncTaste(); toast('Removed from favorites'); return render(); }
   if (act === 'fav' && !isFav(l.key)) { const rec = { key: l.key, ids: l.ids, mode: l.mode, savedAt: Date.now() }; await put('outfits', rec); S.saved.unshift(rec); syncTaste(); toast('Saved', { label: 'Undo', fn: async () => { await del('outfits', rec.key); S.saved = S.saved.filter(x => x.key !== rec.key); syncTaste(); render(); } });
-    // v5.79: after the Undo window, one optional tap on why you saved it (the colors, the fit, a piece). Today learns faster from the reason
-    setTimeout(() => { if (isFav(rec.key)) toast('What made you save it?', { label: 'Tell it', fn: () => openHitWhy(rec.key) }); }, 5200); }
+    // v6.13: the "what made you save it?" question lives on the saved look now (a "why?" chip on the card and in Favorites), not a toast 5 s later
+  }
   if (act === 'wear') { const prev = S.log.find(x => x.day === dayKey()), done = await logDay(dayKey(), { ...o, src: 'today' }, true); if (!done || done === 'asked') return;
     setTimeout(() => toast('Plan tomorrow too?', { label: 'Plan', fn: () => openPlanPicker(dayAdd(dayKey(), 1)) }), 5200); // after the Undo window
     toast(`Logged · day ${streaks(S.log).cur}`, { label: 'Undo', fn: async () => { await unlogDay(done.day); if (prev && done.day === dayKey()) await logDay(dayKey(), { key: prev.key, items: prev.ids.map(byId).filter(Boolean) }, true, 'replace'); render(); } });
@@ -1290,6 +1314,7 @@ function openFilters() {
 
 // Builder: one card per slot (like Cladwell). Tap a card or Swap to pick from a list, best matches first.
 const ROWS = ['Layers', 'Tops', 'Bottoms', 'Shoes'], EXTRAS = ['Hat', 'Belt', 'Accessory', 'Extra'];
+const whyText = r => r.why === 'colors' ? 'the colors' : r.why === 'fit' ? 'the fit' : esc((byId(r.whyPiece)?.name ?? 'one piece').toLowerCase());
 const isFav = k => S.saved.some(s => s.key === k), isHit = k => !!S.saved.find(s => s.key === k)?.hit;
 // A hit lives on the favorite record (synced with it). Marking an unsaved look a hit saves it too.
 async function toggleHit(k) { let r = S.saved.find(s => s.key === k);
@@ -2283,6 +2308,10 @@ function paintWheel(full = true) {
   const sl = document.getElementById('light'); if (sl) sl.value = l;
 }
 
+// v6.13: while a batch loads: how far along, about how long is left, and the pieces already done to check (the AI's color and pattern guesses) meanwhile.
+const upHead = () => { const done = (S.upDone ?? []).map(byId).filter(Boolean), n = S.upTotal ?? S.pending.length, at = n - S.pending.length, ms = S.upMs?.length ? S.upMs.reduce((a, b) => a + b, 0) / S.upMs.length : 0, left = ms && Math.ceil(ms * S.pending.length / 6e4);
+  return `<div class="uphead"><div class="uprow"><b>Adding ${Math.min(n, at + 1)} of ${n}</b><span class="mono">${left ? `about ${left} min left` : 'timing the first one'} · keep the app open</span></div><div class="upbar"><i style="width:${Math.round(100 * at / Math.max(1, n))}%"></i></div>
+    ${done.length ? `<p class="sub">While you wait: check the ${done.length} done. Tap one to fix its color or pattern.</p><div class="shelf">${done.slice(-12).reverse().map(itemCard).join('')}</div>` : '<p class="sub">While you wait: finished pieces show up here to check.</p>'}</div>`; };
 const VIEWS = { today: todayView, closet: closetView, outfits: outfitsView, build: buildView, inspo: inspoView, list: listView, me: meView, progress: progressView };
 const NAV_OF = { progress: 'me', list: 'me', inspo: 'me' };
 // Upload progress on every tab: "Adding 38 of 174" above the menu, tap to see it in the closet.
@@ -2487,6 +2516,7 @@ function openSheet(id) {
     ${S.colls.length ? `<div class="incoll"><span class="mono">In capsules</span><div>${S.colls.map(c => `<button type="button" class="pill ${c.ids.includes(it.id) ? 'on' : ''}" data-collitem="${it.id}" data-collid="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>` : ''}
     ${it.review ? `<button type="button" class="btn go" data-confirm="${it.id}">Looks right${left > 1 ? ' · next' : ''}</button>` : ''}
     </details>
+    <button type="button" class="btn ghost wide" data-dupe="${it.id}">Duplicate · same tags, new photo</button>
     <button type="button" class="btn danger" data-del="${it.id}">Delete piece</button>
   </form>`);
   if (again) { sheet.scrollTop = again.y; const d = sheet.querySelector('details.more'); if (d && again.open) d.open = true; } // a refresh after an edit keeps your place
@@ -2912,12 +2942,25 @@ const angleInput = picker('image/*', true, async files => {
 });
 const anglesHtml = it => it.more?.length ? `<div class="angles">${it.more.map(k => `<span><button type="button" data-anglezoom="${k}" aria-label="See this photo"><img data-angle="${k}" src="${BLANK}" alt=""></button><button type="button" class="x" data-angledel="${it.id}|${k}" aria-label="Remove this photo">×</button></span>`).join('')}</div>` : '';
 const fillAngles = it => { for (const k of it.more ?? []) loadPic('orig', k).then(b => { const el = document.querySelector(`img[data-angle="${k}"]`); if (b && el) el.src = objUrl(k, b); }); };
+// v6.13: Duplicate. A second pair of 874s in another color: the copy keeps type, fit, material, brand, price and capsules,
+// starts with no wears, and takes the photo you pick next. Its color comes from that photo and the color word in its name follows.
+let copyReady = null;
+async function copyPiece(it) {
+  const img = await imgOf(it), photo = await origOf(it).catch(() => null), c = structuredClone({ ...it, img: undefined, photo: undefined });
+  Object.assign(c, { id: uid(), img: img && new Blob([img], { type: img.type }), wears: 0, lastWorn: null, createdAt: Date.now(), dupOk: true, copyOf: it.id, review: false });
+  if (photo) c.photo = new Blob([photo], { type: photo.type });
+  for (const k of ['more', 'bought', 'dirty', 'dirtyAt', 'stored', 'storedSeason', 'wornOut', 'broken', 'rate', 'rateAsked', 'turnHint', 'brandGuess', 'cname']) delete c[k];
+  await put('items', c); S.items.push(c); replacing = c.id;
+  for (const k of S.colls) if (!k.smart && k.ids.includes(it.id)) { k.ids.push(c.id); await put('colls', k); }
+  S.ideas = null; openSheet(c.id); toast('Copy made. Pick its photo; the tags carry over'); return c; }
 const replaceInput = picker('image/*', false, async ([f]) => {
-  const it = byId(replacing); if (!it) return;
+  if (copyReady) { await copyReady; copyReady = null; }
+  const it = byId(replacing); if (!it) return; const was = colorName(it.color);
   toast('Cutting out the new photo…');
   try { const { img, color, color2, accents, photo, frame } = await ai(() => cutout(f, s => toast(s), it));
     if (!byId(it.id)) return toast('That piece was deleted meanwhile');
-    if (color2) it.color2 = color2; else delete it.color2; Object.assign(it, { img, color, accents, photo, frame, fp: await fpOf(photo), cfp: await fpOf(img), turns: 0 }); delete it.noPhoto; delete it.dupOk; delete it.broken; delete it.cname; /* new photo, new orientation; a quick-added piece is a real one now; a pinned color name belonged to the old color */ resetSrc(it); await put('items', it); S.ideas = null; S.deck = null; syncTaste();
+    if (color2) it.color2 = color2; else delete it.color2; Object.assign(it, { img, color, accents, photo, frame, fp: await fpOf(photo), cfp: await fpOf(img), turns: 0 }); delete it.noPhoto; delete it.dupOk; delete it.broken; delete it.cname; /* new photo, new orientation; a quick-added piece is a real one now; a pinned color name belonged to the old color */
+    if (it.copyOf) { const now = colorName(color); if (now !== was) it.name = it.name.replace(new RegExp(`\\b${was}\\b`, 'i'), m => m[0] === m[0].toUpperCase() ? now[0].toUpperCase() + now.slice(1) : now); delete it.copyOf; } resetSrc(it); await put('items', it); S.ideas = null; S.deck = null; syncTaste();
     if (sheet.open && sheet.querySelector(`[data-del="${it.id}"]`)) openSheet(it.id); else render(); toast('Photo replaced'); }
   catch (e) { console.warn(e); toast(`Couldn't read ${f.name}. Try a JPG`); }
 });
@@ -3037,7 +3080,7 @@ async function quickAct(a, id) { const it = byId(id);
 
 // Today's carousel: when a slide settles, remember which look you're on (heart + Wear this act on it).
 document.addEventListener('scroll', e => { const dk = e.target; if (!dk.classList?.contains('deck')) return; clearTimeout(dk._t); lastSwipe = Date.now();
-  dk._t = setTimeout(() => { const w = dk.firstElementChild?.offsetWidth + 12 || 1, at = Math.round(dk.scrollLeft / w); if (!S.deck || at === S.deck.at) return;
+  dk._t = setTimeout(() => { const w = deckStep(dk) || 1, at = Math.round(dk.scrollLeft / w); if (!S.deck || at === S.deck.at) return;
     S.deck.at = at; S.deck.max = Math.max(S.deck.max ?? 0, at); put('profile', S.deck); const l = S.deck.looks[at]; document.querySelector('[data-deck="fav"]')?.classList.toggle('on', !!l && isFav(l.key)); }, 120); }, true);
 document.addEventListener('change', async e => {
   if (e.target.matches('[data-sort]')) { S.sort = e.target.value; render(); return; }
@@ -3391,6 +3434,8 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.wearpick) { const [slot, id] = ds.wearpick.split(':'); sheet.onclose = null; sheet.close(); S.dropped = slot; const rest = S.build.filter(p => !inS(slot)(p)); if (slot === 'Outer') S.outer = id; if (slot === 'Extra') S.acc2 = id; setBuild([...rest, byId(id)]); }
   else if (ds.rotate) { const it = byId(ds.rotate); await rotate(it); const im = sheet.querySelector('.hero img'); if (im) im.src = src(it); S.ideas = null; }
   else if (ds.replace) { replacing = ds.replace; replaceInput.click(); }
+  // the picker has to open inside the tap, so the copy is made while you choose the photo
+  else if (ds.dupe) { const it = byId(ds.dupe); if (it) { replacing = null; copyReady = copyPiece(it); replaceInput.click(); } }
   else if (ds.brandok) { const it = byId(ds.brandok), b = it.brandGuess?.brand; if (b) { it.name = brandName(it, b); it.brand = b; } delete it.brandGuess; await put('items', it); S.deck = null; if (t.closest('.brandlist')) openBrands(); else openSheet(it.id); toast(`Named ${it.name}`); }
   else if (ds.brandno) { const it = byId(ds.brandno); it.brandGuess = false; await put('items', it); if (t.closest('.brandlist')) openBrands(); else openSheet(it.id); }
   else if (ds.brandall) { let n = 0; for (const it of S.items.filter(i => i.brandGuess && !i.brand)) { it.name = brandName(it, it.brandGuess.brand); it.brand = it.brandGuess.brand; delete it.brandGuess; await put('items', it); n++; } S.deck = null; sheet.close(); render(); toast(`Named ${n} piece${n === 1 ? '' : 's'}`); }
@@ -3535,7 +3580,9 @@ ${list.map(i => `${i.id} · now called "${i.name}" · ${i.kind || i.cat} · ${co
   else if (ds.whyedit) openHitWhy(ds.whyedit);
   else if (ds.hitwhy) { const [k, why] = ds.hitwhy.split('|'), r = S.saved.find(s => s.key === k); if (!r) return;
     if (why.startsWith('piece:')) { const it = byId(why.slice(6)); if (it) { it.rate = 1; it.rateAsked = true; await put('items', it); } r.why = 'piece'; r.whyPiece = it?.id; } else { r.why = why; delete r.whyPiece; }
-    await put('outfits', r); syncTaste(); S.deck = null; sheet.close(); render(); toast(why === 'colors' ? 'Those colors count more now' : why === 'fit' ? 'Looks with that shape get a lift' : 'That piece gets suggested more'); }
+    // v6.13: say what changed, in this look's own words. The deck stays as it is; the next shuffle or tomorrow's picks lean this way.
+    const cs = [...new Set(r.ids.map(byId).filter(p => p && p.cat !== 'Accessories').map(p => colorName(p.color)))].slice(0, 3).join(', ');
+    await put('outfits', r); syncTaste(); sheet.close(); render(); toast(why === 'colors' ? `Noted: ${cs} together rank higher in your picks` : why === 'fit' ? 'Noted: looks with this shape rank higher in your picks' : `Noted: your ${esc(byId(r.whyPiece)?.name?.toLowerCase() ?? 'piece')} gets suggested more`); }
   else if (ds.save) {
     const i = S.saved.findIndex(s => s.key === ds.save);
     if (i >= 0) { await del('outfits', ds.save); S.saved.splice(i, 1); }

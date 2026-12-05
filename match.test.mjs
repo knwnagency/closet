@@ -807,5 +807,11 @@ console.log('edges ok');
     assert.ok(m.proportion([wTee, bTr, wSn, tie]).veto, 'v6.12: a tie with a tee is vetoed');
     assert.ok(!m.proportion([bu, bTr, wSn, tie]).veto, 'v6.12: a tie with a button-up is fine');
     assert.ok(!m.proportion([wTee, bTr, wSn, { ...mk5('r4', 'Accessories', 'bandana', S.black), name: 'Tie-dye bandana' }]).veto, 'v6.12: tie-dye is not a tie');
+    // v6.13: work pants are everyday, pale pink is pink
+    const d874 = { ...mk5('r5', 'Bottoms', 'chinos', S.beige), name: 'Dickies 874' }, hd2 = mk5('r6', 'Layers', 'hoodie', S.black);
+    assert.equal(m.dress(d874), 1, 'v6.13: Dickies 874 typed as chinos is everyday');
+    assert.ok(!m.lookRules({ items: [wTee, hd2, d874, wSn] }).some(n => /two dress codes/.test(n)), 'v6.13: a hoodie over 874s is not two dress codes');
+    assert.equal(m.dress(mk5('r7', 'Bottoms', 'chinos', S.beige)), 2, 'plain chinos stay dressy');
+    for (const [hex, want] of [['#f5dde2', 'pink'], ['#f7e3e8', 'pink'], ['#f0b6c4', 'pink'], ['#f6f5f1', 'white'], ['#f7efef', 'white'], ['#ffffff', 'white'], ['#f0e1e4', 'pink'], ['#f1eaed', 'white'], ['#e7ecf5', 'white'], ['#d8e6f7', 'light blue'], ['#c0392b', 'red']]) assert.equal(m.colorName(hex), want, `v6.13: ${hex} is ${want}`);
   }
   console.log('logic v2 ok'); }

@@ -57,7 +57,11 @@ export function colorName(hex) {
     return 'black';
   }
   if (h >= 35 && h <= 65 && s >= 0.25 && l >= 0.8 && l <= 0.95) return 'cream'; // off-white with a warm tint: lighter than beige, warmer than white
-  if (l > 0.9) return 'white';
+  // v6.13: a pale pink or pale blue shirt is as light as a white one. Judge the real tint (chroma, 0 to 1), since saturation balloons near white.
+  // Your pink button-up photographs #f0e1e4 (0.059); your whites stay under 0.03 at pink hues and under 0.056 at blue ones (white sneakers in cool light).
+  const ch = s * (1 - Math.abs(2 * l - 1)), pinkish = h >= 300 || h < 12;
+  if (l > 0.75 && pinkish && ch >= 0.04) return 'pink';
+  if (l > 0.9) return h >= 190 && h < 250 && ch >= 0.08 ? 'light blue' : 'white';
   // warm, barely-colored: olive cargos and cream pants photograph almost grey, but they're olive and cream (true greys sit near s 0.02)
   if (s >= 0.07 && s < 0.18 && h >= 30 && h <= 65 && l > 0.2 && l < 0.85) return l >= 0.55 ? 'beige' : h >= 40 ? 'olive' : 'brown';
   if (s >= 0.09 && s < 0.18 && h >= 10 && h < 30 && l > 0.2 && l < 0.85) return l >= 0.55 ? 'beige' : 'brown'; // a muted brown (mocha hoodie, suede) photographs nearly grey; true greys sit under s 0.05
@@ -73,6 +77,8 @@ export function colorName(hex) {
   if (h >= 90 && h < 170 && l < 0.3) return 'forest';
   if (h >= 70 && h < 170 && s < 0.35 && l >= 0.45) return 'sage';
   if (h >= 195 && h < 250 && l > 0.65) return 'light blue';
+  // v6.13: pastel pink (hue about 350) fell into red
+  if ((h >= 345 || h < 15) && l > 0.72) return 'pink';
   return HUES.find(([end]) => h < end)[1];
 }
 
@@ -314,7 +320,8 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 // ---------- dressiness: 0 sporty/lounge, 1 everyday, 2 dressy. From the type and name; p.dress overrides. ----------
 // Flannels, work shirts and knits are everyday (v5.73): a flannel button-up scored like a blazer and pushed Work looks too dressy.
 // A plain button-up or polo stays dressy. Checked in order: the casual shirts first.
-const DRESS = [[/flannel|plaid|denim shirt|chambray|overshirt|shacket|camp shirt|work shirt|western|hawaiian|bowling|sweater|knit|cardigan/i, 1],
+// v6.13: work pants (Dickies 874, carpenters) are everyday too. Typed as chinos they scored dressy, and a hoodie over them read as "two dress codes".
+const DRESS = [[/flannel|plaid|denim shirt|chambray|overshirt|shacket|camp shirt|work shirt|western|hawaiian|bowling|sweater|knit|cardigan|dickies|\b874\b|work ?pants?|carpenter|double ?knee|painter/i, 1],
   [/blazer|suit|dress shirt|oxford|derby|loafer|slacks|trouser|pleated|chelsea|trench|overcoat|button|polo|chino|turtleneck|\bcoat\b/i, 2],
   [/hoodie|sweat|jogger|track|tank|jersey|basketball|gym|slide|slipper|sandal|flip|foam|runner|athletic|compression/i, 0]];
 export const dress = p => p.dress ?? DRESS.find(([re]) => re.test(`${p.kind ?? ''} ${p.name ?? ''}`))?.[1] ?? ({ formal: 2, athletic: 0 }[[].concat(p.vibe ?? [])[0]] ?? 1);
