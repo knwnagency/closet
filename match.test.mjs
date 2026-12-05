@@ -813,5 +813,13 @@ console.log('edges ok');
     assert.ok(!m.lookRules({ items: [wTee, hd2, d874, wSn] }).some(n => /two dress codes/.test(n)), 'v6.13: a hoodie over 874s is not two dress codes');
     assert.equal(m.dress(mk5('r7', 'Bottoms', 'chinos', S.beige)), 2, 'plain chinos stay dressy');
     for (const [hex, want] of [['#f5dde2', 'pink'], ['#f7e3e8', 'pink'], ['#f0b6c4', 'pink'], ['#f6f5f1', 'white'], ['#f7efef', 'white'], ['#ffffff', 'white'], ['#f0e1e4', 'pink'], ['#f1eaed', 'white'], ['#e7ecf5', 'white'], ['#d8e6f7', 'light blue'], ['#c0392b', 'red']]) assert.equal(m.colorName(hex), want, `v6.13: ${hex} is ${want}`);
+    // v6.14: material choices limited by type, and the odd ones flagged
+    assert.deepEqual(m.matsForKind('jeans'), ['denim']);
+    assert.equal(m.matsForKind('t-shirt')[0], 'cotton'); assert.equal(m.matsForKind('boots shoe')[0], 'leather'); assert.equal(m.matsForKind('slippers shoe')[0], 'leather'); assert.equal(m.matsForKind('mystery'), null);
+    assert.ok(m.oddMaterial({ cat: 'Tops', kind: 't-shirt', material: 'suede' }), 'a suede tee is odd');
+    assert.ok(m.oddMaterial({ cat: 'Shoes', kind: 'boots', material: 'linen' }), 'linen boots are odd');
+    assert.ok(!m.oddMaterial({ cat: 'Tops', kind: 't-shirt', material: 'cotton' }), 'a cotton tee is fine');
+    assert.ok(!m.oddMaterial({ cat: 'Accessories', kind: 'cap', material: 'suede' }), 'accessories are never flagged');
+    assert.ok(!m.oddMaterial({ cat: 'Tops', kind: 'mystery', material: 'silk' }), 'an unknown type is never flagged');
   }
   console.log('logic v2 ok'); }

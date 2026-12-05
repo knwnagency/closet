@@ -33,6 +33,20 @@ export const SWATCHES = { black: '#1b1a19', grey: '#7d7b78', 'light grey': '#b9b
 const JEWEL = /chain|necklace|pendant|bracelet|\bring\b|earring|watch|grill|anklet|cuff/i;
 export const METALS = ['silver', 'gold', 'rose gold', 'stainless steel'];
 export const METAL_HEX = { silver: '#c4c7cc', gold: '#c9a54a', 'rose gold': '#c98f7a', 'stainless steel': '#9ea3a8' };
+// v6.14: what each type is usually made of, most common first. The AI picks only among these (it put suede on tees, silk on running shoes
+// and linen on boots when it could pick any of 11), and keeps the first unless another clearly wins. null = any material.
+const KIND_MATS = [[/jean|denim|jort|chambray/i, ['denim']], [/leather jacket|moto/i, ['leather', 'suede']],
+  [/sweatpant|jogger|hoodie|sweatshirt|crewneck|quarter ?zip|zip-?up/i, ['cotton', 'fleece']], [/track|windbreaker|coach|puffer|parka|anorak|rain|shell/i, ['nylon', 'fleece', 'cotton']],
+  [/sweater|cardigan|knit|turtle ?neck|mock ?neck|sweater vest/i, ['knit', 'wool', 'cotton']], [/flannel|overshirt|shacket/i, ['cotton', 'wool', 'corduroy', 'denim']],
+  [/jersey/i, ['nylon', 'knit', 'cotton']], [/polo/i, ['cotton', 'nylon', 'knit']], [/t-?shirt|\btees?\b|long ?sleeve|henley|thermal|tank|waffle/i, ['cotton', 'linen']],
+  [/button|oxford|dress shirt|short sleeve shirt|camp|shirt/i, ['cotton', 'linen', 'corduroy', 'denim', 'silk']], [/cargo|utility|parachute/i, ['cotton', 'nylon']],
+  [/trouser|chino|slack|dress pant|pleat|pants/i, ['cotton', 'wool', 'linen', 'corduroy', 'nylon']], [/short/i, ['cotton', 'nylon', 'linen', 'fleece']],
+  [/work jacket|chore|trucker|carhartt|detroit/i, ['cotton', 'denim', 'corduroy', 'nylon']], [/blazer|suit|coat|trench/i, ['wool', 'cotton', 'linen', 'corduroy']],
+  [/bomber|jacket|vest/i, ['nylon', 'cotton', 'leather', 'suede', 'wool', 'corduroy', 'denim', 'fleece']],
+  [/boot|timb|loafer|derby|oxford shoe|chelsea|dress shoe/i, ['leather', 'suede']], [/running|runner|trainer/i, ['nylon', 'knit', 'suede', 'leather']],
+  [/sandal|slide|slipper|clog/i, ['leather', 'suede', 'nylon', 'fleece']], [/sneaker|shoe|dunk|jordan|vans|converse/i, ['leather', 'suede', 'cotton', 'nylon', 'knit']]];
+export const matsForKind = kind => KIND_MATS.find(([re]) => re.test(kind ?? ''))?.[1] ?? null;
+export const oddMaterial = p => p.cat !== 'Accessories' && p.material && matsForKind(`${p.kind ?? ''} ${p.cat === 'Shoes' ? 'shoe' : ''}`)?.includes(p.material) === false;
 export const materialsFor = p => { if (p?.cat !== 'Accessories') return MATERIALS; const k = `${p.kind ?? ''} ${p.name ?? ''}`;
   if (/wallet chain|belt chain/i.test(k)) return [...METALS, 'leather'];
   if (JEWEL.test(k)) return [...METALS, 'pearl', 'beads', 'leather', 'rubber'];

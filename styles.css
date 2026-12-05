@@ -918,3 +918,17 @@ body:has(.demobar) .ministage { top: 28px; }
 .compl li i { grid-column: 1 / -1; height: 3px; border-radius: 999px; background: linear-gradient(90deg, var(--ink) var(--w), var(--hair) var(--w)); } .compl li .mono { color: var(--muted); }
 .whyask { min-height: 44px; font-size: 11px; color: var(--muted); } .whychip { color: var(--muted); }
 .compl li b { font-weight: 500; } .compl li b small { display: inline-block; min-width: 64px; margin-right: 8px; font: 500 11px/1 var(--mono); color: var(--muted); }
+/* v6.14: the upload bar: thicker, eased, a moving sheen so it never looks frozen; the pill fills as it goes */
+.upbar { height: 8px; position: relative; } .upbar i { transition: width .25s linear; position: relative; overflow: hidden; border-radius: inherit; }
+.upbar i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent); animation: upsheen 1.4s linear infinite; }
+@keyframes upsheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.upstep { font-size: 12px; color: var(--muted); } .uppct { font-size: 11px; color: var(--ink); }
+.uppill { background: linear-gradient(90deg, var(--ink) var(--p, 0%), color-mix(in srgb, var(--ink) 70%, var(--bg)) var(--p, 0%)); }
+@media (prefers-reduced-motion: reduce) { .upbar i::after { animation: none; } .upbar i { transition: none; } }
+/* v6.14: quick check: tap tiles to flip small logo to plain */
+.quick h3 { font-size: 15px; margin: 18px 0 2px; } .qrow b small { font-weight: 400; color: var(--muted); font-size: 11px; }
+.qgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.qtile { display: grid; gap: 2px; padding: 6px; border-radius: 14px; background: var(--s1); text-align: left; border: 2px solid transparent; min-height: 44px; }
+.qtile img { width: 100%; aspect-ratio: 1; object-fit: contain; } .qtile span { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .qtile em { font-style: normal; font-size: 11px; color: var(--muted); }
+.qtile[aria-pressed="true"] { border-color: var(--ink); } .qtile[aria-pressed="true"] em { color: var(--ink); font-weight: 600; }
+

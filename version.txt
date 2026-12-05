@@ -1,2 +1,2 @@
-2026.12.05 · v6.13
-Duplicate a piece (same tags, new photo). Your compliments, broken down: what your hits have in common. Pale pink reads pink, plain shirts aren't called small logo, uploads show time left and let you check finished pieces meanwhile. Dickies and work pants count as everyday. The save question sits on the saved look.
+2026.12.05 · v6.14
+Material tags are picked only from what fits the type (no more suede tees or linen boots), and the AI asks when it isn't sure. Uploads get a real progress bar that moves inside each photo and says what step it's on. New Quick check in To do: flip pieces wrongly tagged small logo to plain, and fix materials that don't fit. Capsule is now the first choice in Today's filter.

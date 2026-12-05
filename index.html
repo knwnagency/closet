@@ -42,10 +42,10 @@ setTimeout(() => { if (window.__appReady) return; const d = document.createEleme
 </script>
 <script type="module">
 import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks } from './progress.js';
-import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
+import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.05 · v6.13'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.05 · v6.14'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -516,7 +516,10 @@ async function tag(dataUrl) {
   const person = (await top(['a product photo of clothing on its own', 'a photo of a person wearing clothes'], '{}')).includes('person'); // store photo on a model: the legs and shoes come along
   const fp = (FIT_PROMPTS[cat] ?? FIT_PROMPTS.default).map(p => `${p} ${kind}`);
   const fit = cat === 'Accessories' ? 1 : fp.indexOf(await top(fp, 'a photo of {}', 'fit'));
-  const material = /denim|jean/.test(kind) ? 'denim' : cat === 'Accessories' ? undefined : await top(MATERIALS.map(m => `${m} ${kind}`), 'a close-up photo of a {}').then(l => l.split(' ')[0]);
+  // v6.14: only materials that type comes in, and the usual one unless another clearly wins (1.5x). Close calls get a "?" to check.
+  const mats = matsForKind(`${kind} ${cat === 'Shoes' ? 'shoe' : ''}`) ?? MATERIALS;
+  const material = cat === 'Accessories' ? undefined : mats.length === 1 ? mats[0] : await (async () => { const r = await c(dataUrl, mats.map(m => `${m} ${kind}`), { hypothesis_template: 'a close-up photo of a {}' }), sc = m => r.find(x => x.label.startsWith(`${m} `))?.score ?? 0, best = r[0].label.split(' ')[0];
+    if (r[1]?.score > r[0].score * 0.6) unsure.push('material'); return best !== mats[0] && sc(best) < sc(mats[0]) * 1.5 ? mats[0] : best; })();
   if (Array.isArray(vibe)) unsure.push('dress');
   const brandGuess = await brandOf(dataUrl).catch(() => null);
   return sane({
@@ -636,10 +639,10 @@ const segment = async url => { const out = await (await loadSeg())(url); return 
 // Tags first, from the original photo (93% right vs ~43% on the cutout), so the cleanup knows a shoe pair from a cap + its bag.
 async function cutout(file, status = () => {}, known = null) {
   const photo = await shrink(file), url = await toDataUrl(photo);
-  onDownload = pct => status(`Downloading AI ${Math.round(pct)}%`);
-  let tags = known, cut = photo;
-  if (!tags) { status('Tagging…'); try { tags = await tag(url); } catch (e) { console.warn(e); toast("Couldn't tag it. Set the tags yourself"); } }
-  try { status('Removing background…'); cut = await segment(url); }
+  // a cached model still reports "100%" as it loads: put the real step back so the bar doesn't sit on a finished download
+  let tags = known, cut = photo, step = 'Tagging…'; onDownload = pct => status(pct < 100 ? `Downloading AI ${Math.round(pct)}%` : step);
+  if (!tags) { status(step); try { tags = await tag(url); } catch (e) { console.warn(e); toast("Couldn't tag it. Set the tags yourself"); } }
+  try { status(step = 'Removing background…'); cut = await segment(url); }
   catch (e) { console.warn(e); toast('Background removal failed. Kept the photo'); }
   return { ...((await prep(cut, false, tags, photo)) ?? (await prep(photo, true))), photo, tags };
 }
@@ -726,8 +729,9 @@ let soon = null; const renderSoon = () => { soon ??= setTimeout(() => { soon = n
 // the next open picks up where it stopped. A photo that was mid-way through twice in a row is dropped, so it can't crash the app forever.
 async function addFiles(files, left = []) {
   const jobs = [...left, ...[...files].map(f => ({ id: uid(), file: f, name: f.name, url: URL.createObjectURL(f), status: 'Saving…', at: Date.now(), coll: S.coll }))]; // coll: the capsule open when you picked them
-  if (!S.pending.length) S.upDone = S.upMs = null; // a new batch: start the "done" list and the timing over
-  S.upTotal = (S.pending.length ? S.upTotal ?? 0 : 0) + jobs.length; S.pending.push(...jobs); const moved = S.view !== 'closet'; S.view = 'closet'; render(); if (moved || files.length) { scrollTo(0, 0); setTimeout(settle, 120); } // after the photo picker, iOS can leave the page shifted
+  if (!S.pending.length) S.upDone = S.upMs = S.upShown = null; // a new batch: start the "done" list, the timing and the bar over
+  // more photos mid-batch: the bar steps back once to the true share instead of freezing
+  const was = S.pending.length ? S.upTotal ?? 0 : 0; S.upTotal = was + jobs.length; if (S.upShown) S.upShown *= was / S.upTotal; S.pending.push(...jobs); const moved = S.view !== 'closet'; S.view = 'closet'; render(); if (moved || files.length) { scrollTo(0, 0); setTimeout(settle, 120); } // after the photo picker, iOS can leave the page shifted
   for (const j of jobs) if (!j.saved) try { const small = await shrink(j.file); await putQuiet('queue', { id: j.id, file: small, name: j.name, at: j.at, tries: 0 }); Object.assign(j, { file: small, saved: true }); if (!S.pending.includes(j)) await del('queue', j.id); }
     catch (e) { console.warn(e); } finally { if (j.status === 'Saving…') j.status = 'Waiting…'; document.querySelector(`[data-pending="${j.id}"] span`)?.replaceChildren(j.status); }
   if (running) return; // one queue: two models at once would eat a phone's memory
@@ -735,7 +739,7 @@ async function addFiles(files, left = []) {
   try { await backfillFp(); while (S.pending.length && !S.full) await addOne(S.pending[0]); }
   finally { running = false; if (S.full) { S.full = false; S.pending = []; render(); return; } const msg = `Added ${added}${skipped ? ` · ${skipped} ${skipped === 1 ? 'was' : 'were'} already in your closet` : ''}`;
     if (added >= 20) toast(`${msg}. Save a backup now?`, { label: 'Back up', fn: exportBackup }); // a big haul lives only on this phone until backed up
-    else if (skipped) toast(msg); }
+    else toast(`${msg} ✓`); } // always say it's done: the bar alone just vanishes
 }
 
 async function addOne(j) {
@@ -744,11 +748,11 @@ async function addOne(j) {
     if (j.saved) await putQuiet('queue', { id: j.id, file: j.file, name: j.name, at: j.at, tries: (j.tries ?? 0) + 1 });
     const t0 = Date.now(), small = await shrink(j.file), fp = await fpOf(small);
     if (S.items.some(i => i.fp && fpDist(i.fp, fp) <= FP_SAME)) { skipped++; return; }
-    const { img, color, color2, accents, photo, tags, hard, turn, frame } = await ai(() => cutout(small, status)), cfp = await fpOf(img);
+    const { img, color, color2, accents, photo, tags, hard, turn, frame } = await ai(() => cutout(small, status)); status('Finishing…'); const cfp = await fpOf(img);
     if (S.items.some(i => i.cfp && fpDist(i.cfp, cfp) <= CFP_SAME)) { skipped++; return; }
     if (tags && (tags.pattern === 'graphic' || tags.pattern === 'allover') && !accents?.length) Object.assign(tags, { pattern: 'solid', patterned: false }); // no print colors found: a blank tee, not a print
     if (hard) toast('Tricky background. Light clothes cut out best on a dark, plain surface');
-    const item = { ...(tags ? { ai: { kind: tags.kind, fit: tags.fit, pattern: tags.pattern } } : {}), id: j.id, img, photo, frame, fp, cfp, color, ...(color2 ? { color2 } : {}), accents, orientChecked: true, ...(turn ? { turnHint: turn } : {}), ...(tags ?? { cat: 'Tops', name: 'New item', kind: '', vibe: 'casual', patterned: false, fit: 1 }), review: !tags || !!tags.unsure?.length, wears: 0, lastWorn: null, createdAt: Date.now() };
+    const item = { ...(tags ? { ai: { kind: tags.kind, fit: tags.fit, pattern: tags.pattern, material: tags.material } } : {}), id: j.id, img, photo, frame, fp, cfp, color, ...(color2 ? { color2 } : {}), accents, orientChecked: true, ...(turn ? { turnHint: turn } : {}), ...(tags ?? { cat: 'Tops', name: 'New item', kind: '', vibe: 'casual', patterned: false, fit: 1 }), review: !tags || !!tags.unsure?.length, wears: 0, lastWorn: null, createdAt: Date.now() };
     try { item.thumb = await thumbOf(img); } catch (e) { console.warn(e); } // small preview now: full-size cut-outs in the grid eat the memory the AI needs
     await put('items', item); S.items.push(item); S.ideas = null; added++; (S.upDone ??= []).push(item.id); (S.upMs ??= []).push(Date.now() - t0);
     { const cid = 'coll' in j ? j.coll : S.coll, c = cid && collById(cid); if (c && !c.smart) { c.ids.push(item.id); await put('colls', c); toast(`Added to ${c.name}`); } } // adding while inside one of your collections files it there too (not an automatic one or a combination)
@@ -1227,6 +1231,8 @@ function todos() {
   const broken = S.items.filter(i => i.broken).length, review = S.items.filter(i => i.review).length, issues = S.items.filter(issueOf).length;
   if (broken) out.push(`<button class="nudge glass" data-action="import"><div><span class="mono">This phone lost ${broken} photo${broken > 1 ? 's' : ''}</span><b>Restore them from a backup</b></div><span class="plus">Pick file →</span></button>`);
   if (review) out.push(`<button class="nudge glass" data-action="${review >= 6 ? 'quickreview' : 'review'}"><div><span class="mono">AI guessed the tags</span><b>Check ${review} new piece${review > 1 ? 's' : ''}</b></div><span class="plus">Start →</span></button>`);
+  const nl = logoList().length, nm = matList().length;
+  if (nl + nm) out.push(`<button class="nudge glass" data-action="quickcheck"><div><span class="mono">${[nl && `${nl} say small logo`, nm && `${nm} material${nm > 1 ? 's' : ''} look off`].filter(Boolean).join(' · ')}</span><b>Quick check the AI's tags</b></div><span class="plus">Start →</span></button>`);
   if (issues) out.push(`<button class="nudge glass" data-action="fixtags"><div><span class="mono">Tags that don't add up</span><b>Check ${issues} piece${issues > 1 ? 's' : ''}</b></div><span class="plus">Fix →</span></button>`);
   const plain = S.items.filter(plainName).length, rnDay = S.profile?.renameDay, rn = !bk && plain >= 10 && (rnDay === dayKey() || !rnDay || Date.now() - new Date(rnDay).getTime() > 7 * 864e5);
   if (rn && rnDay !== dayKey()) { S.profile = { k: 'me', ...S.profile, renameDay: dayKey() }; put('profile', S.profile); }
@@ -1303,12 +1309,12 @@ const MOOD_SAY = { any: 'no lean, the best of everything', calm: 'one color at m
 function openFilters() {
   const modes = [['today', 'For today'], ...Object.entries(MODES).filter(([k, m]) => !m.hidden || (k === 'palette' && S.palette) || (k === 'inspo' && S.inspoColors)).map(([k, m]) => [k, m.label])];
   showSheet(`<div class="pad filters"><div class="pickhead"><div><div class="eyebrow">Today</div><h2>Filter</h2></div>${closeBtn}</div>
+    <span class="mono">Capsule · which pieces the looks come from</span><div class="tags">${capBtn()}</div>
     <div class="tags fromlib"><button class="tag o" data-go="inspo" data-inspotab="combos">Start from a color combo</button><button class="tag o" data-go="inspo" data-inspotab="rules">Start from a style rule</button></div>
     <span class="mono">Looks from</span><div class="tags">${[['', 'Fresh picks'], ['saved', 'Your favorites'], ['worn', 'Recently worn']].map(([k, l]) => `<button class="tag ${(S.src ?? '') === k ? '' : 'o'}" data-src="${k}">${l}</button>`).join('')}</div>
     <span class="mono">Style</span><div class="tags">${modes.map(([k, l]) => `<button class="tag ${S.mode === k ? '' : 'o'}" data-mode="${k}">${l}</button>`).join('')}</div>
     <span class="mono">Mood · today's looks lean this way</span><div class="moodlist">${[['', 'any mood'], ...Object.entries(MOODS)].map(([k, l]) => `<button class="${(moodNow() ?? '') === k ? 'on' : ''}" data-mood="${k}" aria-pressed="${(moodNow() ?? '') === k}"><b>${l}</b><small>${MOOD_SAY[k || 'any']}</small></button>`).join('')}</div>
     <span class="mono">Occasion</span><div class="tags">${[['', 'Any'], ...Object.entries(OCCASIONS).map(([k, o]) => [k, o.label])].map(([k, l]) => `<button class="tag ${(S.occ ?? '') === k ? '' : 'o'}" data-occ="${k}">${l}</button>`).join('')}</div>
-    <span class="mono">Capsule</span><div class="tags">${capBtn()}</div>
     <button class="btn wide" data-action="close">Show looks</button></div>`);
 }
 
@@ -1432,9 +1438,9 @@ const toldList = () => { const p = S.profile ?? {}, less = S.items.filter(i => i
   return `<h3><span>What you've told it</span><span>${rows.length}</span></h3><div class="told">${rows.map(([t, a]) => `<div><span>${t}</span><button class="tag o" ${a}>Undo</button></div>`).join('')}</div>`; };
 // How the AI's tags hold up once you've reviewed: per tag, how often you changed it when it said "?" vs when it seemed sure.
 const aiCheck = () => { const done = S.items.filter(i => i.ai && !i.review); if (done.length < 5) return '';
-  const row = (f, label) => { const asked = done.filter(i => i.unsure?.includes(f)), sure = done.filter(i => !asked.includes(i)), ch = l => l.filter(i => i[f] !== i.ai[f]).length;
+  const row = (f, label) => { const done2 = done.filter(i => f in i.ai); if (!done2.length) return ''; const asked = done2.filter(i => i.unsure?.includes(f)), sure = done2.filter(i => !asked.includes(i)), ch = l => l.filter(i => i[f] !== i.ai[f]).length;
     return `<div><span class="mono">${label}</span><b>${ch(sure)} of ${sure.length}</b><small>changed when it was sure · ${ch(asked)} of ${asked.length} when it asked</small></div>`; };
-  return `<h3><span>How the AI is tagging</span><span>${done.length} reviewed</span></h3><div class="tiles aitiles">${row('kind', 'Type')}${row('fit', 'Fit')}${row('pattern', 'Print')}</div>
+  return `<h3><span>How the AI is tagging</span><span>${done.length} reviewed</span></h3><div class="tiles aitiles">${row('kind', 'Type')}${row('fit', 'Fit')}${row('pattern', 'Print')}${row('material', 'Material')}</div>
     <p class="sub">If it's often wrong when it was sure, it should ask more. If it's rarely wrong when it asks, it asks too much.</p>`; };
 // Rule check (Me): every look you saved or wore should pass the style rules. One that doesn't points at a rule that's wrong
 // (light jeans counted as a color, a cap tagged athletic), so it's listed with the reason, not hidden.
@@ -2309,16 +2315,33 @@ function paintWheel(full = true) {
 }
 
 // v6.13: while a batch loads: how far along, about how long is left, and the pieces already done to check (the AI's color and pattern guesses) meanwhile.
-const upHead = () => { const done = (S.upDone ?? []).map(byId).filter(Boolean), n = S.upTotal ?? S.pending.length, at = n - S.pending.length, ms = S.upMs?.length ? S.upMs.reduce((a, b) => a + b, 0) / S.upMs.length : 0, left = ms && Math.ceil(ms * S.pending.length / 6e4);
-  return `<div class="uphead"><div class="uprow"><b>Adding ${Math.min(n, at + 1)} of ${n}</b><span class="mono">${left ? `about ${left} min left` : 'timing the first one'} · keep the app open</span></div><div class="upbar"><i style="width:${Math.round(100 * at / Math.max(1, n))}%"></i></div>
-    ${done.length ? `<p class="sub">While you wait: check the ${done.length} done. Tap one to fix its color or pattern.</p><div class="shelf">${done.slice(-12).reverse().map(itemCard).join('')}</div>` : '<p class="sub">While you wait: finished pieces show up here to check.</p>'}</div>`; };
+// v6.14: upload progress you can feel. One bar for the whole batch that also moves inside each photo (download, tags, cut-out, save),
+// eases toward the end of the step it's on instead of freezing, never goes backward, says the step in words, and gives time left once it has timed one.
+const STEPS = [[/^Tagging/, 0.02, 0.4, 'Reading type, color and material'], [/^Removing/, 0.4, 0.88, 'Cutting it out of the background'], [/^Finishing/, 0.88, 0.99, 'Saving it to your closet']];
+// a download keeps the step it interrupted; the bar creeps toward that step's end (95% of the way, never past it) while the words say what's happening
+const upFrac = j => { const st = STEPS.find(([re]) => re.test(j?.status ?? '')) ?? j?._st; if (!st) return 0; const [, a, b] = st;
+  if (j._st !== st) { j._st = st; j._at = Date.now(); } return a + (b - a) * 0.95 * (1 - Math.exp(-(Date.now() - j._at) / 5000)); };
+const upStep = j => { const d = (j?.status ?? '').match(/^Downloading AI (\d+)/); return d ? `First time only: downloading the AI · ${d[1]}%` : (STEPS.find(([re]) => re.test(j?.status ?? '')) ?? j?._st)?.[3] ?? 'Getting ready'; };
+const upNow = () => { const n = S.upTotal ?? S.pending.length, done = n - S.pending.length, cur = S.pending[0], p = Math.max(S.upShown ?? 0, Math.min(1, (done + upFrac(cur)) / Math.max(1, n)));
+  S.upShown = p; const ms = S.upMs?.length ? S.upMs.reduce((a, b) => a + b, 0) / S.upMs.length : 0, left = ms && (n - p * n) * ms / 6e4;
+  return { n, at: Math.min(n, done + 1), p, step: upStep(cur), left: !ms ? 'working out time left' : left < 1 ? 'under a minute left' : `about ${Math.ceil(left)} min left` }; };
+const upHead = () => { const done = (S.upDone ?? []).map(byId).filter(Boolean), u = upNow();
+  return `<div class="uphead"><div class="uprow"><b class="upcount">Adding ${u.at} of ${u.n}</b><span class="mono upleft">${u.left}</span></div>
+    <div class="upbar" role="progressbar" aria-label="Adding photos" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(u.p * 100)}"><i style="width:${(u.p * 100).toFixed(1)}%"></i></div>
+    <div class="uprow"><span class="upstep">${u.step}</span><span class="mono uppct">${Math.round(u.p * 100)}%</span></div>
+    ${done.length ? `<p class="sub">While you wait: check the ${done.length} done. Tap one to fix its color, pattern or material.</p><div class="shelf">${done.slice(-12).reverse().map(itemCard).join('')}</div>` : '<p class="sub">While you wait: finished pieces show up here to check. Keep the app open.</p>'}</div>`; };
+// the bar and the pill tick 5 times a second between renders, so they keep moving while one photo is being cut out
+let upTick = null;
+const upLoop = () => { if (upTick) return; upTick = setInterval(() => { if (!S.pending.length) { clearInterval(upTick); upTick = null; return; } const u = upNow(), q = x => document.querySelector(x);
+  const bar = q('.upbar'); if (bar) { bar.firstElementChild.style.width = `${(u.p * 100).toFixed(1)}%`; bar.setAttribute('aria-valuenow', Math.round(u.p * 100)); q('.upcount').textContent = `Adding ${u.at} of ${u.n}`; q('.upleft').textContent = u.left; q('.upstep').textContent = u.step; q('.uppct').textContent = `${Math.round(u.p * 100)}%`; }
+  const pill = q('#uppill'); if (pill) { pill.style.setProperty('--p', `${(u.p * 100).toFixed(1)}%`); pill.textContent = `Adding ${u.at} of ${u.n} · ${Math.round(u.p * 100)}%`; } }, 200); };
 const VIEWS = { today: todayView, closet: closetView, outfits: outfitsView, build: buildView, inspo: inspoView, list: listView, me: meView, progress: progressView };
 const NAV_OF = { progress: 'me', list: 'me', inspo: 'me' };
 // Upload progress on every tab: "Adding 38 of 174" above the menu, tap to see it in the closet.
 function upPill() { let el = document.getElementById('uppill');
   if (!S.pending.length) { el?.remove(); return; }
   if (!el) { el = Object.assign(document.createElement('button'), { id: 'uppill', className: 'uppill' }); el.dataset.go = 'closet'; document.body.append(el); }
-  el.textContent = `Adding ${Math.max(1, S.upTotal - S.pending.length + 1)} of ${S.upTotal}`; el.hidden = S.view === 'closet'; }
+  const u = upNow(); el.style.setProperty('--p', `${(u.p * 100).toFixed(1)}%`); el.textContent = `Adding ${u.at} of ${u.n} · ${Math.round(u.p * 100)}%`; el.hidden = S.view === 'closet'; upLoop(); }
 // "Script error." with no file is Safari hiding another site's or an extension's error: nothing in Already broke.
 addEventListener('error', e => { if (!e.filename && /^script error\.?$/i.test(e.message ?? '')) return; toast(`Error: ${String(e.message).slice(0, 120)}`); }); addEventListener('unhandledrejection', e => toast(`Error: ${String(e.reason?.message ?? e.reason).slice(0, 120)}`)); // tap did nothing? say why
 // v6.09 Build: once the hat scrolls off, a small copy of the outfit rides along at the top and the big one fades,
@@ -2439,6 +2462,18 @@ function openRename(ids = null, page = 0) {
     <div class="row">${list.some(it => plainName(it) && nameIdeas(it).length) ? '<button type="button" class="btn ghost" data-rnall="1">Use the first idea for each</button>' : ''}<button type="button" class="btn" data-rnsave="1">Save${pool0.length > (page + 1) * 20 ? ' · next 20' : ''}</button></div></form>`);
 }
 // Quick review: 20 new pieces at a time, just photo + type (the tag that matters most). The AI's guesses sit at the top of each list.
+// v6.14: the two tags the AI gets wrong most, checked in one pass: "small logo" on plain pieces, and a material that can't be right for the type (a suede tee)
+const logoList = () => S.items.filter(i => PRINTABLE.includes(i.cat) && patternOf(i) === 'logo' && !i.logoOk), matList = () => S.items.filter(i => oddMaterial(i) && !i.matOk);
+function openCheck() {
+  const logos = logoList().slice(0, 30), mats = matList().slice(0, 20); if (!logos.length && !mats.length) return toast('Nothing to check');
+  showSheet(`<div class="pad quick"><div class="pickhead"><div><div class="eyebrow">${logoList().length + matList().length} to check</div><h2>Quick check</h2></div>${closeBtn}</div>
+    ${logos.length ? `<h3>Plain or small logo?</h3><p class="sub">The AI says these have a small logo. Tap the ones that are plain.</p>
+      <div class="qgrid">${logos.map(it => `<button type="button" class="qtile" data-qplain="${it.id}" aria-pressed="false"><img src="${src(it)}" alt=""><span>${esc(it.name)}</span><em>small logo</em></button>`).join('')}</div>
+      <button type="button" class="tag o" data-qplain="all">All plain</button>` : ''}
+    ${mats.length ? `<h3>Material doesn't fit the type</h3><p class="sub">Pick what it's really made of.</p>
+      ${mats.map(it => `<div class="qrow"><button data-open="${it.id}"><img src="${src(it)}" alt=""></button><b>${esc(it.name)}<small> · says ${esc(it.material)}</small></b><select data-qmat="${it.id}" aria-label="Material of ${esc(it.name)}">${matsForKind(`${it.kind ?? ''} ${it.cat === 'Shoes' ? 'shoe' : ''}`).map((m, k) => `<option value="${m}" ${k ? '' : 'selected'}>${m}</option>`).join('')}<option value="">keep ${esc(it.material)}</option></select></div>`).join('')}` : ''}
+    <button class="btn wide" data-qcheckok="${logos.map(i => i.id).join(',')}|${mats.map(i => i.id).join(',')}">Save</button></div>`);
+}
 function openQuick() {
   const list = S.items.filter(i => i.review).slice(0, 20); if (!list.length) return toast('Nothing left to review');
   const opts = it => { const top = [...new Set([it.kind, ...(it.kinds ?? [])].filter(k => KINDS[k]))];
@@ -3258,6 +3293,13 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
       if (!it || !v || v === it.name) continue; it.name = v; if (it.brandGuess?.brand && v.toLowerCase().includes(it.brandGuess.brand.toLowerCase())) { it.brand = it.brandGuess.brand; delete it.brandGuess; } await put('items', it); n++; }
     const r = S.renaming ?? {}, more = (r.ids ? r.ids.length : S.items.length) > (r.page + 1) * 20; S.deck = null; S.ideas = null; render(); toast(n ? `Renamed ${n}` : 'No changes');
     if (more) openRename(r.ids, r.page + 1); else sheet.close(); }
+  else if (ds.qplain) { const ts = ds.qplain === 'all' ? [...sheet.querySelectorAll('.qtile')] : [t], on = ds.qplain === 'all' || t.getAttribute('aria-pressed') !== 'true';
+    for (const b of ts) { b.setAttribute('aria-pressed', on); b.querySelector('em').textContent = on ? 'plain' : 'small logo'; } }
+  else if (ds.qcheckok) { const [lg, mt] = ds.qcheckok.split('|').map(x => x ? x.split(',') : []); let plain = 0, fixed = 0;
+    for (const id of lg) { const it = byId(id); if (!it) continue; if (sheet.querySelector(`[data-qplain="${id}"]`)?.getAttribute('aria-pressed') === 'true') { it.pattern = 'solid'; it.patterned = false; plain++; } else it.logoOk = true; await put('items', it); }
+    for (const id of mt) { const it = byId(id), v = sheet.querySelector(`[data-qmat="${id}"]`)?.value; if (!it) continue; if (v) { it.material = v; fixed++; } it.matOk = true; await put('items', it); }
+    S.ideas = null; S.deck = null; render(); toast(`Saved: ${plain} plain, ${fixed} material${fixed === 1 ? '' : 's'} fixed`); logoList().length || matList().length ? openCheck() : sheet.close(); }
+  else if (ds.action === 'quickcheck') openCheck();
   else if (ds.quickok) { const ids = ds.quickok.split(','); for (const id of ids) { const it = byId(id); if (it?.review) { delete it.review; await put('items', it); } }
     S.ideas = null; S.deck = null; render(); toast(`${ids.length} confirmed`); S.items.some(i => i.review) ? openQuick() : sheet.close(); }
   else if (ds.wearhow) { const p = S.pendingWear; S.pendingWear = null; if (!p) return; sheet.onclose = null; sheet.close(); await logDay(p.day, p.o, false, ds.wearhow); render(); }
