@@ -940,3 +940,9 @@ body:has(.demobar) .ministage { top: 28px; }
 /* v6.18: the toast's button (undo, add OOTD pic) reads on the dark toast whatever the pop color; 44px tall without growing the toast */
 #toast button { color: var(--bg); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; margin: -13px 0; }
 .dtags .ootd svg { width: 14px; height: 14px; }
+/* v6.19: a look's jacket/layer/top order (z-index 1-3) stays inside its card instead of painting over the bottom menu; the menu sits above the page */
+.flat { isolation: isolate; } nav { z-index: 7; }
+/* v6.19: Build's "↑ 78 match: swap the …" pills wrap inside the screen instead of running off the right edge */
+.whyfix.boosts .tag { white-space: normal; text-align: left; justify-content: flex-start; max-width: 100%; padding-top: 8px; padding-bottom: 8px; line-height: 1.35; }
+/* v6.19: the pick sheet's "Best match: …" line lines up with the rest of the sheet instead of touching the left edge */
+.pickbest { padding: 0 18px; }

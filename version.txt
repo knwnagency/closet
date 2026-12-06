@@ -1,2 +1,2 @@
-2026.12.05 · v6.18
-OOTD: after you hit Wear today, the look shows an add OOTD pic chip, so your outfit photo is one tap (it goes away once the photo is in). The day sheet and the + menu say OOTD too, and the pop-up's button (undo, plan) is now easy to read on any pop color.
+2026.12.06 · v6.19
+Fixes: outfit photos on Favorites no longer show through the bottom menu. Build's swap suggestions wrap inside the screen. The pick sheet's Best match line has its margin back. After typing in a search, the menu and the pick sheet snap back to the bottom instead of staying where the keyboard was.
