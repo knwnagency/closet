@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.06 · v6.20'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.06 · v6.21'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -573,10 +573,12 @@ async function prep(blob, raw = false, tags = null, photo = null) {
     }
     // A tee photo keeps one piece (not the bag or box beside it), shoes keep the pair; chains/bags stay open and multi-part.
     const open = tags?.cat === 'Accessories' && !isHat(tags), pieces = !tags ? Infinity : tags.cat === 'Shoes' ? 2 : open ? Infinity : 1;
+    // v6.21: glasses keep their lenses (the model clears them, and open pieces leave holes open), and skip the trim that would cut the thin arms off
+    const specs = open && /glasses|shades|goggles|specs|eyewear/i.test(`${tags.kind ?? ''} ${tags.name ?? ''}`), opts = { pieces, fill: !open, lenses: specs, ...(specs ? { trim: 0 } : {}) };
     // ponytail: too little left = the model ate the piece (white tee on a white sheet) → fall back to the photo. Fixed cutoffs; tune if small accessories fall back.
     // A thin chain covers ~3% of the frame, so open pieces get a lower bar: at 4% a good chain cut fell back to the color key.
     const min = ['Tops', 'Layers', 'Bottoms'].includes(tags?.cat) ? 0.1 : open ? 0.012 : 0.04;
-    let kept = cleanAlpha(d, w, h, { pieces, fill: !open });
+    let kept = cleanAlpha(d, w, h, opts);
     // The model failed one of two ways on a white tee and a grey mat: it kept the mat (the "piece" covers much of a ring just inside
     // the photo's edges, which a real cutout almost never does), or it erased the tee too. Then key the background out by color, edges in.
     const inset = Math.round(0.04 * Math.max(w, h)), ring = [];
@@ -590,7 +592,7 @@ async function prep(blob, raw = false, tags = null, photo = null) {
       const was = d.filter((_, i) => i % 4 === 3);
       for (let p = 3; p < d.length; p += 4) d[p] = 255;
       keyOut(d, w, h);
-      const k2 = cleanAlpha(d, w, h, { pieces, fill: !open });
+      const k2 = cleanAlpha(d, w, h, opts);
       if (k2 < min || k2 > 0.9) was.forEach((a, i) => { d[i * 4 + 3] = a; }); else { kept = k2; hard = true; smoothEdges(d, w, h); } // the fill ate the piece, or found no floor: keep the model's cut. A colour-keyed edge gets softened
     }
     if (kept < min) return null;

@@ -2,17 +2,19 @@
 // The model leaves a see-through haze on flat tables and keeps rulers, tags, bags and specks.
 //  1. haze goes (alpha below `cut`)
 //  2. only the `pieces` biggest blobs survive, and only if at least `keep` × the biggest (a pair of shoes = 2, a tee = 1)
-//  3. small enclosed holes (a light logo the model read as table) are filled, unless they're the table's own color. Not on open pieces like chains
+//  3. small enclosed holes (a light logo the model read as table) are filled, unless they're the table's own color. Not on open pieces like chains.
+//     `lenses` (glasses, v6.21): every hole inside the frame is filled, any size or color: a lens is part of the glasses, clear or dark
 //  4. thin strips glued to the piece (a ruler touching a sneaker) are trimmed by a round opening;
 //     skipped when it would eat a lot of the piece, because then the piece itself is thin (a chain) or lacy.
 //  5. edges get a 1px inward feather so they don't stair-step
 // Returns the fraction of pixels kept.
-export function cleanAlpha(d, w, h, { cut = 128, keep = 0.25, trim = 0.025, pieces = Infinity, fill = true } = {}) {
+export function cleanAlpha(d, w, h, { cut = 128, keep = 0.25, trim = 0.025, pieces = Infinity, fill = true, lenses = false } = {}) {
   const n = w * h, m = new Uint8Array(n);
   for (let p = 0; p < n; p++) m[p] = d[p * 4 + 3] >= cut;
   let mask = bigBlobs(m, w, h, keep, pieces);
   // first: an unsure model leaves lace (a cap brim) that the trim would chew up
   if (fill) fillHoles(mask, w, h, 0.05, d, bgColor(d, m));
+  if (lenses) fillHoles(mask, w, h, Infinity, d, null);
   const r = Math.round(trim * Math.max(w, h));
   if (r > 0) {
     const core = bigBlobs(dist(mask, w, h, true).map(v => v > r), w, h, keep, pieces);

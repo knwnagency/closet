@@ -605,6 +605,17 @@ console.log('edges ok');
   assert.ok(!m.style([tee, hood, chain]).some(([, n]) => /high neck/.test(n)), 'a belt chain is not a necklace: a hoodie does not hide it');
   console.log('belt chain ok'); }
 
+// v6.21: glasses keep their lenses. The model clears a lens like background; open pieces (chains) leave holes open, so the middles were cut out.
+{ const w = 80, h = 40, d = new Uint8ClampedArray(w * h * 4), on = (x, y) => { const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 30; d[i + 3] = 255; };
+  for (let p = 0; p < w * h; p++) d[p * 4] = d[p * 4 + 1] = d[p * 4 + 2] = 240; // white table, alpha 0 everywhere
+  for (const cx of [25, 55]) for (let y = 8; y < 32; y++) for (let x = cx - 12; x < cx + 12; x++) if (Math.hypot((x - cx) / 12, (y - 20) / 12) >= 0.8 && Math.hypot((x - cx) / 12, (y - 20) / 12) < 1) on(x, y); // two rims
+  for (let x = 36; x < 44; x++) for (const y of [18, 19]) on(x, y); // bridge
+  for (let x = 2; x < 14; x++) for (const y of [19, 20]) on(x, y); for (let x = 66; x < 78; x++) for (const y of [19, 20]) on(x, y); // thin arms
+  const lens = () => d[(20 * w + 25) * 4 + 3], arm = () => d[(20 * w + 6) * 4 + 3], copy = Uint8ClampedArray.from(d);
+  cleanAlpha(d, w, h, { fill: false }); assert.equal(lens(), 0, 'as an open piece (like a chain) the lens stays a hole');
+  d.set(copy); cleanAlpha(d, w, h, { fill: false, lenses: true, trim: 0 }); assert.equal(lens(), 255, 'glasses: the lens is kept'); assert.ok(arm() > 0, 'and the thin arms stay on');
+  console.log('glasses lenses ok'); }
+
 // v5.89: the page's VERSION must match version.txt, or every phone loops on "New version ready" (a line-number bump missed it)
 { const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('./index.html', import.meta.url), 'utf8'), txt = readFileSync(new URL('./version.txt', import.meta.url), 'utf8');
   const page = html.match(/const VERSION = '([^']+)'/)?.[1], live = txt.split('\n')[0].trim();
