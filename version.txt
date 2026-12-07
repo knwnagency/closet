@@ -1,2 +1,2 @@
-2026.12.06 · v6.21
-Fix: glasses and shades keep their lenses when the background is removed, and their thin arms stay on. For glasses you already added, open the piece and tap Re-cut.
+2026.12.06 · v6.22
+New: keep what inspired a favorite. Open the favorite in Build and tap Add the inspo: upload a pic or screenshot, pick one from your Inspo board, or paste a Pinterest link. It shows on the favorite as inspired by, and looks you rebuild from an Inspo pic remember it on their own.

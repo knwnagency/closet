@@ -616,6 +616,14 @@ console.log('edges ok');
   d.set(copy); cleanAlpha(d, w, h, { fill: false, lenses: true, trim: 0 }); assert.equal(lens(), 255, 'glasses: the lens is kept'); assert.ok(arm() > 0, 'and the thin arms stay on');
   console.log('glasses lenses ok'); }
 
+// v6.22: a favorite's inspo link opens in the browser, so only web links get in (a "javascript:" link would run inside the app)
+{ const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('./index.html', import.meta.url), 'utf8').match(/^const cleanLink = .*$/m)?.[0];
+  assert.ok(src, 'cleanLink is in index.html'); const cleanLink = new Function(`${src}; return cleanLink;`)();
+  assert.equal(cleanLink('pin.it/1abc'), 'https://pin.it/1abc', 'a share link without https:// still works');
+  assert.equal(cleanLink(' https://www.pinterest.com/pin/123/ '), 'https://www.pinterest.com/pin/123/');
+  for (const bad of ['javascript:alert(1)', 'data:text/html,hi', 'hello', 'file:///etc/passwd']) assert.equal(cleanLink(bad), null, `${bad} is refused`);
+  assert.equal(cleanLink(''), null); console.log('inspo links ok'); }
+
 // v5.89: the page's VERSION must match version.txt, or every phone loops on "New version ready" (a line-number bump missed it)
 { const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('./index.html', import.meta.url), 'utf8'), txt = readFileSync(new URL('./version.txt', import.meta.url), 'utf8');
   const page = html.match(/const VERSION = '([^']+)'/)?.[1], live = txt.split('\n')[0].trim();

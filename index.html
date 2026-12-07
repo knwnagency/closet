@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.06 · v6.21'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.06 · v6.22'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -788,7 +788,7 @@ async function paletteOf(blob) {
 }
 // ponytail: hue/sat/light box for skin and hair-free faces; tan or camel clothes land here too — one tap turns them back on.
 const isSkin = hex => { const { h, s, l } = hexToHsl(hex); return h >= 5 && h <= 40 && s >= 0.2 && s <= 0.65 && l >= 0.35 && l <= 0.82; };
-async function addInspo(files) {
+async function addInspo(files, onAdd = null) {
   const made = [];
   for (const x of S.inspo) if (!x.fp && x.img instanceof Blob) { x.fp = await fpOf(x.img).catch(() => null); if (x.fp) putQuiet('inspo', x); } // older pics get a fingerprint once
   for (const f of files) {
@@ -796,7 +796,7 @@ async function addInspo(files) {
       const photo = await shrink(f, 1200), fp = await fpOf(photo).catch(() => null);
       if (fp && S.inspo.some(x => x.fp && fpDist(x.fp, fp) <= FP_SAME) && !confirm('This pic is already on your board. Add it again?')) continue;
       const ins = { id: uid(), img: photo, palette: [], off: [], at: Date.now(), fp, reading: true }; // on the board right away, colors fill in
-      S.inspo.push(ins); S.view = 'inspo'; S.inspoTab = 'board'; render(); toast('Reading the colors…');
+      S.inspo.push(ins); if (onAdd) await onAdd(ins); else { S.view = 'inspo'; S.inspoTab = 'board'; } render(); toast('Reading the colors…');
       let person = null; try { person = await ai(async () => segment(await toDataUrl(photo))); } catch (e) { console.warn(e); } // no model → whole pic
       ins.palette = await paletteOf(person ?? photo); ins.off = ins.palette.filter(isSkin); delete ins.reading;
       await put('inspo', ins); if (S.view === 'inspo') render(); made.push(ins);
@@ -916,7 +916,7 @@ function drillView() {
 }
 function favCard(o) { const title = lookName(o.items), worn = wornOn(dayKey(), o.key), pic = picFor(o.key);
   return `<article class="outfit fav" style="--tint:${tintOf(o.items)}">${pic ? fitCar(pic, o.items, true) : `<button class="flatbtn" data-buildkey="${o.key}" aria-label="Open ${esc(title)} in the builder">${flat(o.items)}</button>`}
-    <h3 class="display ftitle">${esc(title)}</h3>${(r => `<button class="tag o whychip" data-whyedit="${o.key}" aria-label="Why you saved it. Change">${r?.why ? `saved for: ${whyText(r)}` : 'why you saved it?'}</button>`)(S.saved.find(s => s.key === o.key))}<span class="mono wcount">${(b => b?.score != null ? `${matchPct(b.score)} match` : "doesn't pass your rules")(bestMode(o.items))}${(n => n ? ` · worn ${n}×` : '')(S.log.filter(l => l.key === o.key).length)}</span><div class="facts"><button class="btn sm ghost ${worn ? 'done' : ''}" data-wear="${o.key}">${worn ? 'Worn today ✓' : 'Wear today'}</button><button class="icon on" data-save="${o.key}" aria-label="Remove from favorites">${heart}</button><button class="btn sm ghost hitbtn ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="Got compliments">${ic('star')} ${isHit(o.key) ? 'A hit' : 'Compliments'}</button><button class="icon cmpbtn ${S.cmp?.includes(o.key) ? 'on' : ''}" data-cmp="${o.key}" aria-label="Compare this look" aria-pressed="${!!S.cmp?.includes(o.key)}">⇆</button></div></article>`; }
+    <h3 class="display ftitle">${esc(title)}</h3>${(r => `<button class="tag o whychip" data-whyedit="${o.key}" aria-label="Why you saved it. Change">${r?.why ? `saved for: ${whyText(r)}` : 'why you saved it?'}</button>${refChip(r)}`)(S.saved.find(s => s.key === o.key))}<span class="mono wcount">${(b => b?.score != null ? `${matchPct(b.score)} match` : "doesn't pass your rules")(bestMode(o.items))}${(n => n ? ` · worn ${n}×` : '')(S.log.filter(l => l.key === o.key).length)}</span><div class="facts"><button class="btn sm ghost ${worn ? 'done' : ''}" data-wear="${o.key}">${worn ? 'Worn today ✓' : 'Wear today'}</button><button class="icon on" data-save="${o.key}" aria-label="Remove from favorites">${heart}</button><button class="btn sm ghost hitbtn ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="Got compliments">${ic('star')} ${isHit(o.key) ? 'A hit' : 'Compliments'}</button><button class="icon cmpbtn ${S.cmp?.includes(o.key) ? 'on' : ''}" data-cmp="${o.key}" aria-label="Compare this look" aria-pressed="${!!S.cmp?.includes(o.key)}">⇆</button></div></article>`; }
 function outfitCard(o) {
   const isSaved = S.saved.some(s => s.key === o.key);
   return `<article class="outfit"><button class="flatbtn" data-buildkey="${o.key}" aria-label="Open in builder">${flat(o.items)}</button>
@@ -1613,6 +1613,7 @@ function buildView() {
       ${ok ? (v.score == null ? (w => `<p class="verdict bad">Doesn't work · ${esc(w.note)}</p>${w.piece ? `<div class="tools whyfix"><button class="tag" ${w.fix === 'tag' ? `data-open="${w.piece.id}"` : `data-swap="${slotOf(w.piece)}"`}>${w.fix === 'tag' ? `Check its tags` : `Swap the ${esc(SLOT_LABEL[slotOf(w.piece)].toLowerCase())}`}</button></div>` : (b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, 0))}`)(whyNot(o))
         : `<p class="verdict">Works as ${MODES[v.mode].label} · ${esc(v.note)}</p>${(b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, pct))}`) : ''}
       ${tags || tip ? `<div class="tags whytags">${tags}${tip ? `<span class="tag bad">${esc(tip)}</span>` : ''}</div>` : ''}
+      ${o.length ? refRow() : ''}
       ${o.length ? `<div class="tools">${S.past.length ? `<button class="tag o" data-action="undobuild">Undo</button>` : ''}${o.length && !ok ? `<button class="tag" data-action="fillbuild">Fill the rest</button>` : ''}${o.length ? `<button class="tag" data-action="possible">See outfit possibilities</button>` : ''}${ok ? `<button class="tag o" data-action="recolor">Recolor</button><button class="tag o" data-action="sharelook">${ic('share')} Share</button>` : ''}</div>` : `<div class="tools"><button class="tag o" data-go="inspo">Start from a pic</button></div>`}
       ${ok ? actionsHtml(o) : ''}
       ${o.length ? recentHtml() : `<div class="tags fromlib"><button class="tag o" data-go="inspo" data-inspotab="combos">Start from a color combo</button><button class="tag o" data-go="inspo" data-inspotab="rules">Start from a style rule</button></div>${starters.length ? `<div class="looks-h"><span>Or start from a look</span><span>saved or worn</span></div><div class="looks starters">${starters.map(r => mini(r, isFav(r.key))).join('')}</div>` : ''}
@@ -3039,7 +3040,9 @@ async function importBackup(file) {
 }
 const picker = (accept, multiple, fn) => { const i = Object.assign(document.createElement('input'), { type: 'file', accept, multiple }); i.onchange = () => { if (i.files.length) fn([...i.files]); i.value = ''; }; return i; };
 const restoreInput = picker('application/json,.json', false, ([f]) => importBackup(f));
-const inspoInput = picker('image/*', true, addInspo);
+const inspoInput = picker('image/*', true, fs => addInspo(fs));
+// v6.22: a pic for the look you're building: it goes on your Inspo board too, and the look points at it
+const refInput = picker('image/*', false, fs => addInspo(fs, ins => setRef({ inspo: ins.id })));
 let replacing = null;
 // More photos of a piece (back, detail, on you): kept as taken, no cut-out, in the originals store under <id>#<n>, listed in it.more.
 let angling = null;
@@ -3084,7 +3087,34 @@ function outfitByKey(k) {
 }
 // Builder from a piece: just that piece, the rest blank (each slot then lists best matches first). From the tab: blank.
 function buildWith(it) { sheet.close(); startBuild([it]); }
-function startBuild(items = []) { S.view = 'build'; setBuild(items.slice()); scrollTo(0, 0); }
+function startBuild(items = [], ref = null) { S.view = 'build'; setBuild(items.slice()); S.buildRef = ref; scrollTo(0, 0); }
+// v6.22: the inspo a favorite was built off: a pic on your Inspo board (inspo: id) and/or a link (link: Pinterest, any web page).
+// It lives on the favorite; while you build it rides along in S.buildRef, so saving the look (or a tweak of it) keeps it.
+const favOf = k => S.saved.find(r => r.key === k), refOf = r => r && (r.inspo || r.link) ? { inspo: r.inspo ?? null, link: r.link ?? null } : null;
+const curRef = () => refOf(favOf(keyOf(S.build ?? []))) ?? refOf(S.buildRef);
+// only web links: a "javascript:" or "data:" link would run in the app when tapped
+const cleanLink = v => { v = (v ?? '').trim(); if (!v) return null; try { const u = new URL(/^[a-z]+:/i.test(v) ? v : `https://${v}`); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : null; } catch { return null; } };
+const linkHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'link'; } };
+async function setRef(x) { const ref = { ...(curRef() ?? { inspo: null, link: null }), ...x }; S.buildRef = refOf(ref);
+  const r = favOf(keyOf(S.build ?? [])); if (r) { for (const k of ['inspo', 'link']) if (ref[k]) r[k] = ref[k]; else delete r[k]; await put('outfits', r); }
+  render(); }
+const refPic = id => S.inspo.find(x => x.id === id);
+// Build: "Inspired by" under the verdict. Shows the pic (tap for full size) and the link; a done look you haven't tagged gets one small button.
+const refRow = () => { const ref = curRef(), pic = ref?.inspo && refPic(ref.inspo);
+  if (!ref && !favOf(keyOf(S.build ?? []))) return ''; // the add button only on looks you saved, so it doesn't sit on every build
+  return `<div class="insporef">${pic ? `<button class="irpic" data-inspo="${pic.id}" aria-label="See the inspo pic"><img src="${src(pic)}" alt=""></button>` : ''}<div><span class="mono">${ref ? 'Inspired by' : 'Built off a pic or a pin?'}</span>
+    <div class="tags">${ref?.link ? `<a class="tag o" href="${esc(ref.link)}" target="_blank" rel="noopener">${esc(linkHost(ref.link))} ↗</a>` : ''}<button class="tag o" data-action="refedit">${ref ? 'Change' : '+ Add the inspo'}</button></div></div></div>`; };
+// Favorites: a small "inspired by" chip under the title (never on the outfit picture)
+const refChip = r => { const ref = refOf(r), pic = ref?.inspo && refPic(ref.inspo); if (!ref) return '';
+  return pic ? `<button class="tag o refchip" data-inspo="${pic.id}" aria-label="See the inspo pic"><img src="${src(pic)}" alt="">inspired by</button>`
+    : ref.link ? `<a class="tag o refchip" href="${esc(ref.link)}" target="_blank" rel="noopener">inspired by · ${esc(linkHost(ref.link))} ↗</a>` : ''; };
+function openRefEdit() { const ref = curRef();
+  showSheet(`<div class="pad refedit"><div class="pickhead"><div><div class="eyebrow">This look</div><h2>What inspired it?</h2></div>${closeBtn}</div>
+    <button class="btn wide" data-action="refupload">${ic('camera')} Upload a pic or screenshot</button>
+    ${S.inspo.length ? `<p class="pickh">Or pick one from your Inspo board</p><div class="pickgrid">${S.inspo.filter(x => !x.reading).slice().reverse().map(x => `<button class="${ref?.inspo === x.id ? 'on' : ''}" data-refpick="${x.id}" aria-label="Use this pic"><img src="${src(x)}" alt=""></button>`).join('')}</div>` : ''}
+    <p class="pickh">A link (Pinterest, Instagram, any page)</p>
+    <form class="reflink" data-form="reflink"><input type="text" name="reflink" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="pin.it/… or pinterest.com/pin/…" value="${esc(ref?.link ?? '')}" aria-label="Inspo link"><button class="btn ghost">Save link</button></form>
+    ${ref ? `<button class="btn ghost wide" data-action="refclear">Remove the inspo from this look</button>` : ''}</div>`); }
 // "Fill the rest": the best pick for each missing slot, one at a time, so each pick sees the ones before it.
 function fillBuild() {
   const next = S.build.slice();
@@ -3137,6 +3167,8 @@ document.addEventListener('input', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target.elements;
+  if (e.target.dataset.form === 'reflink') { const v = f.reflink.value, link = cleanLink(v);
+    if (v.trim() && !link) return toast("That doesn't look like a link"); await setRef({ link }); sheet.close(); return toast(link ? 'Link added to this look' : 'Link removed'); }
   if (e.target.id === 'wishform' || e.target.id === 'wishedit') {
     let link = f.link.value.trim(); if (link && !/^https?:\/\//.test(link) && /\.[a-z]{2,}/i.test(link)) link = 'https://' + link; if (!/^https?:\/\//.test(link)) link = '';
     const price = parseFloat(f.price.value.replace(/[^0-9.]/g, '')), fromLink = link && (u => decodeURIComponent(u.pathname.split('/').filter(x => /[a-z]{3}/i.test(x)).pop() ?? u.hostname).replace(/[-_]+/g, ' ').replace(/\.\w+$/, '').trim() || u.hostname.replace(/^www\./, ''))(new URL(link));
@@ -3403,7 +3435,11 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
     S.ideas = null; S.deck = null; S.cs = {}; render(); toast(`Fixed the type on ${fix.length} piece${fix.length === 1 ? '' : 's'}`); }
   else if (ds.action === 'opendetails') { const d = sheet.querySelector('details.more'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   else if (ds.action === 'build') startBuild();
-  else if (ds.action === 'clearbuild') setBuild([]);
+  else if (ds.action === 'clearbuild') { setBuild([]); S.buildRef = null; }
+  else if (ds.action === 'refedit') openRefEdit();
+  else if (ds.action === 'refupload') { if (sheet.open) { sheet.onclose = null; sheet.close(); } refInput.click(); }
+  else if (ds.action === 'refclear') { S.buildRef = null; await setRef({ inspo: null, link: null }); sheet.close(); toast('Inspo removed from this look'); }
+  else if (ds.refpick) { await setRef({ inspo: ds.refpick }); sheet.close(); toast('Inspo added to this look'); }
   else if (ds.action === 'resumebuild') setBuild(S.draft.map(byId).filter(Boolean));
   else if (ds.cyc) { const [sl, d] = ds.cyc.split('|'), cs = S.cs[sl]; if (!cs) return; const at = Math.max(0, Math.min(cs.ids.length - 1, cs.at + +d)); if (at === cs.at) return; cs.at = at; S.dropped = sl; const pick = byId(cs.ids[at]), rest = S.build.filter(p => !inS(sl)(p) && p !== pick); if (sl === 'Outer') S.outer = pick.id; if (sl === 'Extra') S.acc2 = pick.id; setBuild([...rest, pick], sl); } // same as the swipe: the outer layer row had no slot test, and the layer row took the jacket off too
   else if (ds.action === 'undobuild') { S.build = S.past.pop() ?? []; S.cs = {}; const by = bySlot(S.build, S.outer, S.acc2); S.outer = by.Outer?.id ?? null; S.acc2 = by.Extra?.id ?? null; S.draft = S.build.map(p => p.id); put('profile', { k: 'draft', ids: S.draft }); render(); }
@@ -3506,7 +3542,7 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.action === 'weather') askWeather();
   else if (ds.made) showMade(byId(ds.made));
   else if (ds.jump) document.getElementById('sec-' + ds.jump)?.scrollIntoView({ behavior: 'smooth' });
-  else if (ds.buildkey) { if (sheet.open) sheet.close(); startBuild(outfitByKey(ds.buildkey)?.items ?? []); }
+  else if (ds.buildkey) { if (sheet.open) sheet.close(); startBuild(outfitByKey(ds.buildkey)?.items ?? [], refOf(favOf(ds.buildkey))); }
   else if (ds.action === 'newcoll') openNewColl();
   else if (ds.action === 'capsules') openCapsules();
   else if (ds.capmix) { const p = mixParts(), next = p.includes(ds.capmix) ? p.filter(x => x !== ds.capmix) : [...p, ds.capmix]; await useCapsule(next.length > 1 ? 'mix:' + next.join(',') : next[0] ?? ''); openCapsules(); toast(next.length > 1 ? `Using ${capName()}` : next.length ? `Using ${capName()}` : 'Using all clothes'); }
@@ -3633,7 +3669,7 @@ ${list.map(i => `${i.id} · now called "${i.name}" · ${i.kind || i.cat} · ${co
     const ins = S.inspo.find(x => x.id === ds.lookbuild), ps = [];
     for (const g of ins.pieces) { const p = closestOwned(S.items, g) ?? (['Tops', 'Bottoms', 'Shoes'].includes(g.cat) ? closestOwned(S.items, g, Infinity) : null); if (p && !ps.includes(p) && ps.filter(q => slotOf(q) === slotOf(p)).length < (slotOf(p) === 'Layers' ? 2 : 1)) ps.push(p); } // tee + flannel + jacket: two layers
     for (const c of ['Tops', 'Bottoms', 'Shoes']) if (!ps.some(p => p.cat === c)) { const p = S.items.find(i => i.cat === c); if (p) ps.push(p); }
-    sheet.close(); startBuild(ps);
+    sheet.close(); startBuild(ps, { inspo: ins.id, link: null });
   }
   else if (ds.week) { S.weekOff = (S.weekOff ?? 0) + +ds.week; render(); }
   else if (ds.plan) openPlanPicker(ds.plan);
@@ -3685,7 +3721,9 @@ ${list.map(i => `${i.id} · now called "${i.name}" · ${i.kind || i.cat} · ${co
     S.inspoColors = ins.palette.filter(h => !ins.off.includes(h)); S.mode = 'inspo'; S.ideas = null; S.anchor = null; S.view = 'outfits'; S.tab = 'ideas';
     sheet.close(); render(); scrollTo(0, 0);
   }
-  else if (ds.inspodel) { await del('inspo', ds.inspodel); S.inspo = S.inspo.filter(x => x.id !== ds.inspodel); sheet.close(); render(); }
+  else if (ds.inspodel) { const used = S.saved.filter(r => r.inspo === ds.inspodel).length;
+    if (used && !confirm(`${used} favorite${used > 1 ? 's were' : ' was'} built off this pic. Remove it anyway? The look${used > 1 ? 's stay' : ' stays'}, just without the pic.`)) return;
+    await del('inspo', ds.inspodel); S.inspo = S.inspo.filter(x => x.id !== ds.inspodel); sheet.close(); render(); }
   else if (ds.toinspo) { const it = byId(ds.toinspo); if (!it) return; const b = await origOf(it) ?? await imgOf(it); if (!b) return toast("Couldn't find the photo");
     sheet.onclose = null; sheet.close(); const [ins] = await addInspo([new File([b], 'inspo.jpg', { type: b.type || 'image/jpeg' })]); // the original photo, not the cutout
     if (!ins) return; // nothing was added (you said no to the double, or it couldn't be read): the piece stays
@@ -3713,7 +3751,9 @@ ${list.map(i => `${i.id} · now called "${i.name}" · ${i.kind || i.cat} · ${co
     else {
       const o = outfitByKey(ds.save); if (!o) return;
       const mode = o.mode ?? (MODES[S.mode] && S.view !== 'build' ? S.mode : bestMode(o.items)?.mode) ?? 'custom';
-      const rec = { key: ds.save, ids: o.items.map(x => x.id), mode, savedAt: Date.now() }; await put('outfits', rec); S.saved.unshift(rec); toast('Added to favorites');
+      const rec = { key: ds.save, ids: o.items.map(x => x.id), mode, savedAt: Date.now() }, ref = ds.save === keyOf(S.build ?? []) && refOf(S.buildRef);
+      if (ref) { if (ref.inspo) rec.inspo = ref.inspo; if (ref.link) rec.link = ref.link; }
+      await put('outfits', rec); S.saved.unshift(rec); toast('Added to favorites');
     }
     syncTaste(); // favorites teach the scorer what you like together
     if (t.closest('#made')) { t.innerHTML = `${heart} ${isFav(ds.save) ? 'Saved' : 'Save'}`; return; } // keep your place in the looks
