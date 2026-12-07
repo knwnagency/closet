@@ -624,6 +624,12 @@ console.log('edges ok');
   for (const bad of ['javascript:alert(1)', 'data:text/html,hi', 'hello', 'file:///etc/passwd']) assert.equal(cleanLink(bad), null, `${bad} is refused`);
   assert.equal(cleanLink(''), null); console.log('inspo links ok'); }
 
+// v6.23: glasses come in gold and silver, and gold frames count as metal (no clash, metal matching)
+{ const m = await import('./match.js'), g = { cat: 'Accessories', kind: 'sunglasses', name: 'Gold aviators' };
+  assert.ok(m.materialsFor(g).includes('gold') && m.materialsFor(g).includes('acetate'), 'glasses offer gold, silver and acetate');
+  assert.ok(m.isMetal({ ...g, material: 'gold' }) && m.metalOf({ ...g, material: 'gold' }) === 'gold', 'gold frames are gold metal');
+  console.log('glasses metals ok'); }
+
 // v5.89: the page's VERSION must match version.txt, or every phone loops on "New version ready" (a line-number bump missed it)
 { const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('./index.html', import.meta.url), 'utf8'), txt = readFileSync(new URL('./version.txt', import.meta.url), 'utf8');
   const page = html.match(/const VERSION = '([^']+)'/)?.[1], live = txt.split('\n')[0].trim();

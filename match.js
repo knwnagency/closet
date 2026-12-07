@@ -53,7 +53,8 @@ export const materialsFor = p => { if (p?.cat !== 'Accessories') return MATERIAL
   if (/belt/i.test(k)) return ['leather', 'suede', 'canvas', 'nylon', 'elastic'];
   if (/bag|backpack|tote|purse|pouch/i.test(k)) return ['leather', 'suede', 'nylon', 'canvas', 'denim'];
   if (/cap|hat|beanie|bucket|fitted/i.test(k)) return ['cotton', 'wool', 'nylon', 'corduroy', 'denim', 'suede', 'knit', 'mesh'];
-  if (/glasses/i.test(k)) return ['metal', 'acetate', 'plastic'];
+  // v6.23: frames in real metals (gold, silver), so gold frames count as metal: they go with every color and pick the right metal next to your colors
+  if (/glasses|shades|goggles|eyewear/i.test(k)) return [...METALS, 'acetate', 'plastic'];
   if (/scarf|bandana/i.test(k)) return ['cotton', 'silk', 'wool', 'knit'];
   return [...METALS, ...MATERIALS]; };
 // A metal piece (silver chain, gold watch) goes with every color: never a color pop, never a clash. Set by its material or its name.
