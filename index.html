@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.06 · v6.24'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.07 · v6.25'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1779,8 +1779,8 @@ function openPairs(fresh = true) {
   const pq = fresh ? (S.pq = { deck: pairDeck(), at: 0, y: 0, no: 0 }) : S.pq, pr = pq.deck[pq.at], st = pairStats();
   const head = (eb, h) => `<div class="pickhead"><div><div class="eyebrow">${eb}</div><h2>${h}</h2></div>${closeBtn}</div>`;
   if (!pr) { render(); return showSheet(`<div class="pad lu">${head(st.cur ? `${st.cur}-day streak · ${st.n} taught` : `${st.n} taught`, !pq.deck.length ? 'Nothing new to ask' : st.today >= 10 ? 'Done for today' : `${10 - st.today} left today`)}
-    <p class="sub">${pq.deck.length ? `${pq.y} yes, ${pq.no} no. Your outfits now lean on the yeses and steer around the nos.${st.today >= 10 ? ' Come back tomorrow to keep the streak.' : ''}` : 'You already answered every pair it could ask. Add pieces, or come back after you wear more.'}</p>
-    ${pq.deck.length ? `<button class="btn wide" data-pc="start">10 more</button>` : ''}<button class="btn ghost wide" data-action="close">Done</button></div>`); }
+    <p class="sub">${pq.deck.length ? `${pq.y} yes, ${pq.no} no. Your outfits now lean on the yeses and steer around the nos.${st.today >= 10 ? ' Your streak is safe for today. Want to keep going? Every round teaches it more.' : ''}` : 'You already answered every pair it could ask. Add pieces, or come back after you wear more.'}</p>
+    ${pq.deck.length ? `<button class="btn wide" data-pc="start">Keep going · 10 more</button>` : ''}<button class="btn ghost wide" data-action="close">${pq.deck.length ? "I'm done for now" : 'Done'}</button></div>`); }
   const card = (x, cls) => `<div class="dcard ${cls}" data-kind="pair"><span class="hint"></span><div class="pairpics">${x.map(p => `<figure><img src="${src(p)}" alt=""><figcaption>${esc(p.name)}</figcaption></figure>`).join('')}</div></div>`;
   showSheet(`<div class="pad lu">${head(`${pq.at + 1} of ${pq.deck.length} · right yes, left no`, 'Do these go?')}
     <div class="stack lustack">${pq.deck[pq.at + 1] ? card(pq.deck[pq.at + 1], 'under') : ''}${card(pr, 'live lucard')}</div>
@@ -1796,14 +1796,12 @@ async function pairPick(y) { const pq = S.pq, pr = pq?.deck[pq.at]; if (!pr) ret
 const noColor = i => isDenim(i) || i.noPhoto, inSeason = i => forWeather([i], null, false, seasonNow()).length > 0, layTxt = sg => sg.replace(/>/g, ' under ');
 const knowsNow = () => { const p = S.profile ?? {}, pcs = r => r.ids.map(byId).filter(Boolean);
   return knows({ items: S.items, saved: S.saved, log: S.log, pairs: p.pairs, layers: p.layers, noColor, stacks: [...[...S.saved, ...S.log].map(r => stackSig(pcs(r))).filter(Boolean), ...(p.noStacks ?? [])] }); };
-function layerDeck(n = 5) {
-  const p = S.profile ?? {}, known = new Set([...(p.layers ?? []).map(l => l.sig), ...(p.noStacks ?? []), ...[...S.saved, ...S.log].map(r => stackSig(r.ids.map(byId).filter(Boolean))).filter(Boolean)]);
-  const rand = seeded(Math.floor(Math.random() * 1e9)), out = [];
-  // a cool day (8°) for 3 layers and a mild one (14°) for 2, whatever today's weather: this asks how you layer, not what to wear now
-  for (const t of [8, 14]) for (const o of today(pool(), { t, season: seasonNow(), rand, n: 30 })) {
-    const up = o.items.filter(p => p.cat === 'Tops' || p.cat === 'Layers'), sg = stackSig(up); if (sg && !known.has(sg) && out.length < n) { known.add(sg); out.push(up); } }
-  return out;
-}
+// v6.25: Layer check's search runs in the background worker (it froze the screen for seconds on a phone). It starts when the card shows,
+// so it's usually ready by the tap. Answers given since are filtered out on use, and the next round starts searching right away.
+const layerKnown = () => { const p = S.profile ?? {}; return new Set([...(p.layers ?? []).map(l => l.sig), ...(p.noStacks ?? []), ...[...S.saved, ...S.log].map(r => stackSig(r.ids.map(byId).filter(Boolean))).filter(Boolean)]); };
+const layerPrefetch = () => { const key = S.items.length; if (S.layerPre?.key !== key) S.layerPre = { key, p: runJob('layers', { items: pool(), season: seasonNow(), n: 12, seed: 1 + Math.floor(Math.random() * 2147483646), known: [...layerKnown()] }) }; };
+async function layerDeck(n = 5) { layerPrefetch(); const { decks } = await S.layerPre.p, known = layerKnown(); S.layerPre = null; layerPrefetch();
+  return decks.map(ids => ids.map(byId).filter(Boolean)).filter(u => u.length > 1 && !known.has(stackSig(u))).slice(0, n); }
 const trainTasks = td => { const k = knowsNow(), can = { pair: 1, layer: 1, keep: keepDeck(S.items, inSeason).length, color: colorDeck(S.items, noColor).length };
   // tasks started today stay on the card, the rest are picked by the weakest part of the meter
   // (ties, like Pair check and Still wear it both teaching pieces, take turns by day)
@@ -1811,20 +1809,25 @@ const trainTasks = td => { const k = knowsNow(), can = { pair: 1, layer: 1, keep
   const started = all.filter(t => td.by[t]), rest = all.filter(t => !td.by[t] && can[t]).sort((a, b) => k[TASKS[a].part] - k[TASKS[b].part] || turn(a) - turn(b)), n = Math.max(3, started.length);
   return { k, tasks: [...started, ...rest].slice(0, n), more: rest.slice(n - started.length) }; };
 const stylistCard = () => { const td = trainDays({ pairs: S.profile?.pairs, taught: S.profile?.taught }), { k, tasks, more } = trainTasks(td), left = t => Math.max(0, TASKS[t].n - (td.by[t] ?? 0)), done = tasks.every(t => !left(t));
+  if (tasks.includes('layer') || more.includes('layer')) setTimeout(layerPrefetch, 300);
   return `<div class="nudge glass traincard"><span class="mono">Train your stylist${td.cur ? ` · ${td.cur}-day streak` : ''}</span><b>Your stylist ${k.level} · ${k.total}%</b>
     <div class="trbar" role="progressbar" aria-valuenow="${k.total}" aria-valuemin="0" aria-valuemax="100" aria-label="How well your stylist knows you"><i style="width:${k.total}%"></i></div>
     <small class="sub">pieces ${k.pieces}% · colors ${k.colors}% · layers ${k.layers}%</small>
-    <div class="trtasks">${tasks.map(t => `<button class="trrow ${left(t) ? '' : 'done'}" data-${t === 'pair' ? 'pc="start"' : `tr="${t}|start"`}><span>${TASKS[t].name}</span><small>${left(t) ? `${left(t)} left` : 'Done'}</small></button>`).join('')}</div>
-    ${more.length ? `<div class="trmore"><small class="sub">More:</small>${more.map(t => `<button class="tag o" data-${t === 'pair' ? 'pc="start"' : `tr="${t}|start"`}>${TASKS[t].name}</button>`).join('')}</div>` : ''}
-    <small class="sub">${done ? 'Done for today, back tomorrow. Tap a task to do more.' : 'Every answer tunes your outfits.'}</small></div>`; };
+    <div class="trtasks">${tasks.map(t => `<button class="trrow ${left(t) ? '' : 'done'}" data-${t === 'pair' ? 'pc="start"' : `tr="${t}|start"`}><span>${TASKS[t].name}</span><small>${left(t) ? `${left(t)} left` : 'Done ✓ · go again'}</small></button>`).join('')}</div>
+    ${more.length ? `<div class="trmore"><small class="sub">More tasks:</small>${more.map(t => `<button class="tag o" data-${t === 'pair' ? 'pc="start"' : `tr="${t}|start"`}>${TASKS[t].name}</button>`).join('')}</div>` : ''}
+    <small class="sub">${done ? "Today's done and your streak is safe. Want more? Tap any task for another round. Every answer still teaches it." : 'Every answer tunes your outfits.'}</small></div>`; };
 function openTrain(t, fresh = true) {
   if (t === 'pair') return openPairs();
-  const tq = fresh || S.tq?.t !== t ? (S.tq = { t, deck: t === 'layer' ? layerDeck() : t === 'keep' ? keepDeck(S.items, inSeason) : colorDeck(S.items, noColor), at: 0, msg: '' }) : S.tq;
-  const x = tq.deck[tq.at], td = trainDays({ pairs: S.profile?.pairs, taught: S.profile?.taught }), left = Math.max(0, TASKS[t].n - (td.by[t] ?? 0)), k = knowsNow();
-  const head = (eb, h) => `<div class="pickhead"><div><div class="eyebrow">${eb}</div><h2>${h}</h2></div>${closeBtn}</div>`, msg = tq.msg ? `<p class="trmsg">${esc(tq.msg)}</p>` : '';
-  if (!x) { render(); return showSheet(`<div class="pad lu">${head(`${TASKS[t].name} · your stylist ${k.level} · ${k.total}%`, !tq.deck.length ? 'Nothing new to ask' : left ? 'Nice' : 'Done for today')}${msg}
-    <p class="sub">${tq.deck.length ? 'Your outfits use these answers from now on.' : { layer: 'It already knows every way of layering it would suggest. Add layers, or come back after you wear more.', keep: 'Everything in season got worn in the last 60 days, or you already answered. Nice.', color: 'Every color name is set. Nice.' }[t]}</p>
-    ${tq.deck.length ? `<button class="btn wide" data-tr="${t}|start">5 more</button>` : ''}<button class="btn ghost wide" data-action="close">Done</button></div>`); }
+  const head = (eb, h) => `<div class="pickhead"><div><div class="eyebrow">${eb}</div><h2>${h}</h2></div>${closeBtn}</div>`;
+  if (fresh && t === 'layer') { const tq = S.tq = { t, deck: null, at: 0, msg: '' };
+    showSheet(`<div class="pad lu">${head('Layer check', 'Finding ways you might layer…')}<p class="sub">A second or two. It looks through the layers Today would put together.</p></div>`);
+    layerDeck().then(d => { if (S.tq !== tq || !sheet.open) return; tq.deck = d; openTrain(t, false); }); return; }
+  const tq = fresh || S.tq?.t !== t ? (S.tq = { t, deck: t === 'keep' ? keepDeck(S.items, inSeason) : colorDeck(S.items, noColor), at: 0, msg: '' }) : S.tq;
+  const x = tq.deck[tq.at], td = trainDays({ pairs: S.profile?.pairs, taught: S.profile?.taught }), left = Math.max(0, TASKS[t].n - (td.by[t] ?? 0)), k = knowsNow(), msg = tq.msg ? `<p class="trmsg">${esc(tq.msg)}</p>` : '';
+  // v6.25: the end of a round says plainly that you can keep going
+  if (!x) { render(); return showSheet(`<div class="pad lu">${head(`${TASKS[t].name} · your stylist ${k.level} · ${k.total}%`, !tq.deck.length ? 'Nothing new to ask' : left ? 'Nice' : 'Done for today ✓')}${msg}
+    <p class="sub">${tq.deck.length ? `Your outfits use these answers from now on.${left ? '' : ' Your streak is safe for today. Want to keep going? Every round teaches it more.'}` : { layer: 'It already knows every way of layering it would suggest. Add layers, or come back after you wear more.', keep: 'Everything in season got worn in the last 60 days, or you already answered. Nice.', color: 'Every color name is set. Nice.' }[t]}</p>
+    ${tq.deck.length ? `<button class="btn wide" data-tr="${t}|start">Keep going · 5 more</button>` : ''}<button class="btn ghost wide" data-action="close">${tq.deck.length ? "I'm done for now" : 'Done'}</button></div>`); }
   const eb = `${tq.at + 1} of ${tq.deck.length}`, photo = p => `<div class="trpic"><img src="${src(p)}" alt=""></div><b class="luname">${esc(p.name)}</b>`;
   if (t === 'layer') {
     // inside out, left to right: the tee, then what goes over it (same order as the words under it)

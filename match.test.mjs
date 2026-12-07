@@ -639,6 +639,18 @@ console.log('edges ok');
   assert.ok(m.isMetal({ ...g, material: 'gold' }) && m.metalOf({ ...g, material: 'gold' }) === 'gold', 'gold frames are gold metal');
   console.log('glasses metals ok'); }
 
+// v6.25: Layer check's search runs in the worker: it finds ways of layering you haven't answered, never one you have
+{ const { jobs } = await import('./looks-worker.js'), m = await import('./match.js'); m.setTaste();
+  let n = 0; const P = (cat, kind, color, x = {}) => ({ id: 'L' + n++, name: kind, cat, kind, color, fit: 1, vibe: 'casual', ...x });
+  const items = [P('Tops', 't-shirt', '#f4f4f2'), P('Tops', 't-shirt', '#1b1a19'), P('Layers', 'flannel shirt', '#6b5442'), P('Layers', 'jacket', '#3f4a33'), P('Layers', 'hoodie', '#7d7b78'), P('Layers', 'jacket', '#1e2a45'),
+    P('Bottoms', 'jeans', '#4d6a8c'), P('Bottoms', 'chinos', '#d9cdb8'), P('Shoes', 'boots', '#6e4a2f'), P('Shoes', 'sneakers', '#f6f5f1')];
+  const all = jobs.layers({ items, season: 'cold', n: 12, seed: 7, known: [] }).decks, byId = id => items.find(p => p.id === id), sigs = all.map(ids => m.stackSig(ids.map(byId)));
+  assert.ok(all.length >= 1 && sigs.every(Boolean), 'finds ways to layer, each a real stack');
+  assert.equal(new Set(sigs).size, sigs.length, 'each way of layering asked once');
+  const again = jobs.layers({ items, season: 'cold', n: 12, seed: 7, known: [sigs[0]] }).decks.map(ids => m.stackSig(ids.map(byId)));
+  assert.ok(!again.includes(sigs[0]), 'a way you answered is never asked again');
+  console.log('layer check worker ok'); }
+
 // v5.89: the page's VERSION must match version.txt, or every phone loops on "New version ready" (a line-number bump missed it)
 { const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('./index.html', import.meta.url), 'utf8'), txt = readFileSync(new URL('./version.txt', import.meta.url), 'utf8');
   const page = html.match(/const VERSION = '([^']+)'/)?.[1], live = txt.split('\n')[0].trim();
