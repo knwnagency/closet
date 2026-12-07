@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.06 · v6.23'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.06 · v6.24'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -3090,30 +3090,46 @@ function buildWith(it) { sheet.close(); startBuild([it]); }
 function startBuild(items = [], ref = null) { S.view = 'build'; setBuild(items.slice()); S.buildRef = ref; scrollTo(0, 0); }
 // v6.22: the inspo a favorite was built off: a pic on your Inspo board (inspo: id) and/or a link (link: Pinterest, any web page).
 // It lives on the favorite; while you build it rides along in S.buildRef, so saving the look (or a tweak of it) keeps it.
-const favOf = k => S.saved.find(r => r.key === k), refOf = r => r && (r.inspo || r.link) ? { inspo: r.inspo ?? null, link: r.link ?? null } : null;
+const favOf = k => S.saved.find(r => r.key === k), refOf = r => r && (r.inspo || r.link) ? { inspo: r.inspo ?? null, link: r.link ?? null, thumb: r.thumb ?? null } : null;
 const curRef = () => refOf(favOf(keyOf(S.build ?? []))) ?? refOf(S.buildRef);
 // only web links: a "javascript:" or "data:" link would run in the app when tapped
 const cleanLink = v => { v = (v ?? '').trim(); if (!v) return null; try { const u = new URL(/^[a-z]+:/i.test(v) ? v : `https://${v}`); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : null; } catch { return null; } };
 const linkHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'link'; } };
-async function setRef(x) { const ref = { ...(curRef() ?? { inspo: null, link: null }), ...x }; S.buildRef = refOf(ref);
-  const r = favOf(keyOf(S.build ?? [])); if (r) { for (const k of ['inspo', 'link']) if (ref[k]) r[k] = ref[k]; else delete r[k]; await put('outfits', r); }
+// v6.24: a Pinterest pin link shows the pin's picture. Its id goes to Pinterest's public widget data (the one endpoint that lets apps read it),
+// which names the 564px image. The picture loads from Pinterest when shown (Pinterest doesn't let apps save it, so it needs signal).
+// pin.it short links can't be followed from an app (Pinterest blocks it), so those ask for a screenshot instead.
+const pinId = u => (u ?? '').match(/pinterest\.[a-z.]+\/pin\/(?:[^/?#]*--)?(\d{6,})/i)?.[1] ?? null;
+// only pictures on Pinterest's image server get shown
+const pinImg = u => /^https:\/\/i\.pinimg\.com\/[\w./-]+$/.test(u ?? '') ? u : null;
+async function pinThumb(link) { const id = pinId(link); if (!id) return null;
+  try { const r = await fetch(`https://widgets.pinterest.com/v3/pidgets/pins/info/?pin_ids=${id}`, { credentials: 'omit', referrerPolicy: 'no-referrer' }); const d = (await r.json())?.data?.[0]?.images;
+    return pinImg(d?.['564x']?.url ?? d?.['237x']?.url); } catch { return null; } }
+const thumbImg = t => `<img src="${esc(t)}" alt="" referrerpolicy="no-referrer">`;
+// pins saved in v6.22 (before pictures) get theirs once; thumb: null marks "tried, none"
+setTimeout(async () => { let n = 0; for (const r of S.saved.filter(r => r.link && !('thumb' in r) && pinId(r.link))) { r.thumb = await pinThumb(r.link); await put('outfits', r); n += !!r.thumb; } if (n) render(); }, 4000);
+async function setRef(x) { const ref = { ...(curRef() ?? { inspo: null, link: null, thumb: null }), ...x }; S.buildRef = refOf(ref);
+  const r = favOf(keyOf(S.build ?? [])); if (r) { for (const k of ['inspo', 'link', 'thumb']) if (ref[k]) r[k] = ref[k]; else delete r[k]; await put('outfits', r); }
   render(); }
 const refPic = id => S.inspo.find(x => x.id === id);
 // Build: "Inspired by" under the verdict. Shows the pic (tap for full size) and the link; a done look you haven't tagged gets one small button.
 const refRow = () => { const ref = curRef(), pic = ref?.inspo && refPic(ref.inspo);
   if (!ref && !favOf(keyOf(S.build ?? []))) return ''; // the add button only on looks you saved, so it doesn't sit on every build
-  return `<div class="insporef">${pic ? `<button class="irpic" data-inspo="${pic.id}" aria-label="See the inspo pic"><img src="${src(pic)}" alt=""></button>` : ''}<div><span class="mono">${ref ? 'Inspired by' : 'Built off a pic or a pin?'}</span>
-    <div class="tags">${ref?.link ? `<a class="tag o" href="${esc(ref.link)}" target="_blank" rel="noopener">${esc(linkHost(ref.link))} ↗</a>` : ''}<button class="tag o" data-action="refedit">${ref ? 'Change' : '+ Add the inspo'}</button></div></div></div>`; };
+  const thumb = !pic && pinImg(ref?.thumb), bare = ref?.link && !pic && !thumb;
+  return `<div class="insporef">${pic ? `<button class="irpic" data-inspo="${pic.id}" aria-label="See the inspo pic"><img src="${src(pic)}" alt=""></button>` : thumb ? `<a class="irpic" href="${esc(ref.link)}" target="_blank" rel="noopener" aria-label="Open the pin">${thumbImg(thumb)}</a>` : ''}<div><span class="mono">${ref ? 'Inspired by' : 'Built off a pic or a pin?'}</span>
+    <div class="tags">${ref?.link ? `<a class="tag o" href="${esc(ref.link)}" target="_blank" rel="noopener">${esc(linkHost(ref.link))} ↗</a>` : ''}${bare ? `<button class="tag o" data-action="refupload">+ Add a screenshot</button>` : ''}<button class="tag o" data-action="refedit">${ref ? 'Change' : '+ Add the inspo'}</button></div>
+    ${bare ? `<p class="sub">${/pin\.it/i.test(ref.link) ? "Short pin.it links can't show the picture" : "This link can't show a picture"}, so add a screenshot to see it here.</p>` : ''}</div></div>`; };
 // Favorites: a small "inspired by" chip under the title (never on the outfit picture)
 const refChip = r => { const ref = refOf(r), pic = ref?.inspo && refPic(ref.inspo); if (!ref) return '';
+  const thumb = pinImg(ref.thumb);
   return pic ? `<button class="tag o refchip" data-inspo="${pic.id}" aria-label="See the inspo pic"><img src="${src(pic)}" alt="">inspired by</button>`
+    : thumb ? `<a class="tag o refchip" href="${esc(ref.link)}" target="_blank" rel="noopener">${thumbImg(thumb)}inspired by ↗</a>`
     : ref.link ? `<a class="tag o refchip" href="${esc(ref.link)}" target="_blank" rel="noopener">inspired by · ${esc(linkHost(ref.link))} ↗</a>` : ''; };
 function openRefEdit() { const ref = curRef();
   showSheet(`<div class="pad refedit"><div class="pickhead"><div><div class="eyebrow">This look</div><h2>What inspired it?</h2></div>${closeBtn}</div>
     <button class="btn wide" data-action="refupload">${ic('camera')} Upload a pic or screenshot</button>
     ${S.inspo.length ? `<p class="pickh">Or pick one from your Inspo board</p><div class="pickgrid">${S.inspo.filter(x => !x.reading).slice().reverse().map(x => `<button class="${ref?.inspo === x.id ? 'on' : ''}" data-refpick="${x.id}" aria-label="Use this pic"><img src="${src(x)}" alt=""></button>`).join('')}</div>` : ''}
-    <p class="pickh">A link (Pinterest, Instagram, any page)</p>
-    <form class="reflink" data-form="reflink"><input type="text" name="reflink" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="pin.it/… or pinterest.com/pin/…" value="${esc(ref?.link ?? '')}" aria-label="Inspo link"><button class="btn ghost">Save link</button></form>
+    <p class="pickh">A link (Pinterest, Instagram, any page)</p><p class="sub">A pinterest.com/pin/ link shows the pin's picture. In the Pinterest app, Share › Copy link gives a short pin.it link: open it in Safari and copy the address from there, or add a screenshot.</p>
+    <form class="reflink" data-form="reflink"><input type="text" name="reflink" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="pinterest.com/pin/… shows the picture" value="${esc(ref?.link ?? '')}" aria-label="Inspo link"><button class="btn ghost">Save link</button></form>
     ${ref ? `<button class="btn ghost wide" data-action="refclear">Remove the inspo from this look</button>` : ''}</div>`); }
 // "Fill the rest": the best pick for each missing slot, one at a time, so each pick sees the ones before it.
 function fillBuild() {
@@ -3168,7 +3184,8 @@ document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target.elements;
   if (e.target.dataset.form === 'reflink') { const v = f.reflink.value, link = cleanLink(v);
-    if (v.trim() && !link) return toast("That doesn't look like a link"); await setRef({ link }); sheet.close(); return toast(link ? 'Link added to this look' : 'Link removed'); }
+    if (v.trim() && !link) return toast("That doesn't look like a link"); const thumb = link ? await pinThumb(link) : null; await setRef({ link, thumb }); sheet.close();
+    return toast(!link ? 'Link removed' : thumb ? 'Pin added, with its picture' : 'Link added to this look'); }
   if (e.target.id === 'wishform' || e.target.id === 'wishedit') {
     let link = f.link.value.trim(); if (link && !/^https?:\/\//.test(link) && /\.[a-z]{2,}/i.test(link)) link = 'https://' + link; if (!/^https?:\/\//.test(link)) link = '';
     const price = parseFloat(f.price.value.replace(/[^0-9.]/g, '')), fromLink = link && (u => decodeURIComponent(u.pathname.split('/').filter(x => /[a-z]{3}/i.test(x)).pop() ?? u.hostname).replace(/[-_]+/g, ' ').replace(/\.\w+$/, '').trim() || u.hostname.replace(/^www\./, ''))(new URL(link));
@@ -3438,7 +3455,7 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.action === 'clearbuild') { setBuild([]); S.buildRef = null; }
   else if (ds.action === 'refedit') openRefEdit();
   else if (ds.action === 'refupload') { if (sheet.open) { sheet.onclose = null; sheet.close(); } refInput.click(); }
-  else if (ds.action === 'refclear') { S.buildRef = null; await setRef({ inspo: null, link: null }); sheet.close(); toast('Inspo removed from this look'); }
+  else if (ds.action === 'refclear') { S.buildRef = null; await setRef({ inspo: null, link: null, thumb: null }); sheet.close(); toast('Inspo removed from this look'); }
   else if (ds.refpick) { await setRef({ inspo: ds.refpick }); sheet.close(); toast('Inspo added to this look'); }
   else if (ds.action === 'resumebuild') setBuild(S.draft.map(byId).filter(Boolean));
   else if (ds.cyc) { const [sl, d] = ds.cyc.split('|'), cs = S.cs[sl]; if (!cs) return; const at = Math.max(0, Math.min(cs.ids.length - 1, cs.at + +d)); if (at === cs.at) return; cs.at = at; S.dropped = sl; const pick = byId(cs.ids[at]), rest = S.build.filter(p => !inS(sl)(p) && p !== pick); if (sl === 'Outer') S.outer = pick.id; if (sl === 'Extra') S.acc2 = pick.id; setBuild([...rest, pick], sl); } // same as the swipe: the outer layer row had no slot test, and the layer row took the jacket off too
@@ -3752,7 +3769,7 @@ ${list.map(i => `${i.id} · now called "${i.name}" · ${i.kind || i.cat} · ${co
       const o = outfitByKey(ds.save); if (!o) return;
       const mode = o.mode ?? (MODES[S.mode] && S.view !== 'build' ? S.mode : bestMode(o.items)?.mode) ?? 'custom';
       const rec = { key: ds.save, ids: o.items.map(x => x.id), mode, savedAt: Date.now() }, ref = ds.save === keyOf(S.build ?? []) && refOf(S.buildRef);
-      if (ref) { if (ref.inspo) rec.inspo = ref.inspo; if (ref.link) rec.link = ref.link; }
+      if (ref) for (const k of ['inspo', 'link', 'thumb']) if (ref[k]) rec[k] = ref[k];
       await put('outfits', rec); S.saved.unshift(rec); toast('Added to favorites');
     }
     syncTaste(); // favorites teach the scorer what you like together

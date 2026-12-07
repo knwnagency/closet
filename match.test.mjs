@@ -622,7 +622,16 @@ console.log('edges ok');
   assert.equal(cleanLink('pin.it/1abc'), 'https://pin.it/1abc', 'a share link without https:// still works');
   assert.equal(cleanLink(' https://www.pinterest.com/pin/123/ '), 'https://www.pinterest.com/pin/123/');
   for (const bad of ['javascript:alert(1)', 'data:text/html,hi', 'hello', 'file:///etc/passwd']) assert.equal(cleanLink(bad), null, `${bad} is refused`);
-  assert.equal(cleanLink(''), null); console.log('inspo links ok'); }
+  assert.equal(cleanLink(''), null);
+  // v6.24: the pin's id is read from the link, and only Pinterest's image server is shown
+  const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8'), fn = name => new Function(`${html.match(new RegExp(`^const ${name} = .*$`, 'm'))[0]}; return ${name};`)();
+  const pinId = fn('pinId'), pinImg = fn('pinImg');
+  assert.equal(pinId('https://www.pinterest.com/pin/99360735500167749/'), '99360735500167749');
+  assert.equal(pinId('https://pinterest.co.uk/pin/fall-fits--99360735500167749/?utm=x'), '99360735500167749', 'a titled pin, another country');
+  assert.equal(pinId('https://pin.it/1abc'), null, 'short links have no id'); assert.equal(pinId('https://instagram.com/p/xyz'), null);
+  assert.equal(pinImg('https://i.pinimg.com/564x/a7/66/56/a7.jpg'), 'https://i.pinimg.com/564x/a7/66/56/a7.jpg');
+  for (const bad of ['https://evil.com/x.jpg', 'javascript:1', 'https://i.pinimg.com/x.jpg" onerror="alert(1)']) assert.equal(pinImg(bad), null, `${bad} is not shown`);
+  console.log('inspo links ok'); }
 
 // v6.23: glasses come in gold and silver, and gold frames count as metal (no clash, metal matching)
 { const m = await import('./match.js'), g = { cat: 'Accessories', kind: 'sunglasses', name: 'Gold aviators' };

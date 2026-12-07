@@ -1,2 +1,2 @@
-2026.12.06 · v6.23
-Glasses and shades can be gold, silver, rose gold or steel now (not just metal), so gold frames go with every color and get matched like your other gold pieces.
+2026.12.06 · v6.24
+Inspired by shows the picture now: paste a pinterest.com/pin/ link and the pin's image shows on the favorite. Short pin.it links can't show one, so the look offers to add a screenshot instead.
