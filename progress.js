@@ -44,7 +44,7 @@ export function badges({ items, log, saved }, today) {
 // ---------- style points, levels, unlocks (Me › Streak) ----------
 // Points come from what you did (logged days, streaks, first wears, saves, badges), so they sync with your backup and never drift.
 export const LEVELS = [[0, 'Fresh'], [150, 'Rookie'], [400, 'Regular'], [900, 'Sharp'], [1800, 'Fly'], [3500, 'Tastemaker'], [7000, 'Icon'], [14000, 'Legend']];
-export function points({ items, log, saved, pairs = [] }, today = dayKey()) {
+export function points({ items, log, saved, pairs = [], taught = [] }, today = dayKey()) {
   const byDay = {}, add = (d, n) => { byDay[d] = (byDay[d] ?? 0) + n; }, worn = new Set();
   let run = 0, last;
   for (const d of [...new Set(log.map(l => l.day.slice(0, 10)))].sort()) { run = last && prevDay(d) === last ? run + 1 : 1; last = d; add(d, 10 + Math.min(run - 1, 10) * 2); } // a logged day: 10, plus 2 per streak day (up to +20)
@@ -52,8 +52,8 @@ export function points({ items, log, saved, pairs = [] }, today = dayKey()) {
     if (l.day.includes('#')) add(d, 5); if (l.src === 'today') add(d, 3); // a second outfit that day, a pick from Today
     for (const id of l.ids ?? []) if (!worn.has(id)) { worn.add(id); add(d, 5); } } // every piece's first wear: wear your whole closet
   for (const s of saved) if (s.savedAt) add(dayKey(s.savedAt), 3);
-  // Pair check: 1 a pair, up to 20 a day
-  const pd = {}; for (const p of pairs) { const d = dayKey(p.at); if ((pd[d] = (pd[d] ?? 0) + 1) <= 20) add(d, 1); }
+  // Pair check and the other Train your stylist tasks (v6.20): 1 an answer, up to 20 a day across all of them
+  const pd = {}; for (const p of [...pairs, ...taught]) { const d = dayKey(p.at); if ((pd[d] = (pd[d] ?? 0) + 1) <= 20) add(d, 1); }
   const total = Object.values(byDay).reduce((t, n) => t + n, 0) + badges({ items, log, saved }, today).filter(b => b.done).length * 25;
   return { total, byDay };
 }
@@ -66,3 +66,33 @@ export const UNLOCKS = [
   { id: 'noir', name: 'Noir', desc: 'A true-black theme', need: '14-day streak', ok: c => c.best >= 14 },
 ];
 export const unlocks = (ctx, today = dayKey()) => { const best = streaks(ctx.log, today).best, level = levelOf(points(ctx, today).total).i; return UNLOCKS.map(u => ({ ...u, done: u.ok({ best, level }) })); };
+
+// ---------- v6.20 Train your stylist ----------
+// Quick tasks, each teaching one thing. Pair check keeps its own list (profile.pairs); the others log { t, at } in profile.taught.
+const D = 864e5;
+export const TASKS = { pair: { name: 'Pair check', n: 10, part: 'pieces' }, layer: { name: 'Layer check', n: 5, part: 'layers' }, keep: { name: 'Still wear it?', n: 5, part: 'pieces' }, color: { name: 'Name the color', n: 5, part: 'colors' } };
+const clothes = items => items.filter(i => i.cat !== 'Accessories' && !i.stored);
+const share = (xs, f) => xs.length ? xs.filter(f).length / xs.length : 0;
+// How well it knows you, only from what you've told it. pieces: your clothes it has a read on (worn, saved, answered, rated).
+// colors: color names you confirmed or set (noColor: pieces it never asks about, like denim). layers: ways of layering it knows.
+// ponytail: 6 known layer ways = full marks, a fixed bar; count the closet's possible stacks if that ever feels off.
+export function knows({ items, saved = [], log = [], pairs = [], layers = [], stacks = [], noColor = () => false }) {
+  const cl = clothes(items), seen = new Set([...saved, ...log, ...pairs].flatMap(r => r.ids ?? []));
+  const parts = { pieces: share(cl, i => seen.has(i.id) || i.keepAt || i.rate), colors: share(cl, i => noColor(i) || i.cname || i.cnameOk),
+    layers: Math.min(1, new Set([...stacks, ...layers.map(l => l.sig)]).size / 6) };
+  const total = Math.round((parts.pieces + parts.colors + parts.layers) / 3 * 100);
+  return { ...Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v * 100)])), total, level: total < 25 ? 'just met you' : total < 50 ? 'learning you' : total < 75 ? 'gets you' : 'knows you' };
+}
+// Still wear it?: clothes you've had 2+ weeks and haven't worn in 60 days, in season (a coat in July isn't a sign), not asked in 120 days. Oldest wear first.
+export const keepDeck = (items, inSeason = () => true, now = Date.now(), n = 5) => clothes(items)
+  .filter(i => now - (i.createdAt ?? now) > 14 * D && now - (i.lastWorn ?? i.createdAt ?? now) > 60 * D && !(now - (i.keepAt ?? 0) < 120 * D) && inSeason(i))
+  .sort((a, b) => (a.lastWorn ?? a.createdAt ?? 0) - (b.lastWorn ?? b.createdAt ?? 0)).slice(0, n);
+// Name the color: real photos whose color name you haven't set or confirmed, the ones you wear most first (a wrong name there costs the most).
+export const colorDeck = (items, noColor = () => false, n = 5) => clothes(items).filter(i => !i.noPhoto && !noColor(i) && !i.cname && !i.cnameOk)
+  .sort((a, b) => (b.wears ?? 0) - (a.wears ?? 0) || (b.lastWorn ?? 0) - (a.lastWorn ?? 0)).slice(0, n);
+// Answers today per task, all-time count, and the streak across every task.
+export function trainDays({ pairs = [], taught = [] }, today = dayKey()) {
+  const all = [...pairs.map(p => ({ t: 'pair', at: p.at })), ...taught], by = {};
+  for (const x of all) if (dayKey(x.at) === today) by[x.t] = (by[x.t] ?? 0) + 1;
+  return { n: all.length, by, cur: streaks(all.map(x => ({ day: dayKey(x.at) })), today).cur };
+}

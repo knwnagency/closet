@@ -1,2 +1,2 @@
-2026.12.06 · v6.19
-Fixes: outfit photos on Favorites no longer show through the bottom menu. Build's swap suggestions wrap inside the screen. The pick sheet's Best match line has its margin back. After typing in a search, the menu and the pick sheet snap back to the bottom instead of staying where the keyboard was.
+2026.12.06 · v6.20
+New: Train your stylist on the Quiz tab. A meter shows how well the app knows you, and 3 quick tasks a day: Layer check, Still wear it?, Name the color, plus Pair check. Every answer tunes your outfits. Fix: belt and wallet chains are accessories now, so Build lists them under accessory and a look can wear one with a belt.

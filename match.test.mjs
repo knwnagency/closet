@@ -575,6 +575,36 @@ console.log('edges ok');
   assert.ok(u.bestdressed && !u.gold && !u.noir, '3-day streak unlocks Best Dressed only');
   console.log('points and unlocks ok'); }
 
+// v6.20 Train your stylist: the meter only counts what you told it, the decks skip what's known, and every answer changes the suggestions
+{ const pr = await import('./progress.js'), m = await import('./match.js'), D = 864e5, now = new Date(2026, 11, 6).getTime();
+  const P = (id, x = {}) => ({ id, cat: 'Tops', kind: 't-shirt', color: '#5f6b45', createdAt: now - 200 * D, ...x });
+  const items = [P('a', { lastWorn: now - 90 * D }), P('b', { lastWorn: now - 5 * D, wears: 9 }), P('c', { lastWorn: now - 300 * D, keepAt: now - 10 * D }), P('d', { stored: true }), P('e', { createdAt: now - 3 * D }), P('f', { cat: 'Layers', kind: 'coat', lastWorn: now - 100 * D })];
+  assert.deepEqual(pr.keepDeck(items, i => i.kind !== 'coat', now).map(i => i.id), ['a'], 'Still wear it?: 60+ days unworn, in season, not just asked, not new, not stored');
+  assert.deepEqual(pr.colorDeck([...items, P('g', { cname: 'olive' }), P('h', { cnameOk: now }), P('i', { noPhoto: true })], i => i.id === 'f', 9).map(i => i.id), ['b', 'a', 'c', 'e'], 'Name the color: most worn first, skips named, confirmed, stand-ins and denim');
+  const k0 = pr.knows({ items }), k1 = pr.knows({ items: items.map(i => i.id === 'a' ? { ...i, cnameOk: now, keepAt: now } : i), layers: [{ sig: 't-shirt>flannel shirt>jacket', y: 1 }, { sig: 't-shirt>hoodie', y: 0 }] });
+  assert.deepEqual([k0.pieces, k0.colors, k0.layers], [20, 0, 0], 'only told things count: 1 of 5 pieces answered (c), no colors, no layers'); assert.ok(k1.pieces > 0 && k1.colors > 0 && k1.layers === 33 && k1.total > k0.total, 'each answer moves its part of the meter');
+  assert.equal(pr.knows({ items: [] }).total, 0, 'an empty closet is not "knows you"');
+  const td = pr.trainDays({ pairs: [{ at: now }], taught: [{ t: 'layer', at: now }, { t: 'layer', at: now - D }, { t: 'keep', at: now - 3 * D }] }, pr.dayKey(now));
+  assert.deepEqual([td.by.pair, td.by.layer, td.by.keep, td.cur, td.n], [1, 1, undefined, 2, 4], 'answers today per task, and one streak across all tasks');
+  const base = { items: [], log: [], saved: [] }; assert.equal(pr.points({ ...base, pairs: Array(15).fill({ at: now }), taught: Array(15).fill({ t: 'color', at: now }) }, pr.dayKey(now)).total, 20, 'every task counts 1, still 20 a day max');
+  // Layer check: a yes lets that way of layering through even when the color rule would stop it, a no stops it
+  const tee = { id: 't', cat: 'Tops', kind: 't-shirt', color: '#2f5fb0' }, fl = { id: 'f', cat: 'Layers', kind: 'flannel shirt', color: '#b84a2e' }, jk = { id: 'j', cat: 'Layers', kind: 'jacket', color: '#3f6b3a' }, sig = m.stackSig([tee, fl, jk]);
+  m.setTaste(); const ruled = m.stackOk([tee, fl, jk]);
+  m.setTaste({ stacks: [sig] }); assert.equal(m.stackOk([tee, fl, jk]), true, 'a yes on a layer check lets it through');
+  m.setTaste({ noStacks: [sig] }); assert.equal(m.stackOk([tee, fl, jk]), false, 'a no on a layer check stops it'); m.setTaste();
+  assert.equal(ruled, false, 'three colors up top: the rule alone says no, so the yes really changed something');
+  console.log('train your stylist ok'); }
+
+// v6.20: a belt chain is an accessory you wear with a belt (it was stuck in the belt's spot, so Build's "+ accessory" never listed it)
+{ const m = await import('./match.js'), A = (name, kind, x = {}) => ({ id: name, name, kind, cat: 'Accessories', color: '#c0c0c0', ...x });
+  const chain = A('Belt Chain', 'belt chain', { material: 'stainless steel' }), belt = A('Black Belt', 'belt', { color: '#111111' });
+  assert.equal(m.slotOf(chain), 'Accessory', 'belt chain sits with the accessories'); assert.equal(m.slotOf(A('Wallet chain', 'chain')), 'Accessory');
+  assert.equal(m.slotOf(belt), 'Belt'); assert.equal(m.slotOf(A('Silver chain belt', 'chain belt')), 'Belt', 'a belt made of chain is still a belt');
+  const by = m.bySlot([belt, chain]); assert.ok(by.Belt === belt && by.Accessory === chain, 'a look can wear a belt and a belt chain together');
+  const hood = { id: 'h', name: 'Grey hoodie', kind: 'hoodie', cat: 'Layers', color: '#7d7b78' }, tee = { id: 't', name: 'White tee', kind: 't-shirt', cat: 'Tops', color: '#f4f4f2' };
+  assert.ok(!m.style([tee, hood, chain]).some(([, n]) => /high neck/.test(n)), 'a belt chain is not a necklace: a hoodie does not hide it');
+  console.log('belt chain ok'); }
+
 // v5.89: the page's VERSION must match version.txt, or every phone loops on "New version ready" (a line-number bump missed it)
 { const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('./index.html', import.meta.url), 'utf8'), txt = readFileSync(new URL('./version.txt', import.meta.url), 'utf8');
   const page = html.match(/const VERSION = '([^']+)'/)?.[1], live = txt.split('\n')[0].trim();

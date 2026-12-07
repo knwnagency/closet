@@ -416,7 +416,7 @@ export function style(ps) {
   if (value) out.push(value);
   else if (vis && b && !isDenim(b) && Math.abs(hexToHsl(vis.color).l - hexToHsl(b.color).l) >= 0.45) out.push([0.3, hexToHsl(vis.color).l > hexToHsl(b.color).l ? 'Light up top, dark below, a clean split' : 'Dark up top, light below, a clean split']);
   // jewelry and necklines: a chain shows on a tee, tank or open collar; it disappears under a hood or turtleneck
-  const chain = ps.find(p => p.cat === 'Accessories' && /chain|necklace|pendant/i.test(`${p.kind} ${p.name}`)), neck = layer && /hoodie|turtleneck|zip/i.test(`${layer.kind} ${layer.name}`) ? layer : top;
+  const chain = ps.find(p => p.cat === 'Accessories' && /chain|necklace|pendant/i.test(`${p.kind} ${p.name}`) && !waistChain(p)), neck = layer && /hoodie|turtleneck|zip/i.test(`${layer.kind} ${layer.name}`) ? layer : top;
   if (chain && neck) /turtleneck|hoodie/i.test(`${neck.kind} ${neck.name}`) ? out.push([-0.2, 'A chain gets lost under a high neck']) : /tee|t-shirt|tank|button|polo|jersey/i.test(`${neck.kind} ${neck.name}`) && out.push([0.2, `Chain over ${/button|polo/i.test(neck.kind) ? 'an open collar' : 'a crewneck'}`]);
   // belts: blend in, or repeat a color from the fit (shoes, bag, cap)
   const belt = ps.find(p => p.cat === 'Accessories' && /belt/i.test(`${p.kind} ${p.name}`));
@@ -452,7 +452,7 @@ export function style(ps) {
     if (jl < 0.3 && tl > 0.65) out.push([0.3, 'Dark jeans, light top']); else if (jl > 0.55 && tl < 0.35) out.push([0.3, 'Light jeans, dark top']); else if (jl >= 0.3 && jl <= 0.55 && isNeutral(up.color)) out.push([0.2, 'Mid wash jeans, neutral top']); }
   // metal tone: silver near cool and dark colors, gold near warm ones, judged on the piece it sits on. A bonus only: gold on a black tee is a staple.
   const metal = ps.find(isMetal), mt = metal && (/gold/.test(metalOf(metal)) ? 'gold' : 'silver');
-  const near = metal && (/chain|necklace|pendant/i.test(`${metal.name} ${metal.kind}`) ? neck ?? up : up);
+  const near = metal && (/chain|necklace|pendant/i.test(`${metal.name} ${metal.kind}`) && !waistChain(metal) ? neck ?? up : up);
   if (near && METAL[mt].includes(colorName(near.color))) out.push([0.2, `${cap(mt)} with ${colorName(near.color)}, the right metal`]);
   const d = ps.filter(p => (p.cat === 'Bottoms' || p.cat === 'Layers' || p.cat === 'Tops') && isDenim(p));
   if (d.length >= 2) { // double denim: far apart or an exact match. One shade off reads as a miss.
@@ -581,8 +581,12 @@ export function accentsOf(palette, base, min = 0.03) {
 
 // Accessories split into two slots so a fit can carry a hat AND a chain or bag.
 export const isHat = p => p.cat === 'Accessories' && /cap|hat|beanie|fitted|bucket/i.test(`${p.name} ${p.kind}`);
-// Belts and wallet chains get their own spot, so a fit can be cap + chain + belt. Build offers it; suggestions add one only now and then.
-export const isBelt = p => p.cat === 'Accessories' && /belt|wallet chain/i.test(`${p.name} ${p.kind}`);
+// Belts get their own spot, so a fit can be cap + chain + belt. Build offers it; suggestions add one only now and then.
+// v6.20: a belt or wallet chain hangs off the belt loops, so it's an accessory you wear WITH a belt (it took the belt's spot, and "+ accessory" never listed it).
+// A chain belt (a belt made of chain) is still a belt.
+// (name and type checked apart: "chain belt" + "chain belt" joined reads "belt chain")
+const WAIST_CHAIN = /wallet chain|belt chain|pants? chain|jean chain|key chain/i, waistChain = p => WAIST_CHAIN.test(p.name ?? '') || WAIST_CHAIN.test(p.kind ?? '');
+export const isBelt = p => p.cat === 'Accessories' && /belt/i.test(`${p.name} ${p.kind}`) && !waistChain(p);
 export const SLOTS = {
   Tops: p => p.cat === 'Tops', Layers: p => p.cat === 'Layers', Bottoms: p => p.cat === 'Bottoms', Shoes: p => p.cat === 'Shoes',
   Hat: isHat, Belt: isBelt, Accessory: p => p.cat === 'Accessories' && !isHat(p) && !isBelt(p),

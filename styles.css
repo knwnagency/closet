@@ -946,3 +946,13 @@ body:has(.demobar) .ministage { top: 28px; }
 .whyfix.boosts .tag { white-space: normal; text-align: left; justify-content: flex-start; max-width: 100%; padding-top: 8px; padding-bottom: 8px; line-height: 1.35; }
 /* v6.19: the pick sheet's "Best match: …" line lines up with the rest of the sheet instead of touching the left edge */
 .pickbest { padding: 0 18px; }
+/* v6.20: Train your stylist card (replaces the Pair check card): meter, its 3 parts, and today's 3 tasks. The bar is ink, not the pop color. */
+.traincard { display: grid; gap: 8px; margin: 0 0 18px; } .traincard > b { font-size: 16px; } .traincard small { display: block; }
+.trbar { height: 6px; border-radius: 3px; background: var(--hair); overflow: hidden; } .trbar i { display: block; height: 100%; background: var(--ink); border-radius: 3px; transition: width .4s; }
+.trtasks { display: grid; gap: 6px; } .trrow { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; }
+.trrow small { font-weight: 500; opacity: .7; } .trrow.done { box-shadow: inset 0 0 0 1px var(--hair); opacity: .6; }
+.trpic img { width: 100%; max-height: 44vh; aspect-ratio: 4 / 5; object-fit: contain; display: block; pointer-events: none; } .lu .dcard .mono .cdot { width: 12px; height: 12px; vertical-align: -1px; margin: 0 2px; }
+.tropts { display: grid; gap: 8px; } .tropts .tag { justify-self: center; min-height: 44px; } .tropts .pill { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; } .tropts .pill .cdot { width: 14px; height: 14px; }
+.trmsg { margin: 0; font-size: 13px; font-weight: 600; } .trmsg::before { content: '✓ '; }
+@media (prefers-reduced-motion: reduce) { .trbar i { transition: none; } }
+.trmore { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .trmore .tag { min-height: 44px; } .lu .pairpics + .luname { margin-top: 10px; }
