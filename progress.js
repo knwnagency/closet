@@ -53,7 +53,7 @@ export function points({ items, log, saved, pairs = [], taught = [] }, today = d
     for (const id of l.ids ?? []) if (!worn.has(id)) { worn.add(id); add(d, 5); } } // every piece's first wear: wear your whole closet
   for (const s of saved) if (s.savedAt) add(dayKey(s.savedAt), 3);
   // Pair check and the other Train your stylist tasks (v6.20): 1 an answer, up to 20 a day across all of them
-  const pd = {}; for (const p of [...pairs, ...taught]) { const d = dayKey(p.at); if ((pd[d] = (pd[d] ?? 0) + 1) <= 20) add(d, 1); }
+  const pd = {}; for (const p of [...pairs.filter(p => !p.fit), ...taught]) { const d = dayKey(p.at); if ((pd[d] = (pd[d] ?? 0) + 1) <= 20) add(d, 1); }
   const total = Object.values(byDay).reduce((t, n) => t + n, 0) + badges({ items, log, saved }, today).filter(b => b.done).length * 25;
   return { total, byDay };
 }
@@ -70,7 +70,8 @@ export const unlocks = (ctx, today = dayKey()) => { const best = streaks(ctx.log
 // ---------- v6.20 Train your stylist ----------
 // Quick tasks, each teaching one thing. Pair check keeps its own list (profile.pairs); the others log { t, at } in profile.taught.
 const D = 864e5;
-export const TASKS = { pair: { name: 'Pair check', n: 10, part: 'pieces' }, layer: { name: 'Layer check', n: 5, part: 'layers' }, keep: { name: 'Still wear it?', n: 5, part: 'pieces' }, color: { name: 'Name the color', n: 5, part: 'colors' } };
+export const TASKS = { pair: { name: 'Pair check', n: 10, part: 'pieces' }, layer: { name: 'Layer check', n: 5, part: 'layers' }, keep: { name: 'Still wear it?', n: 5, part: 'pieces' }, color: { name: 'Name the color', n: 5, part: 'colors' }, outfit: { name: 'Outfit check', n: 5, part: 'pieces' } };
+// v6.31: Outfit check's accessory answers are saved as pairs marked fit: they teach like Pair check answers but aren't counted as them
 const clothes = items => items.filter(i => i.cat !== 'Accessories' && !i.stored);
 const share = (xs, f) => xs.length ? xs.filter(f).length / xs.length : 0;
 // How well it knows you, only from what you've told it. pieces: your clothes it has a read on (worn, saved, answered, rated).
@@ -93,7 +94,7 @@ export const colorDeck = (items, noColor = () => false, n = 5, acc = () => false
   .sort((a, b) => (b.wears ?? 0) - (a.wears ?? 0) || (b.lastWorn ?? 0) - (a.lastWorn ?? 0)).slice(0, n);
 // Answers today per task, all-time count, and the streak across every task.
 export function trainDays({ pairs = [], taught = [] }, today = dayKey()) {
-  const all = [...pairs.map(p => ({ t: 'pair', at: p.at })), ...taught], by = {};
+  const all = [...pairs.filter(p => !p.fit).map(p => ({ t: 'pair', at: p.at })), ...taught], by = {};
   for (const x of all) if (dayKey(x.at) === today) by[x.t] = (by[x.t] ?? 0) + 1;
   return { n: all.length, by, cur: streaks(all.map(x => ({ day: dayKey(x.at) })), today).cur };
 }

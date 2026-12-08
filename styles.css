@@ -968,3 +968,7 @@ body:has(.demobar) .ministage { top: 28px; }
 .accgrid button { display: grid; justify-items: center; gap: 4px; min-height: 64px; padding: 6px 0; font-size: 11px; color: var(--muted); }
 .accgrid i { width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
 .lu .pickh { padding: 0; margin: 14px 0 8px; } .lu .luopts .pill { display: inline-flex; align-items: center; gap: 6px; } .lu .luopts .pill .cdot { width: 14px; height: 14px; }
+
+/* v6.31: quiz buttons stay in reach under a long card; Outfit check's look */
+.lu .tropts.stick { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -1px 0 var(--hair); }
+.lu .fitlook { width: min(70%, 260px); } .lu .fitlook.sm { width: min(46%, 170px); }

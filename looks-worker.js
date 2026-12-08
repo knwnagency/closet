@@ -23,6 +23,10 @@ export const jobs = {
     for (const t of [8, 14]) for (const o of today(d.items, { t, season: d.season, rand, n: 30 })) {
       const up = o.items.filter(p => p.cat === 'Tops' || p.cat === 'Layers'), sg = stackSig(up); if (sg && !known.has(sg) && out.length < d.n) { known.add(sg); out.push(up.map(p => p.id)); } }
     return { decks: out }; },
+  // v6.31 Train your stylist › Outfit check: whole looks Today would make (accessories in) that you haven't answered, saved or turned down
+  fits: d => { const known = new Set(d.known), out = []; let seed = d.seed || 1; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const o of today(d.items, { t: d.t, season: d.season, rand, n: 30 })) { const ids = o.items.map(p => p.id), k = [...ids].sort().join(); if (!known.has(k) && out.length < d.n) { known.add(k); out.push(ids); } }
+    return { decks: out }; },
   // Wishlist › Which one: each candidate tested against every piece it has to go with (about 30ms a color on a Mac)
   buy: d => ({ list: compareBuys(d.items, d.cands, d.opts).map(flatBuy) }),
   // Wishlist › Suggested: every basic you don't own yet, ranked (a few seconds on a phone)

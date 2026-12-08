@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.07 · v6.30'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.08 · v6.31'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -127,13 +127,13 @@ const mySeason = () => COLOR_SEASONS[S.profile?.colorSeason] ?? null, colorsOn =
 const seasonOfMonth = m => m >= 10 || m <= 2 ? 'cold' : m >= 4 && m <= 8 ? 'warm' : null;
 const ageW = ms => { ms ??= Date.now(); const sn = seasonNow(); return 0.5 ** ((Date.now() - ms) / (90 * 864e5)) * (sn && seasonOfMonth(new Date(ms).getMonth()) === sn ? 1.5 : 1); };
 const logW = l => ageW(l.at) * (l.sug == null ? 1 : l.sug >= 0 ? 0.6 : 1.4);
-const tasteArgs = () => { const ix = new Map(S.items.map(i => [i.id, i])), pcs = r => r.ids.map(id => ix.get(id)).filter(Boolean), hits = S.saved.filter(s => s.hit), times = {}, pc = S.profile?.pairs ?? [], lay = S.profile?.layers ?? [];
+const tasteArgs = () => { const ix = new Map(S.items.map(i => [i.id, i])), pcs = r => r.ids.map(id => ix.get(id)).filter(Boolean), hits = S.saved.filter(s => s.hit), times = {}, pc = S.profile?.pairs ?? [], lay = S.profile?.layers ?? [], fi = S.profile?.fits ?? [];
   for (const l of S.log) times[l.key] = (times[l.key] ?? 0) + 1;
   // liked: favorites, plus hits a second time. likedColors / likedKinds: the same looks plus what you wore, as color names and type:color tokens
   // v6.04 Pair check: a yes is half a favorite, a no a soft minus (not a block); both also teach the type:color and color pairs
-  const liked = [...S.saved, ...hits].map(r => ({ ids: r.ids, w: ageW(r.savedAt) })).concat(pc.filter(p => p.y).map(p => ({ ids: p.ids, w: 0.5 * ageW(p.at) })), lay.filter(l => l.y).map(l => ({ ids: l.ids, w: 0.5 * ageW(l.at) }))), rows = [...S.saved.map(r => [r, ageW(r.savedAt) * (!r.hit && r.why === 'colors' ? 1.5 : 1)]), ...hits.map(r => [r, ageW(r.savedAt) * (r.why === 'colors' ? 2 : 1)]), ...S.log.map(l => [l, logW(l)]), ...pc.map(p => [p, (p.y ? 0.5 : -0.5) * ageW(p.at)])];
+  const liked = [...S.saved, ...hits].map(r => ({ ids: r.ids, w: ageW(r.savedAt) })).concat(pc.filter(p => p.y).map(p => ({ ids: p.ids, w: 0.5 * ageW(p.at) })), lay.filter(l => l.y).map(l => ({ ids: l.ids, w: 0.5 * ageW(l.at) })), fi.filter(f => f.y === 1).map(f => ({ ids: f.ids, w: 0.5 * ageW(f.at) }))), rows = [...S.saved.map(r => [r, ageW(r.savedAt) * (!r.hit && r.why === 'colors' ? 1.5 : 1)]), ...hits.map(r => [r, ageW(r.savedAt) * (r.why === 'colors' ? 2 : 1)]), ...S.log.map(l => [l, logW(l)]), ...pc.map(p => [p, (p.y ? 0.5 : -0.5) * ageW(p.at)]), ...fi.filter(f => f.y !== 0.5).map(f => [f, (f.y ? 0.5 : -0.5) * ageW(f.at)])];
   return { shirtStack: !!S.profile?.shirtStack, liked, worn: S.log.map(l => ({ ids: l.ids, w: logW(l) })), nope: S.nope, good: [...(colorsOn() ? mySeason().good : []), ...(S.profile?.colors?.good ?? [])], avoid: [...(colorsOn() ? mySeason().avoid : []), ...(S.profile?.colors?.avoid ?? [])],
-    skipped: [...(S.profile?.skips ?? []), ...pc.filter(p => !p.y).map(p => p.ids)], hair: S.profile?.hair ?? null, never: S.profile?.never ?? [], colorNo: S.profile?.colorNo ?? [], dressBias: (S.profile?.dressBias ?? 0) + learnedDress(), busyBias: S.profile?.busyBias ?? 0,
+    skipped: [...(S.profile?.skips ?? []), ...pc.filter(p => !p.y).map(p => p.ids), ...fi.filter(f => !f.y).map(f => f.ids)], hair: S.profile?.hair ?? null, never: S.profile?.never ?? [], colorNo: S.profile?.colorNo ?? [], dressBias: (S.profile?.dressBias ?? 0) + learnedDress(), busyBias: S.profile?.busyBias ?? 0,
     likedColors: rows.map(([r, w]) => ({ ids: pcs(r).map(p => colorName(p.color)), w })), likedKinds: rows.map(([r, w]) => ({ ids: kindTokens(pcs(r)), w })),
     // trusted: hits and looks worn twice; no rule blocks them. shapes: hits that worked because of the fit. pins: color names you picked.
     trusted: [...hits.map(r => r.ids), ...S.log.filter(l => times[l.key] >= 2).map(l => l.ids)], shapes: S.saved.filter(r => r.why === 'fit').map(r => shapeOf(pcs(r))),
@@ -1800,14 +1800,19 @@ async function pairPick(y) { const pq = S.pq, pr = pq?.deck[pq.at]; if (!pr) ret
 const needsAcc = i => (i.cat === 'Tops' || i.cat === 'Layers') && ['graphic', 'allover'].includes(patternOf(i)) && !i.accOk, colorsDeck = () => colorDeck(S.items, noColor, 5, needsAcc);
 const noColor = i => isDenim(i) || i.noPhoto, inSeason = i => forWeather([i], null, false, seasonNow()).length > 0, layTxt = sg => sg.replace(/>/g, ' under ');
 const knowsNow = () => { const p = S.profile ?? {}, pcs = r => r.ids.map(byId).filter(Boolean);
-  return knows({ items: S.items, saved: S.saved, log: S.log, pairs: p.pairs, layers: p.layers, noColor, stacks: [...[...S.saved, ...S.log].map(r => stackSig(pcs(r))).filter(Boolean), ...(p.noStacks ?? [])] }); };
+  return knows({ items: S.items, saved: S.saved, log: S.log, pairs: [...(p.pairs ?? []), ...(p.fits ?? [])], layers: p.layers, noColor, stacks: [...[...S.saved, ...S.log].map(r => stackSig(pcs(r))).filter(Boolean), ...(p.noStacks ?? [])] }); };
 // v6.25: Layer check's search runs in the background worker (it froze the screen for seconds on a phone). It starts when the card shows,
 // so it's usually ready by the tap. Answers given since are filtered out on use, and the next round starts searching right away.
 const layerKnown = () => { const p = S.profile ?? {}; return new Set([...(p.layers ?? []).map(l => l.sig), ...(p.noStacks ?? []), ...[...S.saved, ...S.log].map(r => stackSig(r.ids.map(byId).filter(Boolean))).filter(Boolean)]); };
 const layerPrefetch = () => { const key = S.items.length; if (S.layerPre?.key !== key) S.layerPre = { key, p: runJob('layers', { items: pool(), season: seasonNow(), n: 12, seed: 1 + Math.floor(Math.random() * 2147483646), known: [...layerKnown()] }) }; };
 async function layerDeck(n = 5) { layerPrefetch(); const { decks } = await S.layerPre.p, known = layerKnown(); S.layerPre = null; layerPrefetch();
   return decks.map(ids => ids.map(byId).filter(Boolean)).filter(u => u.length > 1 && !known.has(stackSig(u))).slice(0, n); }
-const trainTasks = td => { const k = knowsNow(), can = { pair: 1, layer: 1, keep: keepDeck(S.items, inSeason).length, color: colorsDeck().length };
+// v6.31: Outfit check. Whole looks it would put together: rate the look, then the accessories (tap any that don't go with it).
+const fitKey = ids => [...ids].sort().join(), fitKnown = () => new Set([...(S.profile?.fits ?? []), ...S.saved, ...S.nope.map(ids => ({ ids }))].map(r => fitKey(r.ids)));
+async function fitDeck(n = 5) { const { decks } = await runJob('fits', { items: pool(), t: dressTemp(weatherNow()?.t), season: seasonNow(), n, seed: 1 + Math.floor(Math.random() * 2147483646), known: [...fitKnown()] });
+  return decks.map(ids => ids.map(byId).filter(Boolean)).filter(u => u.length > 2); }
+const FIT_OFF = [['colors', "The colors don't work"], ['busy', 'Too busy'], ['dressy', 'Too dressy'], ['sporty', 'Too sporty']];
+const trainTasks = td => { const k = knowsNow(), can = { pair: 1, layer: 1, keep: keepDeck(S.items, inSeason).length, color: colorsDeck().length, outfit: 1 };
   // tasks started today stay on the card, the rest are picked by the weakest part of the meter
   // (ties, like Pair check and Still wear it both teaching pieces, take turns by day)
   const all = Object.keys(TASKS), turn = t => (all.indexOf(t) + Math.floor(Date.now() / 864e5)) % all.length;
@@ -1824,14 +1829,14 @@ const stylistCard = () => { const td = trainDays({ pairs: S.profile?.pairs, taug
 function openTrain(t, fresh = true) {
   if (t === 'pair') return openPairs();
   const head = (eb, h) => `<div class="pickhead"><div><div class="eyebrow">${eb}</div><h2>${h}</h2></div>${closeBtn}</div>`;
-  if (fresh && t === 'layer') { const tq = S.tq = { t, deck: null, at: 0, msg: '' };
-    showSheet(`<div class="pad lu">${head('Layer check', 'Finding ways you might layer…')}<p class="sub">A second or two. It looks through the layers Today would put together.</p></div>`);
-    layerDeck().then(d => { if (S.tq !== tq || !sheet.open) return; tq.deck = d; openTrain(t, false); }); return; }
+  if (fresh && (t === 'layer' || t === 'outfit')) { const tq = S.tq = { t, deck: null, at: 0, msg: '' };
+    showSheet(`<div class="pad lu">${head(TASKS[t].name, t === 'layer' ? 'Finding ways you might layer…' : 'Putting outfits together…')}<p class="sub">A second or two. It looks through what Today would put together.</p></div>`);
+    (t === 'layer' ? layerDeck() : fitDeck()).then(d => { if (S.tq !== tq || !sheet.open) return; tq.deck = d; openTrain(t, false); }); return; }
   const tq = fresh || S.tq?.t !== t ? (S.tq = { t, deck: t === 'keep' ? keepDeck(S.items, inSeason) : colorsDeck(), at: 0, msg: '' }) : S.tq;
   const x = tq.deck[tq.at], td = trainDays({ pairs: S.profile?.pairs, taught: S.profile?.taught }), left = Math.max(0, TASKS[t].n - (td.by[t] ?? 0)), k = knowsNow(), msg = tq.msg ? `<p class="trmsg">${esc(tq.msg)}</p>` : '';
   // v6.25: the end of a round says plainly that you can keep going
   if (!x) { render(); return showSheet(`<div class="pad lu">${head(`${TASKS[t].name} · your stylist ${k.level} · ${k.total}%`, !tq.deck.length ? 'Nothing new to ask' : left ? 'Nice' : 'Done for today ✓')}${msg}
-    <p class="sub">${tq.deck.length ? `Your outfits use these answers from now on.${left ? '' : ' Your streak is safe for today. Want to keep going? Every round teaches it more.'}` : { layer: 'It already knows every way of layering it would suggest. Add layers, or come back after you wear more.', keep: 'Everything in season got worn in the last 60 days, or you already answered. Nice.', color: 'Every color name is set. Nice.' }[t]}</p>
+    <p class="sub">${tq.deck.length ? `Your outfits use these answers from now on.${left ? '' : ' Your streak is safe for today. Want to keep going? Every round teaches it more.'}` : { layer: 'It already knows every way of layering it would suggest. Add layers, or come back after you wear more.', keep: 'Everything in season got worn in the last 60 days, or you already answered. Nice.', outfit: 'No new outfits to ask about. Add pieces, or come back tomorrow.', color: 'Every color name is set. Nice.' }[t]}</p>
     ${tq.deck.length ? `<button class="btn wide" data-tr="${t}|start">Keep going · 5 more</button>` : ''}<button class="btn ghost wide" data-action="close">${tq.deck.length ? "I'm done for now" : 'Done'}</button></div>`); }
   const eb = `${tq.at + 1} of ${tq.deck.length}`, photo = p => `<div class="trpic"><img src="${src(p)}" alt=""></div><b class="luname">${esc(p.name)}</b>`;
   if (t === 'layer') {
@@ -1842,6 +1847,16 @@ function openTrain(t, fresh = true) {
       <div class="stack lustack">${tq.deck[tq.at + 1] ? card(tq.deck[tq.at + 1], 'under') : ''}${card(x, 'live lucard')}</div>
       <div class="luacts three"><button class="btn ghost" data-tr="layer|no">${ic('x')} No</button><button class="btn ghost" data-tr="layer|skip">Not sure</button><button class="btn" data-tr="layer|yes">${heart} Yes</button></div></div>`);
   }
+  if (t === 'outfit') { const f = tq.fit?.at === tq.at ? tq.fit : (tq.fit = { at: tq.at, stage: 'rate', off: [], why: [] }), accs = x.filter(p => p.cat === 'Accessories');
+    const tiles = () => `<div class="offpick">${accs.map(p => `<button class="${f.off.includes(p.id) ? 'on' : ''}" data-tr="outfit|accoff:${p.id}" aria-pressed="${f.off.includes(p.id)}"><img src="${src(p)}" alt="">${esc(p.name)}</button>`).join('')}</div>`;
+    if (f.stage === 'rate') return showSheet(`<div class="pad lu">${head(eb, "How's this outfit?")}${msg}<div class="offlook fitlook">${flat(x)}</div>
+      <div class="tropts"><button class="btn wide" data-tr="outfit|love">${heart} Love it</button><button class="btn ghost wide" data-tr="outfit|ok">It's okay</button><button class="btn ghost wide" data-tr="outfit|no">${ic('x')} Not for me</button><button class="tag o" data-tr="outfit|skip">Not sure, skip</button></div></div>`);
+    if (f.stage === 'acc') return showSheet(`<div class="pad lu">${head(eb, 'And the accessories?')}<div class="offlook fitlook sm">${flat(x)}</div><p class="sub">Tap any that don't go with this outfit.</p>${tiles()}
+      <div class="tropts stick"><button class="btn wide" data-tr="outfit|save">${f.off.length ? `Save · ${f.off.length} ${f.off.length > 1 ? "don't" : "doesn't"} go` : 'They all go'}</button><button class="tag o" data-tr="outfit|skip">Not sure, skip</button></div></div>`);
+    return showSheet(`<div class="pad lu">${head(eb, "What's off?")}<div class="offlook fitlook sm">${flat(x)}</div><p class="sub">Tap everything that fits.</p>
+      <div class="offs">${FIT_OFF.map(([k, l]) => `<button class="tag ${f.why.includes(k) ? '' : 'o'}" data-tr="outfit|why:${k}" aria-pressed="${f.why.includes(k)}">${l}</button>`).join('')}</div>
+      ${accs.length ? `<p class="pickh">Any accessory that's wrong?</p>${tiles()}` : ''}
+      <div class="tropts stick"><button class="btn wide" data-tr="outfit|save">${f.why.length || f.off.length ? 'Save' : 'Just not for me'}</button></div></div>`); }
   if (t === 'keep') { const d = Math.round((Date.now() - (x.lastWorn ?? x.createdAt)) / 864e5);
     return showSheet(`<div class="pad lu">${head(eb, 'Still wear it?')}${msg}<div class="dcard">${photo(x)}<span class="mono">${x.lastWorn ? `Last worn ${d} days ago` : `Not worn since you added it ${d} days ago`}</span></div>
       <div class="tropts"><button class="btn wide" data-tr="keep|yes">Yes, keep it in outfits</button><button class="btn ghost wide" data-tr="keep|store">Put it away for now</button><button class="btn ghost wide" data-tr="keep|go">I don't wear it anymore</button><button class="tag o" data-tr="keep|skip">Not sure, skip</button></div></div>`);
@@ -1854,14 +1869,16 @@ function openTrain(t, fresh = true) {
       ${names.length ? `<p class="pickh">In it · tap one to remove it</p><div class="luopts">${names.map(([n, h]) => `<button class="pill on" data-tr="color|accx:${esc(n)}" aria-label="Remove ${esc(n)}"><i class="cdot" style="background:${h}"></i> ${esc(n)} ×</button>`).join('')}${names.length > 1 ? `<button class="pill" data-tr="color|accclear">Clear all</button>` : ''}</div>` : ''}
       <p class="pickh">${names.length ? 'Missing one? Add it' : 'Tap the colors in the logo or print'}</p>
       <div class="accgrid">${add.map(([n, h]) => `<button type="button" data-tr="color|acc:${h}" aria-label="Add ${esc(n)}"><i style="background:${h}"></i><span>${esc(n)}</span></button>`).join('')}</div>
-      <div class="tropts">${sel.length ? `<button class="btn wide" data-tr="color|accdone">That's it</button>` : ''}<button class="btn ${sel.length ? 'ghost ' : ''}wide" data-tr="color|accnone">No other colors</button><button class="tag o" data-tr="color|skip">Not sure, skip</button></div></div>`); }
+      <div class="tropts stick">${sel.length ? `<button class="btn wide" data-tr="color|accdone">That's it</button>` : ''}<button class="btn ${sel.length ? 'ghost ' : ''}wide" data-tr="color|accnone">No other colors</button><button class="tag o" data-tr="color|skip">Not sure, skip</button></div></div>`); }
   const cn = colorName(x.color), near = Object.keys(SWATCHES).filter(n => n !== cn).sort((a, b) => colorDist(SWATCHES[a], x.color) - colorDist(SWATCHES[b], x.color)).slice(0, 6);
   return showSheet(`<div class="pad lu">${head(eb, 'Is this the right color?')}${msg}<div class="dcard">${photo(x)}<span class="mono">It calls it <i class="cdot" style="background:${SWATCHES[cn] ?? x.color}"></i> ${esc(cn)}</span></div>
     <div class="tropts"><button class="btn wide" data-tr="color|yes">Yes, ${esc(cn)}</button><p class="sub">Or it's closer to</p><div class="luopts">${near.map(n => `<button class="pill" data-tr="color|${esc(n)}"><i class="cdot" style="background:${SWATCHES[n]}"></i> ${esc(n)}</button>`).join('')}</div><button class="tag o" data-tr="color|skip">Not sure, skip</button></div></div>`);
 }
 async function trainPick(a) { const tq = S.tq, x = tq?.deck[tq.at]; if (!x) return;
-  if (a.startsWith('acc:') || a.startsWith('accx:') || a === 'accclear') { const s = tq.acc?.sel ?? [], h = a.slice(a.indexOf(':') + 1);
-    tq.acc = { id: x.id, sel: a === 'accclear' ? [] : a.startsWith('accx:') ? s.filter(v => colorName(v) !== h) : s.includes(h) ? s : [...s, h] }; return openTrain(tq.t, false); }
+  if (tq.t === 'outfit') return fitPick(tq, x, a);
+  // v6.31: a tap that only changes this card's picks keeps your place (it jumped to the top on every tap and felt frozen)
+  if (a.startsWith('acc:') || a.startsWith('accx:') || a === 'accclear') { const s = tq.acc?.sel ?? [], h = a.slice(a.indexOf(':') + 1), y = sheet.scrollTop;
+    tq.acc = { id: x.id, sel: a === 'accclear' ? [] : a.startsWith('accx:') ? s.filter(v => colorName(v) !== h) : s.includes(h) ? s : [...s, h] }; openTrain(tq.t, false); sheet.scrollTop = y; return; }
   let stay = false;
   if (a !== 'skip') { const p0 = { k: 'me', ...S.profile }, now = Date.now();
     if (tq.t === 'layer') { const sg = stackSig(x); p0.layers = [...(p0.layers ?? []).filter(l => l.sig !== sg), { sig: sg, ids: x.map(p => p.id), y: a === 'yes' ? 1 : 0, at: now }].slice(-300);
@@ -1874,6 +1891,28 @@ async function trainPick(a) { const tq = S.tq, x = tq?.deck[tq.at]; if (!x) retu
     p0.taught = [...(p0.taught ?? []), { t: tq.t, at: now }].slice(-3000); S.profile = p0; await put('profile', p0); syncTaste(); }
   else tq.msg = '';
   if (!stay) tq.at++; openTrain(tq.t, false); }
+
+// Outfit check answers. The look is saved minus any accessory you said doesn't go; each accessory's call against each piece of
+// clothing teaches like a Pair check answer (marked fit, so it isn't counted as one); what's off tunes the same knobs as Today's Not for me.
+async function fitPick(tq, x, a) { const f = tq.fit, accs = x.filter(p => p.cat === 'Accessories'), y = sheet.scrollTop;
+  if (a.startsWith('accoff:') || a.startsWith('why:')) { const v = a.slice(a.indexOf(':') + 1), list = a.startsWith('why:') ? f.why : f.off;
+    if (list.includes(v)) list.splice(list.indexOf(v), 1); else list.push(v); openTrain('outfit', false); sheet.scrollTop = y; return; }
+  if (a === 'skip' && f.y == null) { tq.msg = ''; tq.at++; return openTrain('outfit', false); }
+  if (['love', 'ok', 'no'].includes(a)) { f.y = { love: 1, ok: 0.5, no: 0 }[a]; f.stage = a === 'no' ? 'off' : 'acc'; if (a === 'no' || accs.length) return openTrain('outfit', false); }
+  const p0 = { k: 'me', ...S.profile }, now = Date.now(), wear = x.filter(p => p.cat !== 'Accessories'), msg = [];
+  p0.fits = [...(p0.fits ?? []), { ids: x.filter(p => !f.off.includes(p.id)).map(p => p.id), y: f.y, at: now }].slice(-300);
+  // on a look you liked, the accessories you kept count as a yes; on one you didn't, only the ones you called wrong count
+  if (a === 'save') p0.pairs = [...(p0.pairs ?? []), ...accs.filter(c => f.y || f.off.includes(c.id)).flatMap(c => wear.map(w => ({ ids: [c.id, w.id], y: f.off.includes(c.id) ? 0 : 1, at: now, fit: 1 })))].slice(-2000);
+  // ponytail: "the colors don't work" turns down every pair with a color in it (two neutrals are never the problem); add a color pick if that's too broad
+  if (f.why.includes('colors')) { const cs = [...new Map(wear.map(p => [colorName(p.color), p.color])).entries()], no = pairsOf(cs).filter(([[, h1], [, h2]]) => !isNeutral(h1) || !isNeutral(h2)).map(pr => pr.map(([n]) => n));
+    if (no.length) { p0.colorNo = [...(p0.colorNo ?? []), ...no].slice(-200); msg.push(`fewer looks with ${[...new Set(no.flat())].join(' + ')}`); } }
+  if (f.why.includes('busy')) { p0.busyBias = Math.min(1.5, (p0.busyBias ?? 0) + 0.4); msg.push('calmer looks'); }
+  for (const k of ['dressy', 'sporty']) if (f.why.includes(k)) { p0.dressBias = Math.max(-1, Math.min(1, (p0.dressBias ?? 0) + (k === 'dressy' ? -0.3 : 0.3))); msg.push(k === 'dressy' ? 'more casual looks' : 'dressier looks'); }
+  if (!f.y) { S.nope = [...S.nope, x.map(p => p.id)].slice(-200); await put('profile', { k: 'nope', list: S.nope }); }
+  p0.taught = [...(p0.taught ?? []), { t: 'outfit', at: now }].slice(-3000); S.profile = p0; await put('profile', p0); syncTaste(); S.ideas = null;
+  const dropped = accs.filter(p => f.off.includes(p.id)).map(p => p.name);
+  tq.msg = [`Got it: ${f.y === 1 ? 'more looks like that one' : f.y ? 'noted' : 'fewer looks like that one'}`, dropped.length && `${dropped.join(' and ')} won't be paired with those pieces as much`, ...msg].filter(Boolean).join(' · ');
+  tq.at++; openTrain('outfit', false); }
 
 // ---------- week planner ----------
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -3043,7 +3082,7 @@ async function importBackup(file) {
     if (b.profile?.k === 'me' && typeof b.profile === 'object') { const set = o => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v != null)), newer = !S.profile || fresh || stamp(b.profile) > stamp(S.profile);
       const merged = { ...(newer ? { ...set(S.profile), ...set(b.profile) } : { ...set(b.profile), ...set(S.profile) }), k: 'me', done: true, lastBackup: S.profile?.lastBackup ?? b.profile.lastBackup };
       // v6.05: lists you build up (Pair check answers, notes, never-pairs, color nos, layer nos, skips, unlocks) are combined from both phones
-      for (const [k, cap] of [['pairs', 2000], ['notes', 200], ['never', 500], ['colorNo', 200], ['noStacks', 200], ['skips', 150], ['unlocked', 500], ['tagOk', 2000], ['layers', 300], ['taught', 3000]]) {
+      for (const [k, cap] of [['pairs', 2000], ['notes', 200], ['never', 500], ['colorNo', 200], ['noStacks', 200], ['skips', 150], ['unlocked', 500], ['tagOk', 2000], ['layers', 300], ['taught', 3000], ['fits', 300]]) {
         const a = arr(S.profile?.[k]), c = arr(b.profile[k]); if (!a.length && !c.length) continue; const seen = new Set();
         merged[k] = [...(newer ? a : c), ...(newer ? c : a)].filter(x => { const j = JSON.stringify(x); return !seen.has(j) && seen.add(j); }).sort((x, y) => (x?.at ?? 0) - (y?.at ?? 0)).slice(-cap); }
       if (JSON.stringify(merged) !== JSON.stringify({ ...S.profile, k: 'me', done: true, lastBackup: merged.lastBackup })) { await putQuiet('profile', merged); other++; } }

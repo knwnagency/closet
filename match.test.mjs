@@ -918,3 +918,16 @@ console.log('edges ok');
   assert.ok(t.includes('Shirt size: L') && t.includes('Ring size: 10'), 'sizes are in the shared text');
   assert.ok(!/170|5'10|Height|Weight|Belt/.test(t), 'height, weight and empty sizes stay out');
   assert.equal(sizesText({}), 'My sizes', 'nothing filled in shares nothing'); }
+
+// v6.31: Outfit check's accessory answers (pairs marked fit) teach but don't count as Pair check answers or points
+{ const pr = await import('./progress.js'), now = Date.now(), today = pr.dayKey(now);
+  const td = pr.trainDays({ pairs: [{ at: now }, { at: now, fit: 1 }, { at: now, fit: 1 }], taught: [{ t: 'outfit', at: now }] }, today);
+  assert.equal(td.by.pair, 1, 'fit pairs are not Pair check answers'); assert.equal(td.by.outfit, 1, 'an outfit answer counts once');
+  assert.ok(pr.TASKS.outfit, 'Outfit check is a task');
+  const pts = pr.points({ items: [], log: [], saved: [], pairs: Array.from({ length: 15 }, () => ({ at: now, fit: 1 })), taught: [] }, today);
+  assert.equal(pts.byDay[today] ?? 0, 0, 'fit pairs earn no points'); }
+// v6.31: the fits worker job skips looks you already answered
+{ const { jobs } = await import('./looks-worker.js'), r = jobs.fits({ items: many, t: 15, season: null, n: 5, seed: 7, known: [] });
+  assert.ok(Array.isArray(r.decks), 'fits returns looks');
+  if (r.decks.length) { const k = [...r.decks[0]].sort().join(), r2 = jobs.fits({ items: many, t: 15, season: null, n: 5, seed: 7, known: [k] });
+    assert.ok(!r2.decks.some(ids => [...ids].sort().join() === k), 'an answered look is not asked again'); } }
