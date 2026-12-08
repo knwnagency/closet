@@ -1,3 +1,11 @@
 hauls/
 .DS_Store
 style-notes/
+# private repo (./private.sh): never in this public one
+.private-git/
+CLAUDE.md
+claude-memory/
+icon-options/
+LESSONS-LEARNED.md
+handoff.mjs
+private.sh
