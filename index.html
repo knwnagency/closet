@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.07 · v6.26'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.07 · v6.27'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1793,6 +1793,8 @@ async function pairPick(y) { const pq = S.pq, pr = pq?.deck[pq.at]; if (!pr) ret
 // v6.20: Train your stylist. One card, 3 quick tasks a day picked by what it knows least, and a meter that only counts what you've told it.
 // Layer check: ways of layering Today would suggest that it has no read on yet (types, tee out). A yes is yours (like a saved look), a no stops it.
 // Still wear it?: pieces you haven't worn in 60 days: keep, put away, or let go (stored, undo from the piece). Name the color: confirm or fix a color name.
+// v6.27: a logo or print's colors matter on tops and layers (a cap or shoes can pick them up), so those get an accent check
+const needsAcc = i => (i.cat === 'Tops' || i.cat === 'Layers') && ['graphic', 'allover'].includes(patternOf(i)) && !i.accOk, colorsDeck = () => colorDeck(S.items, noColor, 5, needsAcc);
 const noColor = i => isDenim(i) || i.noPhoto, inSeason = i => forWeather([i], null, false, seasonNow()).length > 0, layTxt = sg => sg.replace(/>/g, ' under ');
 const knowsNow = () => { const p = S.profile ?? {}, pcs = r => r.ids.map(byId).filter(Boolean);
   return knows({ items: S.items, saved: S.saved, log: S.log, pairs: p.pairs, layers: p.layers, noColor, stacks: [...[...S.saved, ...S.log].map(r => stackSig(pcs(r))).filter(Boolean), ...(p.noStacks ?? [])] }); };
@@ -1802,7 +1804,7 @@ const layerKnown = () => { const p = S.profile ?? {}; return new Set([...(p.laye
 const layerPrefetch = () => { const key = S.items.length; if (S.layerPre?.key !== key) S.layerPre = { key, p: runJob('layers', { items: pool(), season: seasonNow(), n: 12, seed: 1 + Math.floor(Math.random() * 2147483646), known: [...layerKnown()] }) }; };
 async function layerDeck(n = 5) { layerPrefetch(); const { decks } = await S.layerPre.p, known = layerKnown(); S.layerPre = null; layerPrefetch();
   return decks.map(ids => ids.map(byId).filter(Boolean)).filter(u => u.length > 1 && !known.has(stackSig(u))).slice(0, n); }
-const trainTasks = td => { const k = knowsNow(), can = { pair: 1, layer: 1, keep: keepDeck(S.items, inSeason).length, color: colorDeck(S.items, noColor).length };
+const trainTasks = td => { const k = knowsNow(), can = { pair: 1, layer: 1, keep: keepDeck(S.items, inSeason).length, color: colorsDeck().length };
   // tasks started today stay on the card, the rest are picked by the weakest part of the meter
   // (ties, like Pair check and Still wear it both teaching pieces, take turns by day)
   const all = Object.keys(TASKS), turn = t => (all.indexOf(t) + Math.floor(Date.now() / 864e5)) % all.length;
@@ -1822,7 +1824,7 @@ function openTrain(t, fresh = true) {
   if (fresh && t === 'layer') { const tq = S.tq = { t, deck: null, at: 0, msg: '' };
     showSheet(`<div class="pad lu">${head('Layer check', 'Finding ways you might layer…')}<p class="sub">A second or two. It looks through the layers Today would put together.</p></div>`);
     layerDeck().then(d => { if (S.tq !== tq || !sheet.open) return; tq.deck = d; openTrain(t, false); }); return; }
-  const tq = fresh || S.tq?.t !== t ? (S.tq = { t, deck: t === 'keep' ? keepDeck(S.items, inSeason) : colorDeck(S.items, noColor), at: 0, msg: '' }) : S.tq;
+  const tq = fresh || S.tq?.t !== t ? (S.tq = { t, deck: t === 'keep' ? keepDeck(S.items, inSeason) : colorsDeck(), at: 0, msg: '' }) : S.tq;
   const x = tq.deck[tq.at], td = trainDays({ pairs: S.profile?.pairs, taught: S.profile?.taught }), left = Math.max(0, TASKS[t].n - (td.by[t] ?? 0)), k = knowsNow(), msg = tq.msg ? `<p class="trmsg">${esc(tq.msg)}</p>` : '';
   // v6.25: the end of a round says plainly that you can keep going
   if (!x) { render(); return showSheet(`<div class="pad lu">${head(`${TASKS[t].name} · your stylist ${k.level} · ${k.total}%`, !tq.deck.length ? 'Nothing new to ask' : left ? 'Nice' : 'Done for today ✓')}${msg}
@@ -1841,20 +1843,31 @@ function openTrain(t, fresh = true) {
     return showSheet(`<div class="pad lu">${head(eb, 'Still wear it?')}${msg}<div class="dcard">${photo(x)}<span class="mono">${x.lastWorn ? `Last worn ${d} days ago` : `Not worn since you added it ${d} days ago`}</span></div>
       <div class="tropts"><button class="btn wide" data-tr="keep|yes">Yes, keep it in outfits</button><button class="btn ghost wide" data-tr="keep|store">Put it away for now</button><button class="btn ghost wide" data-tr="keep|go">I don't wear it anymore</button><button class="tag o" data-tr="keep|skip">Not sure, skip</button></div></div>`);
   }
+  // v6.27: main color done (now or before) and it has a print: which other colors are in it
+  if (x.cname || x.cnameOk) { if (tq.acc?.id !== x.id) tq.acc = { id: x.id, sel: (x.accents ?? []).filter(a => keepAcc(x, a)) };
+    const sel = tq.acc.sel, opts = [...sel, ...Object.values(SWATCHES).filter(h => !sel.some(a => colorName(a) === colorName(h)) && colorName(h) !== tone(x))];
+    return showSheet(`<div class="pad lu">${head(eb, 'Any other colors in it?')}${msg}<div class="dcard">${photo(x)}<span class="mono">The logo or print colors, besides the ${esc(tone(x))}</span></div>
+      <div class="cpick">${opts.map(h => `<button type="button" class="${sel.includes(h) ? 'on' : ''}" data-tr="color|acc:${h}" aria-label="${esc(colorName(h))}${sel.includes(h) ? ', picked' : ''}"><i style="background:${h}"></i></button>`).join('')}</div>
+      <p class="sub">${sel.length ? `Picked: ${esc([...new Set(sel.map(colorName))].join(', '))}` : 'Tap the colors you see in the logo or print'}</p>
+      <div class="tropts">${sel.length ? `<button class="btn wide" data-tr="color|accdone">That's it</button>` : ''}<button class="btn ${sel.length ? 'ghost ' : ''}wide" data-tr="color|accnone">No other colors</button><button class="tag o" data-tr="color|skip">Not sure, skip</button></div></div>`); }
   const cn = colorName(x.color), near = Object.keys(SWATCHES).filter(n => n !== cn).sort((a, b) => colorDist(SWATCHES[a], x.color) - colorDist(SWATCHES[b], x.color)).slice(0, 6);
   return showSheet(`<div class="pad lu">${head(eb, 'Is this the right color?')}${msg}<div class="dcard">${photo(x)}<span class="mono">It calls it <i class="cdot" style="background:${SWATCHES[cn] ?? x.color}"></i> ${esc(cn)}</span></div>
     <div class="tropts"><button class="btn wide" data-tr="color|yes">Yes, ${esc(cn)}</button><p class="sub">Or it's closer to</p><div class="luopts">${near.map(n => `<button class="pill" data-tr="color|${esc(n)}"><i class="cdot" style="background:${SWATCHES[n]}"></i> ${esc(n)}</button>`).join('')}</div><button class="tag o" data-tr="color|skip">Not sure, skip</button></div></div>`);
 }
 async function trainPick(a) { const tq = S.tq, x = tq?.deck[tq.at]; if (!x) return;
+  if (a.startsWith('acc:')) { const h = a.slice(4), s = tq.acc?.sel ?? []; tq.acc = { id: x.id, sel: s.includes(h) ? s.filter(v => v !== h) : [...s, h] }; return openTrain(tq.t, false); }
+  let stay = false;
   if (a !== 'skip') { const p0 = { k: 'me', ...S.profile }, now = Date.now();
     if (tq.t === 'layer') { const sg = stackSig(x); p0.layers = [...(p0.layers ?? []).filter(l => l.sig !== sg), { sig: sg, ids: x.map(p => p.id), y: a === 'yes' ? 1 : 0, at: now }].slice(-300);
       tq.msg = a === 'yes' ? `Got it: ${layTxt(sg)} works for you` : `Got it: no more ${layTxt(sg)}. Undo from Me, What you've told it`; }
     if (tq.t === 'keep') { x.keepAt = now; if (a !== 'yes') { x.stored = true; if (a === 'go') x.letGo = true; S.ideas = null; S.deck = null; } await put('items', x);
       tq.msg = a === 'yes' ? `Got it: ${x.name} stays in your outfits` : a === 'store' ? `${x.name} put away. Bring it back from its page any time` : `${x.name} let go: out of outfits and on your sell list. Undo from its page`; }
-    if (tq.t === 'color') { x.cnameOk = now; if (a !== 'yes') { x.cname = a; S.deck = null; } await put('items', x); tq.msg = a === 'yes' ? `Got it: ${x.name} is ${colorName(x.color)}` : `${x.name} is ${a} now. Matches use it from here on`; }
+    if (tq.t === 'color' && a.startsWith('acc')) { const sel = a === 'accdone' ? tq.acc?.sel ?? [] : []; x.accents = sel; x.accPicked = sel; x.accOk = now; tidyColor2(x); S.ideas = null; S.deck = null; await put('items', x);
+      tq.msg = sel.length ? `Got it: ${x.name} has ${[...new Set(sel.map(colorName))].join(' and ')} in it` : `Got it: ${x.name} is just ${tone(x)}`; }
+    else if (tq.t === 'color') { stay = needsAcc(x); x.cnameOk = now; if (a !== 'yes') { x.cname = a; S.deck = null; } await put('items', x); tq.msg = a === 'yes' ? `Got it: ${x.name} is ${colorName(x.color)}` : `${x.name} is ${a} now. Matches use it from here on`; }
     p0.taught = [...(p0.taught ?? []), { t: tq.t, at: now }].slice(-3000); S.profile = p0; await put('profile', p0); syncTaste(); }
   else tq.msg = '';
-  tq.at++; openTrain(tq.t, false); }
+  if (!stay) tq.at++; openTrain(tq.t, false); }
 
 // ---------- week planner ----------
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -2522,7 +2535,7 @@ function colorAt(img, e) {
 const tidyColor2 = it => { if (it.color2 && !(it.accents ?? []).includes(it.color2)) delete it.color2; };
 async function setMainColor(it, h) { it.color = h; if (it.cname) { delete it.cname; syncTaste(); } if (it.accents) it.accents = it.accents.filter(a => it.accPicked?.includes(a) || colorDist(a, h) > 90 && keepAcc(it, a, h)); tidyColor2(it);
   const f = sheet.querySelector('[name=color]'); if (f) { f.value = h; showColor(it); } const box = sheet.querySelector('#accbox'); if (box) box.innerHTML = accHtml(it); S.ideas = null; S.deck = null; await put('items', it); }
-async function addAccent(it, h) { it.accents = [...(it.accents ?? []).filter(x => x !== h), h].slice(-6); it.accPicked = [...new Set([...(it.accPicked ?? []), h])]; S.accPick = null; await put('items', it); S.ideas = null; S.deck = null;
+async function addAccent(it, h) { it.accents = [...(it.accents ?? []).filter(x => x !== h), h].slice(-6); it.accPicked = [...new Set([...(it.accPicked ?? []), h])]; it.accOk = Date.now(); S.accPick = null; await put('items', it); S.ideas = null; S.deck = null;
   const box = sheet.querySelector('#accbox'); if (box) box.innerHTML = accHtml(it); toast(`Added ${colorName(h)}`); }
 // Rename many at once: plain names first ("T-shirt", "Jacket"), each with one-tap ideas (brand it spotted, color + type). 20 per page.
 const plainName = it => { const n = (it.name ?? '').toLowerCase().replace(/[^a-z]/g, ''); return !!KINDS[(it.name ?? '').toLowerCase()] || n === (it.kind ?? '').toLowerCase().replace(/[^a-z]/g, '') || /^(newitem|item|piece)$/.test(n); };
@@ -3064,7 +3077,7 @@ async function copyPiece(it) {
   const img = await imgOf(it), photo = await origOf(it).catch(() => null), c = structuredClone({ ...it, img: undefined, photo: undefined });
   Object.assign(c, { id: uid(), img: img && new Blob([img], { type: img.type }), wears: 0, lastWorn: null, createdAt: Date.now(), dupOk: true, copyOf: it.id, review: false });
   if (photo) c.photo = new Blob([photo], { type: photo.type });
-  for (const k of ['more', 'bought', 'dirty', 'dirtyAt', 'stored', 'storedSeason', 'wornOut', 'broken', 'rate', 'rateAsked', 'turnHint', 'brandGuess', 'cname', 'letGo', 'keepAt', 'cnameOk']) delete c[k];
+  for (const k of ['more', 'bought', 'dirty', 'dirtyAt', 'stored', 'storedSeason', 'wornOut', 'broken', 'rate', 'rateAsked', 'turnHint', 'brandGuess', 'cname', 'letGo', 'keepAt', 'cnameOk', 'accOk']) delete c[k];
   await put('items', c); S.items.push(c); replacing = c.id;
   for (const k of S.colls) if (!k.smart && k.ids.includes(it.id)) { k.ids.push(c.id); await put('colls', k); }
   S.ideas = null; openSheet(c.id); toast('Copy made. Pick its photo; the tags carry over'); return c; }
@@ -3694,7 +3707,7 @@ ${list.map(i => `${i.id} · now called "${i.name}" · ${i.kind || i.cat} · ${co
   else if (ds.combof) { S.comboF = ds.combof; render(); }
   else if (ds.wishcolor) { const [n, text] = ds.wishcolor.split('|'), w = { id: uid(), name: `${n[0].toUpperCase() + n.slice(1)} piece`, color: hexOf(n), note: `For ${text}`, got: false, at: Date.now() };
     await put('wish', w); S.wish.push(w); t.textContent = 'On your wishlist ✓'; t.disabled = true; }
-  else if (ds.accdel) { const [id, h] = ds.accdel.split('|'), it = byId(id); it.accents = it.accents.filter(x => x !== h); it.accPicked = it.accPicked?.filter(x => x !== h); tidyColor2(it); await put('items', it); S.ideas = null; S.deck = null; sheet.querySelector('#accbox').innerHTML = accHtml(it); }
+  else if (ds.accdel) { const [id, h] = ds.accdel.split('|'), it = byId(id); it.accents = it.accents.filter(x => x !== h); it.accPicked = it.accPicked?.filter(x => x !== h); it.accOk = Date.now(); tidyColor2(it); await put('items', it); S.ideas = null; S.deck = null; sheet.querySelector('#accbox').innerHTML = accHtml(it); }
   else if (ds.readlook) {
     const ins = S.inspo.find(x => x.id === ds.readlook); t.disabled = true; t.textContent = 'Reading the pieces…';
     try { ins.pieces = await ai(() => readLook(ins, s => { t.textContent = s; })); await put('inspo', ins); } catch (e) { console.warn(e); toast("Couldn't read this photo"); }

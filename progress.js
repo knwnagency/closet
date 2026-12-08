@@ -88,7 +88,8 @@ export const keepDeck = (items, inSeason = () => true, now = Date.now(), n = 5) 
   .filter(i => now - (i.createdAt ?? now) > 14 * D && now - (i.lastWorn ?? i.createdAt ?? now) > 60 * D && !(now - (i.keepAt ?? 0) < 120 * D) && inSeason(i))
   .sort((a, b) => (a.lastWorn ?? a.createdAt ?? 0) - (b.lastWorn ?? b.createdAt ?? 0)).slice(0, n);
 // Name the color: real photos whose color name you haven't set or confirmed, the ones you wear most first (a wrong name there costs the most).
-export const colorDeck = (items, noColor = () => false, n = 5) => clothes(items).filter(i => !i.noPhoto && !noColor(i) && !i.cname && !i.cnameOk)
+// v6.27: acc(i) also brings back a piece whose accent colors still need a check (graphic tops), even with its main color done.
+export const colorDeck = (items, noColor = () => false, n = 5, acc = () => false) => clothes(items).filter(i => !i.noPhoto && !noColor(i) && (!i.cname && !i.cnameOk || acc(i)))
   .sort((a, b) => (b.wears ?? 0) - (a.wears ?? 0) || (b.lastWorn ?? 0) - (a.lastWorn ?? 0)).slice(0, n);
 // Answers today per task, all-time count, and the streak across every task.
 export function trainDays({ pairs = [], taught = [] }, today = dayKey()) {

@@ -1,2 +1,2 @@
-2026.12.07 · v6.26
-Moodboard: Paste a pin. A pinterest.com/pin/ link saves the pin's picture to your board and pulls its colors, same as a photo. Tap it later to open the pin.
+2026.12.07 · v6.27
+Name the color now asks about accent colors on graphic and printed tops and layers: tap the logo or print colors, so a cap or shoes can pick them up.
