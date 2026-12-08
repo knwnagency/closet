@@ -1,2 +1,2 @@
-2026.12.07 · v6.29
-Accent check is clearer: the colors picked show by name (tap one to remove it, or Clear all), and adding one is a grid with names, no side scrolling.
+2026.12.07 · v6.30
+Sizes for gifts: ring, belt, jacket, dress shirt and glove sizes added, and a Share my sizes button that texts them (never height or weight).

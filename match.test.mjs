@@ -909,3 +909,12 @@ console.log('edges ok');
     assert.ok(!m.oddMaterial({ cat: 'Tops', kind: 'mystery', material: 'silk' }), 'an unknown type is never flagged');
   }
   console.log('logic v2 ok'); }
+
+// v6.30: Share my sizes sends clothing sizes and notes, never height or weight
+{ const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const src = html.slice(html.indexOf('const MEASURE = ['), html.indexOf('\n', html.indexOf('const sizesText = ')));
+  const sizesText = new Function(`${src}; return sizesText;`)();
+  const t = sizesText({ top: 'L', ring: ' 10 ', height: `5'10"`, weight: '170 lb', belt: '' });
+  assert.ok(t.includes('Shirt size: L') && t.includes('Ring size: 10'), 'sizes are in the shared text');
+  assert.ok(!/170|5'10|Height|Weight|Belt/.test(t), 'height, weight and empty sizes stay out');
+  assert.equal(sizesText({}), 'My sizes', 'nothing filled in shares nothing'); }

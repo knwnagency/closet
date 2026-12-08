@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.07 · v6.29'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.07 · v6.30'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -342,9 +342,12 @@ const swapSlot = (sl, p) => sl === 'Layers' && p?.cat === 'Tops' && !openShirt(p
 const swapsFor = (slot, outfit) => { const other = slot === 'Outer' ? outfit.find(inS('Layers')) : slot === 'Layers' ? outfit.find(inS('Outer')) : null;
   const cur = outfit.filter(inS(slot)); return rankSwaps(buildItems().filter(p => p !== other), outfit.filter(p => p !== other), slot === 'Outer' ? 'Layers' : slot === 'Over' ? 'Tops' : slot, undefined, { rest: outfit.filter(p => p !== other && !cur.includes(p)), fits: canS(slot) }); };
 const SLOT_LABEL = { Tops: 'Top', Layers: 'Layer', Over: 'Layer on top', Outer: 'Outer layer', Bottoms: 'Bottoms', Shoes: 'Shoes', Hat: 'Hat', Belt: 'Belt', Accessory: 'Accessory', Extra: 'Another accessory' };
-const MEASURE = [['height', 'Height', `5'10"`], ['weight', 'Weight', '170 lb'], ['chest', 'Chest', '40 in'], ['waist', 'Waist', '32 in'], ['hips', 'Hips', '38 in'],
-  ['inseam', 'Inseam', '32 in'], ['shoulder', 'Shoulder', '18 in'], ['top', 'Top size', 'L'], ['bottom', 'Bottom size', '32x32'], ['shoe', 'Shoe size', '10.5'],
-  ['hat', 'Hat size', '7 3/8'], ['notes', 'Fit notes', 'Size up in tees']];
+// v6.30: clothing sizes first (what a gift needs), body measurements after. Share sends the sizes, never height or weight.
+const MEASURE = [['top', 'Shirt size', 'L'], ['bottom', 'Pants (waist x length)', '32x32'], ['jacket', 'Jacket size', 'L'], ['dress', 'Dress shirt (neck/sleeve)', '15.5/33'], ['shoe', 'Shoe size', '10.5'],
+  ['hat', 'Hat size', '7 3/8'], ['ring', 'Ring size', '10'], ['belt', 'Belt size', '34'], ['glove', 'Glove size', 'L'],
+  ['chest', 'Chest', '40 in'], ['waist', 'Waist', '32 in'], ['hips', 'Hips', '38 in'], ['inseam', 'Inseam', '32 in'], ['shoulder', 'Shoulder', '18 in'],
+  ['height', 'Height', `5'10"`], ['weight', 'Weight', '170 lb'], ['notes', 'Fit notes', 'Size up in tees']];
+const sizesText = (m = {}) => ['My sizes', ...MEASURE.filter(([k]) => m[k]?.trim() && k !== 'height' && k !== 'weight').map(([k, l]) => `${l}: ${m[k].trim()}`)].join('\n');
 
 const progressCtx = () => ({ items: S.items, log: S.log, saved: S.saved, pairs: S.profile?.pairs ?? [], taught: S.profile?.taught ?? [] });
 const FLAME = 'M12 3c1 3 4 4.5 4 8.5A4 4 0 0 1 8 11.5c0-1.6.8-2.6 1.6-3.4.2 1.4 1 2.2 1.9 2.2C11 7.5 10.8 5 12 3zM12 21a6 6 0 0 1-6-6';
@@ -2322,6 +2325,8 @@ function meView() {
     </details>
     <details class="sgroup" data-sg="sizes" ${S.sopen?.sizes || false ? 'open' : ''}><summary><span>Sizes and measurements</span><span class="mono">${MEASURE.filter(([k]) => m[k]).length} of ${MEASURE.length}</span></summary>
     <form id="measure" class="group">${MEASURE.map(([k, label, ph]) => `<label class="cell"><span>${label}</span><input name="${k}" value="${esc(m[k] ?? '')}" placeholder="${ph}"></label>`).join('')}</form>
+    <button class="btn ghost wide" data-action="sharesizes">${ic('share')} Share my sizes</button>
+    <p class="sub">For gifts. Sends your sizes and fit notes as a text. Height and weight stay private.</p>
     </details>
     <details class="sgroup" data-sg="backup" ${S.sopen?.backup || !p.lastBackup ? 'open' : ''}><summary><span>Backup and sync</span><span class="mono">${p.lastBackup ? `last ${ago(p.lastBackup)}` : 'never'}</span></summary>
     <p class="sub">${kept ? 'This browser has agreed to keep your closet.' : 'Your closet lives only on this phone. Save a backup now and then.'}${used ? ` Photos and data use ${used}.` : ''}</p>
@@ -3448,6 +3453,8 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
     render(); toast(n ? `Planned ${n} day${n > 1 ? 's' : ''} from Claude` : "No days found. Copy Claude's whole reply, then try again"); }
   else if (ds.cmp) { S.cmp = S.cmp?.includes(ds.cmp) ? S.cmp.filter(k => k !== ds.cmp) : [...(S.cmp ?? []), ds.cmp].slice(-2); if (S.cmp.length === 2) openCompare(); else render(); }
   else if (ds.action === 'lookbook') printLookbook();
+  else if (ds.action === 'sharesizes') { const text = sizesText(S.profile?.measure); if (!text.includes(':')) return toast('Add a size first');
+    if (navigator.share) navigator.share({ title: 'My sizes', text }).catch(e => { if (e.name !== 'AbortError') navigator.clipboard?.writeText(text).then(() => toast('Sizes copied')); }); else navigator.clipboard?.writeText(text).then(() => toast('Sizes copied'), () => toast("Couldn't copy")); }
   else if (ds.action === 'sharelookbook') { const files = S.lookFiles ?? []; if (navigator.canShare?.({ files })) navigator.share({ files, title: 'Lookbook' }).catch(e => { if (e.name !== 'AbortError') files.forEach(download); }); else files.forEach(download); }
   else if (ds.action === 'quickreview') openQuick();
   else if (ds.action === 'inbox') { showSheet(inboxHtml()); S.inbox = true; sheet.onclose = () => { S.inbox = false; render(); }; }
