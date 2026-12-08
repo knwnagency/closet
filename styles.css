@@ -963,3 +963,8 @@ body:has(.demobar) .ministage { top: 28px; }
 .refedit .pickgrid img { aspect-ratio: 4 / 5; object-fit: cover; } .reflink { display: flex; gap: 8px; } .reflink input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; } .reflink .btn { flex: none; padding: 0 16px; }
 /* v6.26: Paste a pin sits beside Add inspo */
 .inspotop .row2, .empty .row2 { display: flex; gap: 8px; flex: none; } .empty .row2 { justify-content: center; flex-wrap: wrap; }
+/* v6.29: accent check: add colors from a wrapped grid of named dots */
+.accgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
+.accgrid button { display: grid; justify-items: center; gap: 4px; min-height: 64px; padding: 6px 0; font-size: 11px; color: var(--muted); }
+.accgrid i { width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+.lu .pickh { padding: 0; margin: 14px 0 8px; } .lu .luopts .pill { display: inline-flex; align-items: center; gap: 6px; } .lu .luopts .pill .cdot { width: 14px; height: 14px; }

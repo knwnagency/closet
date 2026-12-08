@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.07 · v6.28'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.07 · v6.29'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1845,17 +1845,20 @@ function openTrain(t, fresh = true) {
   }
   // v6.27: main color done (now or before) and it has a print: which other colors are in it
   if (x.cname || x.cnameOk) { if (tq.acc?.id !== x.id) tq.acc = { id: x.id, sel: (x.accents ?? []).filter(a => keepAcc(x, a)) };
-    const sel = tq.acc.sel, opts = [...sel, ...Object.values(SWATCHES).filter(h => !sel.some(a => colorName(a) === colorName(h)) && colorName(h) !== tone(x))];
+    // v6.29: what's picked is a named list on its own (tap to remove, or clear all); adding is a wrapped grid, no side scrolling
+    const sel = tq.acc.sel, names = [...new Map(sel.map(h => [colorName(h), h])).entries()], add = Object.entries(SWATCHES).filter(([n]) => n !== tone(x) && !names.some(([m]) => m === n));
     return showSheet(`<div class="pad lu">${head(eb, 'Any other colors in it?')}${msg}<div class="dcard">${photo(x)}<span class="mono">The logo or print colors, besides the ${esc(tone(x))}</span></div>
-      <div class="cpick">${opts.map(h => `<button type="button" class="${sel.includes(h) ? 'on' : ''}" data-tr="color|acc:${h}" aria-label="${esc(colorName(h))}${sel.includes(h) ? ', picked' : ''}"><i style="background:${h}"></i></button>`).join('')}</div>
-      <p class="sub">${sel.length ? `Picked: ${esc([...new Set(sel.map(colorName))].join(', '))}` : 'Tap the colors you see in the logo or print'}</p>
+      ${names.length ? `<p class="pickh">In it · tap one to remove it</p><div class="luopts">${names.map(([n, h]) => `<button class="pill on" data-tr="color|accx:${esc(n)}" aria-label="Remove ${esc(n)}"><i class="cdot" style="background:${h}"></i> ${esc(n)} ×</button>`).join('')}${names.length > 1 ? `<button class="pill" data-tr="color|accclear">Clear all</button>` : ''}</div>` : ''}
+      <p class="pickh">${names.length ? 'Missing one? Add it' : 'Tap the colors in the logo or print'}</p>
+      <div class="accgrid">${add.map(([n, h]) => `<button type="button" data-tr="color|acc:${h}" aria-label="Add ${esc(n)}"><i style="background:${h}"></i><span>${esc(n)}</span></button>`).join('')}</div>
       <div class="tropts">${sel.length ? `<button class="btn wide" data-tr="color|accdone">That's it</button>` : ''}<button class="btn ${sel.length ? 'ghost ' : ''}wide" data-tr="color|accnone">No other colors</button><button class="tag o" data-tr="color|skip">Not sure, skip</button></div></div>`); }
   const cn = colorName(x.color), near = Object.keys(SWATCHES).filter(n => n !== cn).sort((a, b) => colorDist(SWATCHES[a], x.color) - colorDist(SWATCHES[b], x.color)).slice(0, 6);
   return showSheet(`<div class="pad lu">${head(eb, 'Is this the right color?')}${msg}<div class="dcard">${photo(x)}<span class="mono">It calls it <i class="cdot" style="background:${SWATCHES[cn] ?? x.color}"></i> ${esc(cn)}</span></div>
     <div class="tropts"><button class="btn wide" data-tr="color|yes">Yes, ${esc(cn)}</button><p class="sub">Or it's closer to</p><div class="luopts">${near.map(n => `<button class="pill" data-tr="color|${esc(n)}"><i class="cdot" style="background:${SWATCHES[n]}"></i> ${esc(n)}</button>`).join('')}</div><button class="tag o" data-tr="color|skip">Not sure, skip</button></div></div>`);
 }
 async function trainPick(a) { const tq = S.tq, x = tq?.deck[tq.at]; if (!x) return;
-  if (a.startsWith('acc:')) { const h = a.slice(4), s = tq.acc?.sel ?? []; tq.acc = { id: x.id, sel: s.includes(h) ? s.filter(v => v !== h) : [...s, h] }; return openTrain(tq.t, false); }
+  if (a.startsWith('acc:') || a.startsWith('accx:') || a === 'accclear') { const s = tq.acc?.sel ?? [], h = a.slice(a.indexOf(':') + 1);
+    tq.acc = { id: x.id, sel: a === 'accclear' ? [] : a.startsWith('accx:') ? s.filter(v => colorName(v) !== h) : s.includes(h) ? s : [...s, h] }; return openTrain(tq.t, false); }
   let stay = false;
   if (a !== 'skip') { const p0 = { k: 'me', ...S.profile }, now = Date.now();
     if (tq.t === 'layer') { const sg = stackSig(x); p0.layers = [...(p0.layers ?? []).filter(l => l.sig !== sg), { sig: sg, ids: x.map(p => p.id), y: a === 'yes' ? 1 : 0, at: now }].slice(-300);
