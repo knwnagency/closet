@@ -1,2 +1,2 @@
-2026.12.07 · v6.25
-Layer check opens right away now (it gets ready in the background). Train your stylist says plainly that you can keep going after today's tasks: finished tasks say go again, and the end of a round has a Keep going button.
+2026.12.07 · v6.26
+Moodboard: Paste a pin. A pinterest.com/pin/ link saves the pin's picture to your board and pulls its colors, same as a photo. Tap it later to open the pin.

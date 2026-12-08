@@ -961,3 +961,5 @@ body:has(.demobar) .ministage { top: 28px; }
 .irpic { flex: none; width: 64px; height: 80px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--s1); } .irpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .refchip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; text-decoration: none; } .refchip img { width: 24px; height: 30px; object-fit: cover; border-radius: 4px; }
 .refedit .pickgrid img { aspect-ratio: 4 / 5; object-fit: cover; } .reflink { display: flex; gap: 8px; } .reflink input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; } .reflink .btn { flex: none; padding: 0 16px; }
+/* v6.26: Paste a pin sits beside Add inspo */
+.inspotop .row2, .empty .row2 { display: flex; gap: 8px; flex: none; } .empty .row2 { justify-content: center; flex-wrap: wrap; }

@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.07 · v6.25'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.07 · v6.26'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -2129,8 +2129,8 @@ function inspoView() {
     <label class="light">Dark<input id="light" type="range" min="0.15" max="0.85" step="0.01" value="${S.wheel.l}">Light</label>
     <label class="hexin"><i id="hexdot"></i><input id="hex" value="" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="#3F7A52" aria-label="Hex color code"></label>
     <div id="wheelOut"></div>`;
-  if (!S.inspo.length) return top + `<div class="empty"><h2>Pin your inspo here</h2><p>Save looks from Pinterest or Instagram to your phone, or screenshot them, and add them here. Each one gets its colors pulled out, then rebuilt from what you own.</p><button class="btn" data-action="addinspo">Add inspo</button></div>`;
-  return top + `<div class="row inspotop"><p class="sub">Tap a look to rebuild it from your closet.</p><button class="btn sm go" data-action="addinspo">Add inspo</button></div><div class="board">${S.inspo.slice().sort((a, b) => b.at - a.at).map(i => { const on = i.palette.filter(h => !i.off.includes(h)); return `<button data-inspo="${i.id}" ${i.reading ? 'class="reading" disabled' : ''} aria-label="Inspo look in ${on.map(colorName).join(', ')}. Tap to rebuild"><img src="${src(i)}" alt="">
+  if (!S.inspo.length) return top + `<div class="empty"><h2>Pin your inspo here</h2><p>Save looks from Pinterest or Instagram to your phone, or screenshot them, and add them here. Each one gets its colors pulled out, then rebuilt from what you own.</p><div class="row2"><button class="btn" data-action="addinspo">Add inspo</button><button class="btn ghost" data-action="pinadd">Paste a pin</button></div></div>`;
+  return top + `<div class="row inspotop"><p class="sub">Tap a look to rebuild it from your closet.</p><span class="row2"><button class="btn sm ghost" data-action="pinadd">Paste a pin</button><button class="btn sm go" data-action="addinspo">Add inspo</button></span></div><div class="board">${S.inspo.slice().sort((a, b) => b.at - a.at).map(i => { const on = i.palette.filter(h => !i.off.includes(h)); return `<button data-inspo="${i.id}" ${i.reading ? 'class="reading" disabled' : ''} aria-label="Inspo look in ${on.map(colorName).join(', ')}. Tap to rebuild"><img src="${src(i)}" alt="">
     <span class="pals">${on.map(h => `<i style="background:${h}"></i>`).join('')}<span class="mono">${i.reading ? 'Reading colors…' : [...new Set(on.map(colorName))].slice(0, 3).join(' · ')}</span></span></button>`; }).join('')}</div>`;
 }
 
@@ -2729,6 +2729,7 @@ function openInspo(id) {
       <span class="mono">Colors in this look. Tap one to leave it out (skin, background)</span>
       <div class="palrow">${ins.palette.map(h => `<button class="${ins.off.includes(h) ? 'off' : ''}" data-insoff="${id}|${h}" style="background:${h};color:${inkOn(h)}">${colorName(h)}</button>`).join('')}</div>
       <button class="btn ghost wide" data-inspofits="${id}" ${on.length ? '' : 'disabled'}>Outfits in these colors</button>
+      ${ins.link ? `<a class="btn ghost wide" href="${esc(ins.link)}" target="_blank" rel="noopener">Open the pin ↗</a>` : ''}
       <h3><span>Shop the look</span></h3>
       ${ins.pieces ? (ins.cropped ? `<p class="sub">The photo cuts off part of the body, so double-check these and remove anything that's wrong.</p>` : '') + lookRows(ins) : `<p class="sub">Reads the hat, top, bottoms and shoes, finds your closest piece for each and lists what you're missing. Works best on one person, head to toe. Takes about 20 seconds.</p><button class="btn ghost wide" data-readlook="${id}">Find the pieces</button>`}
       <button class="btn danger wide" data-inspodel="${id}">Remove from board</button>
@@ -3006,7 +3007,7 @@ async function importBackup(file) {
       ...(c.trip ? { trip: { days: Math.min(21, Math.max(1, +c.trip.days || 1)), fits: arr(c.trip.fits).map(ids), ...(str(c.trip.city) ? { city: c.trip.city.slice(0, 60), temp: +c.trip.temp || null, rain: !!c.trip.rain } : {}) } } : {}) }); }
     const piece = g => CATS.includes(g?.cat) && hex(g.color) && { cat: g.cat, color: g.color, kind: String(g.kind ?? ''), fit: [0, 1, 2].includes(g.fit) ? g.fit : 1, name: String(g.name ?? 'Piece').slice(0, 60) };
     for (const i of arr(b.inspo)) if (str(i?.id) && pic(i.img) && wins('inspo', i.id, i) && ++other) await putQuiet('inspo', { id: i.id, img: await blob(i.img), palette: arr(i.palette).filter(hex), off: arr(i.off).filter(hex), at: +i.at || Date.now(), updatedAt: stamp(i),
-      ...(Array.isArray(i.pieces) ? { pieces: i.pieces.map(piece).filter(Boolean) } : {}) });
+      ...(Array.isArray(i.pieces) ? { pieces: i.pieces.map(piece).filter(Boolean) } : {}), ...(cleanLink(str(i.link) ? i.link : '') ? { link: cleanLink(i.link) } : {}) });
     // v6.05: plans merge both ways: the newer plan's days win, the other side fills the days it doesn't have (changes on the other phone used to never come across)
     if (b.plan?.days) { const theirs = stamp(b.plan) > stamp(S.plan), days = { ...S.plan.days }, weekly = { ...S.plan.weekly };
       for (const [k, r] of Object.entries(b.plan.days)) if (/^\d{4}-\d\d-\d\d$/.test(k) && str(r?.key) && (theirs || !days[k])) days[k] = { key: r.key, ids: ids(r.ids) };
@@ -3099,14 +3100,26 @@ const curRef = () => refOf(favOf(keyOf(S.build ?? []))) ?? refOf(S.buildRef);
 const cleanLink = v => { v = (v ?? '').trim(); if (!v) return null; try { const u = new URL(/^[a-z]+:/i.test(v) ? v : `https://${v}`); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u.href : null; } catch { return null; } };
 const linkHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'link'; } };
 // v6.24: a Pinterest pin link shows the pin's picture. Its id goes to Pinterest's public widget data (the one endpoint that lets apps read it),
-// which names the 564px image. The picture loads from Pinterest when shown (Pinterest doesn't let apps save it, so it needs signal).
+// which names the 564px image. On a favorite the picture loads from Pinterest when shown.
 // pin.it short links can't be followed from an app (Pinterest blocks it), so those ask for a screenshot instead.
 const pinId = u => (u ?? '').match(/pinterest\.[a-z.]+\/pin\/(?:[^/?#]*--)?(\d{6,})/i)?.[1] ?? null;
 // only pictures on Pinterest's image server get shown
 const pinImg = u => /^https:\/\/i\.pinimg\.com\/[\w./-]+$/.test(u ?? '') ? u : null;
-async function pinThumb(link) { const id = pinId(link); if (!id) return null;
-  try { const r = await fetch(`https://widgets.pinterest.com/v3/pidgets/pins/info/?pin_ids=${id}`, { credentials: 'omit', referrerPolicy: 'no-referrer' }); const d = (await r.json())?.data?.[0]?.images;
-    return pinImg(d?.['564x']?.url ?? d?.['237x']?.url); } catch { return null; } }
+async function pinImages(link) { const id = pinId(link); if (!id) return null;
+  try { const r = await fetch(`https://widgets.pinterest.com/v3/pidgets/pins/info/?pin_ids=${id}`, { credentials: 'omit', referrerPolicy: 'no-referrer' }); return (await r.json())?.data?.[0]?.images ?? null; } catch { return null; } }
+async function pinThumb(link) { const d = await pinImages(link); return pinImg(d?.['564x']?.url ?? d?.['237x']?.url); }
+// v6.26: a pin pasted on the Moodboard is saved like a photo, so its colors can be read and it works offline.
+// Pinterest's image server doesn't let apps read the pixels, so the picture comes through wsrv.nl, a free open-source image proxy that does.
+// It only sees the pin's public image address. Full size first, the 564px one if that's missing.
+async function pinPhoto(link) { const u = pinImg((await pinImages(link))?.['564x']?.url); if (!u) return null;
+  for (const x of [u.replace('/564x/', '/originals/'), u]) {
+    try { const r = await fetch(`https://wsrv.nl/?url=${encodeURIComponent(x)}&w=1200&we`, { credentials: 'omit', referrerPolicy: 'no-referrer' }), b = r.ok && await r.blob(); if (b?.type.startsWith('image/')) return b; } catch {} }
+  return null; }
+function openPinAdd() {
+  showSheet(`<div class="pad refedit"><div class="pickhead"><div><div class="eyebrow">Moodboard</div><h2>Add a pin</h2></div>${closeBtn}</div>
+    <p class="sub">Paste a pinterest.com/pin/ link. The picture gets saved to your board and its colors pulled out, same as a photo.</p>
+    <form class="reflink" data-form="inspolink"><input type="text" name="inspolink" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="pinterest.com/pin/…" aria-label="Pin link"><button class="btn">Add pin</button></form>
+    <p class="sub">Got a short pin.it link from the Pinterest app? Open it in Safari and copy the address from there. Or save the pic to your phone and add it as a photo.</p></div>`); }
 const thumbImg = t => `<img src="${esc(t)}" alt="" referrerpolicy="no-referrer">`;
 // pins saved in v6.22 (before pictures) get theirs once; thumb: null marks "tried, none"
 setTimeout(async () => { let n = 0; for (const r of S.saved.filter(r => r.link && !('thumb' in r) && pinId(r.link))) { r.thumb = await pinThumb(r.link); await put('outfits', r); n += !!r.thumb; } if (n) render(); }, 4000);
@@ -3186,6 +3199,13 @@ document.addEventListener('input', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target.elements;
+  if (e.target.dataset.form === 'inspolink') { const link = cleanLink(f.inspolink.value), btn = e.target.querySelector('button');
+    if (!link) return toast("That doesn't look like a link");
+    if (/\/\/pin\.it\//i.test(link)) return toast("Short pin.it links can't be opened here. Open it in Safari and copy that address");
+    if (!pinId(link)) return toast('Paste a pinterest.com/pin/ link');
+    btn.disabled = true; btn.textContent = 'Getting the pic…'; const b = await pinPhoto(link);
+    if (!b) { btn.disabled = false; btn.textContent = 'Add pin'; return toast("Couldn't get that pin's picture. Save it to your phone and add it as a photo"); }
+    sheet.close(); await addInspo([new File([b], 'pin.jpg', { type: b.type })], ins => { ins.link = link; }); return; }
   if (e.target.dataset.form === 'reflink') { const v = f.reflink.value, link = cleanLink(v);
     if (v.trim() && !link) return toast("That doesn't look like a link"); const thumb = link ? await pinThumb(link) : null; await setRef({ link, thumb }); sheet.close();
     return toast(!link ? 'Link removed' : thumb ? 'Pin added, with its picture' : 'Link added to this look'); }
@@ -3371,6 +3391,7 @@ document.addEventListener('click', async e => {
     S.profile = { k: 'me', ...S.profile, seasonAsked: sw.key }; await put('profile', S.profile); S.deck = null; S.ideas = null; render();
     if (ds.action === 'seasonswap') toast(sw.back ? `Brought back ${sw.back.length}` : `Stored ${sw.out.length} for the season`, { label: 'Undo', fn: async () => { for (const [it, st, ss] of was) { if (st) it.stored = st; else delete it.stored; if (ss) it.storedSeason = ss; else delete it.storedSeason; await put('items', it); }
       S.profile = { ...S.profile, seasonAsked: asked }; await put('profile', S.profile); S.deck = null; S.ideas = null; render(); toast('Undone'); } }); }
+  else if (ds.action === 'pinadd') openPinAdd();
   else if (ds.action === 'addinspo') { if (sheet.open) { sheet.onclose = null; sheet.close(); } inspoInput.click(); }
   else if (ds.action === 'export') exportBackup();
   else if (ds.action === 'import') restoreInput.click();
