@@ -919,11 +919,11 @@ console.log('edges ok');
   assert.ok(!/170|5'10|Height|Weight|Belt/.test(t), 'height, weight and empty sizes stay out');
   assert.equal(sizesText({}), 'My sizes', 'nothing filled in shares nothing'); }
 
-// v6.31: Outfit check's accessory answers (pairs marked fit) teach but don't count as Pair check answers or points
+// v6.32: Accessory check's answers (pairs marked fit) teach but don't count as Pair check answers or points
 { const pr = await import('./progress.js'), now = Date.now(), today = pr.dayKey(now);
   const td = pr.trainDays({ pairs: [{ at: now }, { at: now, fit: 1 }, { at: now, fit: 1 }], taught: [{ t: 'outfit', at: now }] }, today);
   assert.equal(td.by.pair, 1, 'fit pairs are not Pair check answers'); assert.equal(td.by.outfit, 1, 'an outfit answer counts once');
-  assert.ok(pr.TASKS.outfit, 'Outfit check is a task');
+  assert.ok(pr.TASKS.outfit && pr.TASKS.acc, 'Outfit check and Accessory check are tasks');
   const pts = pr.points({ items: [], log: [], saved: [], pairs: Array.from({ length: 15 }, () => ({ at: now, fit: 1 })), taught: [] }, today);
   assert.equal(pts.byDay[today] ?? 0, 0, 'fit pairs earn no points'); }
 // v6.31: the fits worker job skips looks you already answered

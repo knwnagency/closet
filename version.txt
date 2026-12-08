@@ -1,2 +1,2 @@
-2026.12.08 · v6.31
-New in Train your stylist: Outfit check. Rate whole outfits and tell it which accessories go. The color check no longer jumps to the top on every tap.
+2026.12.08 · v6.32
+Two separate quizzes now: Outfit check rates whole outfits, and the new Accessory check asks which cap or chain finishes a look.

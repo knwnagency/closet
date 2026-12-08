@@ -70,8 +70,8 @@ export const unlocks = (ctx, today = dayKey()) => { const best = streaks(ctx.log
 // ---------- v6.20 Train your stylist ----------
 // Quick tasks, each teaching one thing. Pair check keeps its own list (profile.pairs); the others log { t, at } in profile.taught.
 const D = 864e5;
-export const TASKS = { pair: { name: 'Pair check', n: 10, part: 'pieces' }, layer: { name: 'Layer check', n: 5, part: 'layers' }, keep: { name: 'Still wear it?', n: 5, part: 'pieces' }, color: { name: 'Name the color', n: 5, part: 'colors' }, outfit: { name: 'Outfit check', n: 5, part: 'pieces' } };
-// v6.31: Outfit check's accessory answers are saved as pairs marked fit: they teach like Pair check answers but aren't counted as them
+export const TASKS = { pair: { name: 'Pair check', n: 10, part: 'pieces' }, layer: { name: 'Layer check', n: 5, part: 'layers' }, keep: { name: 'Still wear it?', n: 5, part: 'pieces' }, color: { name: 'Name the color', n: 5, part: 'colors' }, outfit: { name: 'Outfit check', n: 5, part: 'pieces' }, acc: { name: 'Accessory check', n: 5, part: 'pieces' } };
+// v6.32: Accessory check's answers are saved as pairs marked fit: they teach like Pair check answers but aren't counted as them
 const clothes = items => items.filter(i => i.cat !== 'Accessories' && !i.stored);
 const share = (xs, f) => xs.length ? xs.filter(f).length / xs.length : 0;
 // How well it knows you, only from what you've told it. pieces: your clothes it has a read on (worn, saved, answered, rated).
