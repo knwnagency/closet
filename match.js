@@ -1039,7 +1039,9 @@ export function buyValue(items, cand, { good = [], avoid = [], worn = {}, myDres
   const ghost = { kind: GAP_KIND[cand.cat], vibe: 'casual', patterned: false, fit: 1, ...cand, ghost: true }, [pc, fc] = PARTNER[cand.cat];
   const live = items.filter(i => !i.stored && !i.dirty), partners = live.filter(i => i.cat === pc || pc === 'Tops' && i.cat === 'Layers' && !/jacket|coat|vest|blazer|parka|puffer/i.test(`${i.kind} ${i.name}`));
   const fillers = live.filter(i => i.cat === fc).sort((a, b) => (worn[b.id] ?? 0) - (worn[a.id] ?? 0) || isNeutral(b.color) - isNeutral(a.color)).slice(0, 6);
-  const topUp = cand.cat === 'Layers' ? live.filter(i => i.cat === 'Tops').sort((a, b) => (worn[b.id] ?? 0) - (worn[a.id] ?? 0) || isNeutral(b.color) - isNeutral(a.color)).slice(0, 3) : [null];
+  // the slot the partner and filler leave open: a tee under a layer; shoes with a hat (v6.28: hats were scored with no shoes, so every color got 0)
+  const go = c => live.filter(i => i.cat === c).sort((a, b) => (worn[b.id] ?? 0) - (worn[a.id] ?? 0) || isNeutral(b.color) - isNeutral(a.color)).slice(0, 3);
+  const topUp = cand.cat === 'Layers' ? go('Tops') : cand.cat === 'Accessories' ? go('Shoes') : [null];
   // your top colors: the partner colors you wear most (by logged wears, then by how many you own)
   const heat = {}; for (const x of partners) { const n = colorName(x.color); heat[n] = (heat[n] ?? 0) + 1 + 3 * (worn[x.id] ?? 0); }
   const topColors = Object.entries(heat).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n);

@@ -807,6 +807,9 @@ console.log('edges ok');
   // off-season: shorts wait in November, not in April
   const nov = m.buyValue([tee, pants, kicks], m.basicPiece('shorts', 'beige'), { month: 11 }), apr = m.buyValue([tee, pants, kicks], m.basicPiece('shorts', 'beige'), { month: 4 });
   assert.ok(nov.later && nov.value < apr.value, 'shorts rank lower in November');
+  // v6.28: a hat is judged in a full outfit (with shoes); before, every hat color scored 0 and the app said none go well
+  const capBuy = m.buyValue([tee, pants, kicks], m.basicPiece('cap', 'red'));
+  assert.ok(capBuy.q > 0 && capBuy.value > 0, 'a red cap scores with a tee, pants and shoes');
   // a picked name wins
   m.setTaste({ pins: [['#8a4a2a', 'brown']] }); assert.equal(m.colorName('#8a4a2a'), 'brown', 'pinned name'); m.setTaste(); assert.notEqual(m.colorName('#8a4a2a'), undefined);
   // v5.77: a flannel under a work jacket is a layer, not two jackets; two knits still are too bulky

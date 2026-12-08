@@ -1,2 +1,2 @@
-2026.12.07 · v6.27
-Name the color now asks about accent colors on graphic and printed tops and layers: tap the logo or print colors, so a cap or shoes can pick them up.
+2026.12.07 · v6.28
+Which one? and Suggested judge hats properly now: each color is tested in full outfits with your shoes. Before, every hat color scored zero, so it said none of them go well.
