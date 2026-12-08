@@ -972,3 +972,6 @@ body:has(.demobar) .ministage { top: 28px; }
 /* v6.31: quiz buttons stay in reach under a long card; Outfit check's look */
 .lu .tropts.stick { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -1px 0 var(--hair); }
 .lu .fitlook { width: min(70%, 260px); } .lu .fitlook.sm { width: min(46%, 170px); }
+
+/* v6.33: quiz answers in an even 2x2 when there are four */
+.tropts .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

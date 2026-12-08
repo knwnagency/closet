@@ -931,3 +931,7 @@ console.log('edges ok');
   assert.ok(Array.isArray(r.decks), 'fits returns looks');
   if (r.decks.length) { const k = [...r.decks[0]].sort().join(), r2 = jobs.fits({ items: many, t: 15, season: null, n: 5, seed: 7, known: [k] });
     assert.ok(!r2.decks.some(ids => [...ids].sort().join() === k), 'an answered look is not asked again'); } }
+// v6.33: a quiz round spreads out: no top, layer or pants on two cards while the closet has enough
+{ const { jobs } = await import('./looks-worker.js'), byId = new Map(many.map(p => [p.id, p])), r = jobs.fits({ items: many, t: 15, season: null, n: 3, seed: 11, known: [] });
+  const wear = r.decks.flatMap(ids => ids.map(id => byId.get(id)).filter(p => p && ['Tops', 'Layers', 'Bottoms'].includes(p.cat)).map(p => p.id));
+  assert.equal(new Set(wear).size, wear.length, `no piece of clothing repeats in a quiz round (${wear.join(' ')})`); }

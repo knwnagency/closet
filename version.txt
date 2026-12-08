@@ -1,2 +1,2 @@
-2026.12.08 · v6.32
-Two separate quizzes now: Outfit check rates whole outfits, and the new Accessory check asks which cap or chain finishes a look.
+2026.12.08 · v6.33
+Quizzes ask about more of your closet (not the same jacket every time), Outfit check has Like it, and Accessory check lets you pick more than one.
