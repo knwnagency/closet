@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.08 · v6.34'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.09 · v6.35'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1592,9 +1592,22 @@ function boostTip(o, pct) { if (pct >= 80) return '';
     for (const x of swapsFor(sl, o).filter(x => x.score != null && x.item.id !== cur.id).slice(0, 4)) { const s = bestMode(o.map(p => p === cur ? x.item : p))?.score;
       if (s != null && (!top || s > top.s)) top = { s, sl, cur, item: x.item }; }
     if (top && matchPct(top.s) >= pct + 3) best.push(top); }
-  const html = best.sort((a, b) => b.s - a.s).slice(0, 3).map(b => { const up = matchPct(b.s);
-    return `<button class="tag" data-wearpick="${b.sl}:${b.item.id}" aria-label="${pct ? `Raise the match to ${up}` : `Make it work, ${up} match`}: swap the ${esc(b.cur.name)} for the ${esc(b.item.name)}">${pct ? '↑' : '✓'} ${up} match: swap the ${esc(b.cur.name.toLowerCase())} for the ${esc(b.item.name.toLowerCase())}</button>`; }).join('');
+  // v6.35: when the look already works, the tip reads as an optional idea with its reason, not as "your pick is wrong".
+  const html = best.sort((a, b) => b.s - a.s).slice(0, 3).map(b => { const up = matchPct(b.s), why = pct ? swapWhy(o, o.map(p => p === b.cur ? b.item : p)) : '';
+    return pct ? `<button class="tag" data-wearpick="${b.sl}:${b.item.id}" aria-label="Optional idea: the ${esc(b.item.name)} instead of the ${esc(b.cur.name)} scores ${up}${why ? `, ${esc(why)}` : ''}">optional: ${up} with the ${esc(b.item.name.toLowerCase())}${why ? ` · ${esc(why)}` : ''}</button>`
+      : `<button class="tag" data-wearpick="${b.sl}:${b.item.id}" aria-label="Make it work, ${up} match: swap the ${esc(b.cur.name)} for the ${esc(b.item.name)}">✓ ${up} match: swap the ${esc(b.cur.name.toLowerCase())} for the ${esc(b.item.name.toLowerCase())}</button>`; }).join('');
   S.boost = { key, html }; return html; }
+// v6.35: why a swap scores higher, in the same short words as the tags under the verdict.
+// The style rule that gains the most between the two looks; a minus that goes away reads "fixes ...". Empty when nothing gains 0.3+.
+// Rows are matched with piece names, colors and kinds blanked out, so "sandwich the navy jeans" and "sandwich the brown trousers" count as the same rule.
+function swapWhy(o, n) {
+  const words = new Set([...o, ...n].flatMap(p => [p.name, p.kind, colorName(p.color)]).filter(Boolean).flatMap(w => w.toLowerCase().split(/\W+/)));
+  const sig = l => l.split(/(\W+)/).map(w => words.has(w) ? '_' : w).join('');
+  const rows = ps => { const m = new Map(); for (const [l, v] of explain(ps)?.rows ?? []) { if (/^Finished with/.test(l)) continue;
+    const t = /^Color rule/.test(l) ? 'colors work better' : l.replace(/ · .*|, .*/, '').toLowerCase(), k = sig(t); if (!m.has(k)) m.set(k, { t, v }); } return m; };
+  const a = rows(o), b = rows(n); let top = null;
+  for (const k of new Set([...a.keys(), ...b.keys()])) { const d = (b.get(k)?.v ?? 0) - (a.get(k)?.v ?? 0); if (d >= 0.3 && (!top || d > top.d)) top = { t: (b.get(k) ?? a.get(k)).t, d, neg: (b.get(k)?.v ?? 0) <= 0 }; }
+  return top ? (top.neg ? `fixes ${top.t}` : top.t) : ''; }
 function buildView() {
   const o = S.build, ok = complete(o), v = ok ? bestMode(o) : null, items = buildItems();
   const pct = v?.score == null ? 0 : matchPct(v.score);
