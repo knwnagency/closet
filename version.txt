@@ -1,2 +1,2 @@
-2026.12.08 · v6.33
-Quizzes ask about more of your closet (not the same jacket every time), Outfit check has Like it, and Accessory check lets you pick more than one.
+2026.12.08 · v6.34
+Belts and chains from store photos keep their whole buckle and ring, and the white inside a belt loop is cleared. Open a belt and tap Remove background to redo it.

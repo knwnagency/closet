@@ -141,6 +141,34 @@ export function keyOut(d, w, h) {
   floodOut(d, w, h, rim);
 }
 
+// v6.34: a product shot on a plain light backdrop (belts, chains, bags from a store page or a screenshot of one). Judged on a frame around
+// the piece (`box`, from pieceBox), not the photo's edge, so a screenshot's app bar doesn't count. The backdrop color when 92%+ of that
+// frame sits within 24 of it and it's light, else null. There the color key is exact, where the model drops thin metal on white.
+export const pieceBox = (d, w, h, pad = 0.04) => { let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let p = 0; p < w * h; p++) if (d[p * 4 + 3] >= 128) { const x = p % w, y = (p - x) / w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const r = Math.round(pad * Math.max(w, h)); return x1 < 0 ? null : [Math.max(0, x0 - r), Math.max(0, y0 - r), Math.min(w - 1, x1 + r), Math.min(h - 1, y1 + r)]; };
+const boxRing = ([x0, y0, x1, y1], w) => { const s = []; for (let x = x0; x <= x1; x++) s.push(y0 * w + x, y1 * w + x); for (let y = y0 + 1; y < y1; y++) s.push(y * w + x0, y * w + x1); return s; };
+export function plainBackdrop(d, w, h, box = [0, 0, w - 1, h - 1]) {
+  const s = boxRing(box, w), bg = [0, 1, 2].map(c => s.reduce((t, p) => t + d[p * 4 + c], 0) / s.length);
+  const near = s.filter(p => Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]) < 24).length / s.length;
+  return near >= 0.92 && bg.every(v => v > 200) ? bg : null;
+}
+// The photo's edge first (a piece filling the frame runs into a box drawn around it), then a frame around the piece. { bg, box } or null.
+export const backdropOf = (d, w, h) => { const full = [0, 0, w - 1, h - 1], box = pieceBox(d, w, h);
+  for (const b of [full, box]) { const bg = b && plainBackdrop(d, w, h, b); if (bg) return { bg, box: b }; } return null; };
+// With that backdrop: inside the box, add back what isn't backdrop (flood in from the box's frame; the buckle bar and the ring the model
+// dropped), then clear backdrop-colored pockets that show through (inside a belt's loop, between chain links). Pockets under 0.05% of
+// the photo stay (a shine on metal). `d` holds the photo's colors and the model's alpha. Returns the share of the photo added back.
+export function keyBackdrop(d, w, h, bg, box = [0, 0, w - 1, h - 1]) {
+  const n = w * h, [x0, y0, x1, y1] = box, key = new Uint8ClampedArray(d);
+  for (let p = 0; p < n; p++) { const x = p % w, y = (p - x) / w; key[p * 4 + 3] = x >= x0 && x <= x1 && y >= y0 && y <= y1 ? 255 : 0; }
+  floodOut(key, w, h, boxRing(box, w));
+  let added = 0; for (let p = 0; p < n; p++) if (key[p * 4 + 3] && d[p * 4 + 3] < 128) { d[p * 4 + 3] = 255; added++; }
+  const m = new Uint8Array(n); for (let p = 0; p < n; p++) m[p] = d[p * 4 + 3] >= 128 && Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]) < 30;
+  const { lab, areas } = blobs(m, w, h, 1); for (let p = 0; p < n; p++) if (lab[p] && areas[lab[p]] >= 0.0005 * n) d[p * 4 + 3] = 0;
+  return added / n;
+}
+
 // Which way is up, from the cutout's shape (alpha). Returns quarter turns clockwise to stand it upright: 0, 1, 2 or 3. 0 when unsure.
 // Only sideways (0, 1 or 3): a tee lies wider than tall with the shoulders the heavy end; pants are tall with a solid waist end and a gap
 // between the legs at the other. ponytail: shape heuristics with safe margins; anything borderline stays as shot. Upside down: not detected.

@@ -935,3 +935,16 @@ console.log('edges ok');
 { const { jobs } = await import('./looks-worker.js'), byId = new Map(many.map(p => [p.id, p])), r = jobs.fits({ items: many, t: 15, season: null, n: 3, seed: 11, known: [] });
   const wear = r.decks.flatMap(ids => ids.map(id => byId.get(id)).filter(p => p && ['Tops', 'Layers', 'Bottoms'].includes(p.cat)).map(p => p.id));
   assert.equal(new Set(wear).size, wear.length, `no piece of clothing repeats in a quiz round (${wear.join(' ')})`); }
+// v6.34: a belt on a white store photo. The model dropped the buckle's bottom bar and kept the white inside the loop:
+// the backdrop key adds the bar back and clears the loop.
+{ const { backdropOf, keyBackdrop } = await import('./cutout.js'), w = 60, h = 60, d = new Uint8ClampedArray(w * h * 4).fill(255);
+  const ring = (x, y) => x >= 15 && x < 45 && y >= 10 && y < 50 && !(x >= 20 && x < 40 && y >= 15 && y < 45);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = (y * w + x) * 4;
+    if (ring(x, y)) { d[p] = d[p + 1] = d[p + 2] = 40; }
+    d[p + 3] = (ring(x, y) && y < 40) || (x >= 20 && x < 40 && y >= 15 && y < 40) ? 255 : 0; }
+  const bd = backdropOf(d, w, h); assert.ok(bd, 'a white store photo is a plain backdrop');
+  keyBackdrop(d, w, h, bd.bg, bd.box);
+  assert.equal(d[(47 * w + 30) * 4 + 3], 255, 'the dropped bottom bar comes back');
+  assert.equal(d[(25 * w + 30) * 4 + 3], 0, 'the white inside the loop is cleared');
+  const busy = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < busy.length; i++) busy[i] = (i * 37) % 255; for (let p = 3; p < busy.length; p += 4) busy[p] = 0;
+  assert.equal(backdropOf(busy, w, h), null, 'a real photo on a bedspread is left to the model'); }

@@ -43,9 +43,9 @@ setTimeout(() => { if (window.__appReady) return; const d = document.createEleme
 <script type="module">
 import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TASKS, knows, keepDeck, colorDeck, trainDays } from './progress.js';
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
-import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor } from './cutout.js';
+import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.08 · v6.33'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.08 · v6.34'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -598,6 +598,11 @@ async function prep(blob, raw = false, tags = null, photo = null) {
       const k2 = cleanAlpha(d, w, h, opts);
       if (k2 < min || k2 > 0.9) was.forEach((a, i) => { d[i * 4 + 3] = a; }); else { kept = k2; hard = true; smoothEdges(d, w, h); } // the fill ate the piece, or found no floor: keep the model's cut. A colour-keyed edge gets softened
     }
+    // v6.34: belts, chains and bags on a plain white backdrop (store photos): the model drops thin metal there (a buckle's bottom bar,
+    // half a chain's ring) and keeps the white inside a belt's loop. On white the color key is exact, so it fills in and clears out.
+    // Not glasses: their lenses show the backdrop and must stay.
+    const bd = open && !specs && !hard && photo ? backdropOf(d, w, h) : null;
+    if (bd) { keyBackdrop(d, w, h, bd.bg, bd.box); kept = cleanAlpha(d, w, h, { ...opts, keep: 0.02, trim: 0 }); }
     if (kept < min) return null;
     turn = orient(d, w, h, tags?.cat); // a hint only ("may be lying sideways"): shape can't be sure, so you confirm the turn
     ctx.putImageData(im, 0, 0);
