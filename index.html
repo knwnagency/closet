@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.08 · v6.34'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.09 · v6.35'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -2547,16 +2547,34 @@ const solo = matchMedia('(display-mode: standalone)').matches || !!navigator.sta
 let stuck = 0, armed = 0; const tallest = {}; const arm = () => { armed = Date.now() + 5000; };
 // v6.19: after the keyboard closes the phone can keep drawing the page lower than it thinks it is (the menu and the pick sheet sit at the
 // old keyboard line, Build's outfit shows blank). visualViewport.offsetTop is that gap: scrolling by it lines them up without moving what you see.
-const realign = () => { const v = window.visualViewport; if (!v || Date.now() > armed || Math.abs(v.scale - 1) > .01) return;
+// v6.35: one scroll per keyboard or sheet close. When the phone kept the gap after that scroll, every scroll event scrolled again,
+// so the page ran down by the gap over and over for 5s (the Build glitch after picking a layer). The --vvb shift below covers what's left.
+let realigned = 0;
+const realign = () => { const v = window.visualViewport; if (!v || Date.now() > armed || realigned === armed || Math.abs(v.scale - 1) > .01) return;
   if (document.activeElement?.matches?.('input, textarea, select, [contenteditable]')) return;
-  const off = Math.round(v.offsetTop); if (off > 40 && off < innerHeight * .75) scrollTo(scrollX, scrollY + off); };
-const fixStuck = () => { realign(); const nav = document.querySelector('nav'); if (!solo || !nav) return;
+  const off = Math.round(v.offsetTop); if (off > 40 && off < innerHeight * .75) { realigned = armed; scrollTo(scrollX, scrollY + off); } };
+// v6.35: the gap itself. After the keyboard closes the screen can show the page lower than the menu's frame (visualViewport.offsetTop
+// stays up while the visible area still runs past the frame's bottom), so the menu draws mid-screen and the small outfit draws above
+// the screen. Only that state counts: the visible area reaching past the frame, which can't happen with the keyboard up or while
+// zoomed. --vvb moves the bottom bars down by that overhang, --vvt the top ones down by the offset. A new value has to read the
+// same twice, 250ms apart, so one odd reading can't move anything; going back to 0 is instant.
+let vvb = 0, vvt = 0, vvPend = null;
+const vvGap = () => { const v = window.visualViewport; if (!v || Math.abs(v.scale - 1) > .01) return [0, 0];
+  if (document.activeElement?.matches?.('input, textarea, select, [contenteditable]')) return [0, 0];
+  const top = Math.round(v.offsetTop), over = Math.round(v.offsetTop + v.height - innerHeight);
+  return top >= 100 && over >= 100 && over < innerHeight * .75 ? [over, top] : [0, 0]; };
+const setVv = (b, t) => { if (b === vvb && t === vvt) return; vvb = b; vvt = t; const st = document.documentElement.style;
+  st.setProperty('--vvb', `${b}px`); st.setProperty('--vvt', `${t}px`); };
+const fixVv = () => { const [b, t] = vvGap(); if (!b) { vvPend = null; return setVv(0, 0); } if (b === vvb) return;
+  if (vvPend && Math.abs(vvPend.b - b) <= 2 && Date.now() - vvPend.at >= 200) { vvPend = null; return setVv(b, t); }
+  if (!vvPend || Math.abs(vvPend.b - b) > 2) { vvPend = { b, at: Date.now() }; setTimeout(fixStuck, 250); } };
+const fixStuck = () => { realign(); fixVv(); const nav = document.querySelector('nav'); if (!solo || !nav) return;
   const o = screen.orientation?.type?.startsWith('landscape') ? 'l' : 'p', cap = o === 'p' ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
   tallest[o] = Math.min(cap, Math.max(tallest[o] ?? 0, innerHeight));
   // v5.89: only a keyboard-sized gap (150pt+) is the stuck menu. Small gaps were misreadings (the phone reporting the full 844pt for a
   // moment, at launch or on return), and pushing by them hid the menu partly or fully below the screen. Nothing moves while typing.
   const typing = document.activeElement?.matches?.('input, textarea, select, [contenteditable]');
-  const g = Math.round(tallest[o] - (nav.getBoundingClientRect().bottom - stuck)), next = !typing && g >= 150 && g < tallest[o] * 0.75 && (stuck || Date.now() < armed) ? g : 0;
+  const g = Math.round(tallest[o] - (nav.getBoundingClientRect().bottom - stuck - vvb)), next = !typing && g >= 150 && g < tallest[o] * 0.75 && (stuck || Date.now() < armed) ? g : 0;
   if (next !== stuck) { stuck = next; document.documentElement.style.setProperty('--stuck', `${next}px`); } };
 // coming back to the app: start the height over from what it is now, so one odd reading can't stick for the rest of the session
 const resetTallest = () => setTimeout(() => { for (const k of Object.keys(tallest)) delete tallest[k]; fixStuck(); }, 300);
