@@ -975,3 +975,8 @@ body:has(.demobar) .ministage { top: 28px; }
 
 /* v6.33: quiz answers in an even 2x2 when there are four */
 .tropts .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* v6.35: 3×3×3 drill tiles: a locked piece shows a lock; a top with a layer over it shows both, the layer in front */
+.drillrow button.locked { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.drillrow .lockmark { position: absolute; top: 6px; right: 6px; width: 16px; height: 16px; } .drillrow .lockmark svg { width: 100%; height: 100%; }
+.drillrow button img + img { position: absolute; right: 6%; bottom: 24%; width: 42%; height: 42%; object-fit: contain; }
+.drillbest { margin: 4px 0 8px; } .drillbest p { margin: 2px 0; }
