@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.09 · v6.36'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.09 · v6.37'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -918,19 +918,26 @@ function drillView() {
   if (short.length) return `<div class="empty"><h2>Need a few more pieces</h2><p>The drill takes 3 tops, 3 bottoms and 3 pairs of shoes${c ? ` from ${esc(c.name)}` : ''}. Short on ${short.map(sl => DRILL_N[DRILL.indexOf(sl)]).join(' and ')} for this season.</p></div>`;
   const ok = DRILL.flatMap(sl => drillPool(sl).map(p => p.id));
   const fine = (id, i) => ok.includes(id) && byId(id).cat === DRILL[Math.floor(i / 3)];
-  if (S.drill?.length !== 9 || S.drill.some((id, i) => !fine(id, i))) { S.drill = drillPick(S.drill?.length === 9 ? S.drill.map((id, i) => [i, id]).filter(([i, id]) => fine(id, i)) : []); drillSave(); }
+  // v6.37: a spot can be empty (Start with my own pieces); a piece that left the season's pool empties its spot instead of a new random one
+  if (S.drill?.length !== 9) { S.drill = drillPick(); drillSave(); }
+  else if (S.drill.some((id, i) => id && !fine(id, i))) { S.drill = S.drill.map((id, i) => id && fine(id, i) ? id : null); S.drillLock = (S.drillLock ?? []).filter(i => S.drill[i]); drillSave(); }
   for (const [i, id] of Object.entries(S.drillOver ?? {})) if (!byId(id)) delete S.drillOver[i];
   const rows = DRILL.map((sl, r) => S.drill.slice(r * 3, r * 3 + 3).map(byId)), nope = new Set(S.nope.map(n => [...n].sort().join()));
-  S.drillLooks = [0, 1, 2].flatMap(ti => rows[1].flatMap(b => rows[2].map(sh => { const items = [...drillTop(ti), b, sh], m = bestMode(items); return { key: keyOf(items), items, mode: m?.mode ?? 'custom', score: m?.score }; })));
+  const has = r => rows[r].filter(Boolean);
+  S.drillLooks = [0, 1, 2].filter(ti => rows[0][ti]).flatMap(ti => has(1).flatMap(b => has(2).map(sh => { const items = [...drillTop(ti), b, sh], m = bestMode(items); return { ti, key: keyOf(items), items, mode: m?.mode ?? 'custom', score: m?.score }; })));
   const kept = S.drillLooks.filter(o => isFav(o.key)), done = S.drillLooks.filter(o => isFav(o.key) || nope.has(o.key)).length;
   const star = rows.flat().map(p => [p, kept.filter(o => o.items.includes(p)).length]).sort((a, b) => b[1] - a[1])[0];
   // each top's best look, side by side: the quick answer to "the pink shirt or the sweater?"
-  const topName = i => drillTop(i).map(p => p.name.toLowerCase()).join(' over '), best = [0, 1, 2].map(i => [i, Math.max(-1, ...S.drillLooks.slice(i * 9, i * 9 + 9).map(o => o.score ?? -1))]);
-  return `<p class="sub">Every combo of these 9, even the ones that look wrong. Try them on, take a picture, and heart the keepers. It's practice, not a test.</p>
+  const topName = i => drillTop(i).map(p => p.name.toLowerCase()).join(' over '), best = [0, 1, 2].filter(i => rows[0][i]).map(i => [i, Math.max(-1, ...S.drillLooks.filter(o => o.ti === i).map(o => o.score ?? -1))]);
+  const empty = S.drill.some(id => !id), lockN = (S.drillLock ?? []).filter(i => S.drill[i]).length;
+  return `<p class="sub">Pick the pieces you're deciding between: up to 3 tops, 3 bottoms and 3 shoes. What you pick stays locked. <b>Fill the rest</b> adds pieces to the empty spots, then every combo shows below so you can compare.</p>
+    <button class="btn ghost wide" data-action="drillclear">Start with my own pieces</button>
     ${rows.map((r, ri) => `<p class="pickh">${DRILL_N[ri]} · tap to swap${ri ? '' : ', lock or layer'}</p><div class="pickgrid drillrow">${r.map((p, k) => { const i = ri * 3 + k, ps = ri ? [p] : drillTop(i), lk = S.drillLock?.includes(i);
+      if (!p) return `<button data-drillswap="${i}" class="emptyslot" aria-label="Pick ${['a top', 'bottoms', 'shoes'][ri]}"><b>+</b><span>pick ${['a top', 'bottoms', 'shoes'][ri]}</span></button>`;
       return `<button data-drillswap="${i}" class="${lk ? 'locked' : ''}" aria-label="${lk ? 'Locked: ' : 'Swap '}${esc(ps.map(x => x.name).join(' over '))}">${ps.map(x => `<img src="${src(x)}" alt="">`).join('')}<span>${esc(ps.map(x => x.name).join(' over '))}</span>${lk ? `<i class="lockmark">${ic('lock')}</i>` : ''}</button>`; }).join('')}</div>`).join('')}
+    ${S.drillLooks.length ? '' : `<p class="sub blurb">Pick at least one top, one bottom and one pair of shoes, or tap Fill the rest.</p>`}
     <div class="drillbest">${best.map(([i, sc]) => `<p class="sub"><b>${esc(topName(i))}</b>: ${sc >= 0 ? `best look ${matchPct(sc)}% match` : 'breaks a rule every time'}</p>`).join('')}</div>
-    <div class="row favacts"><button class="tag o" data-action="drillnew">${ic('shuffle')} ${S.drillLock?.length ? `New ${9 - S.drillLock.length}, keep locked` : 'New 9'}</button><span class="mono">${done} of 27 rated · ${kept.length} keeper${kept.length === 1 ? '' : 's'}</span></div>
+    <div class="row favacts"><button class="tag o" data-action="drillnew">${ic('shuffle')} ${empty ? 'Fill the rest' : lockN ? `New ${9 - lockN}, keep locked` : 'New 9'}</button><span class="mono">${done} of ${S.drillLooks.length} rated · ${kept.length} keeper${kept.length === 1 ? '' : 's'}</span></div>
     ${star[1] >= 2 ? `<p class="sub blurb">Your <b>${esc(star[0].name.toLowerCase())}</b> is in ${star[1]} of your ${kept.length} keepers.${restDays(star[0]) > 30 ? ' Time to pull it back into rotation.' : ''}</p>` : ''}
     <div class="feed favs">${S.drillLooks.map(o => { const no = nope.has(o.key), saved = isFav(o.key); return `<article class="outfit fav ${no ? 'drillno' : ''}"><button class="flatbtn" data-buildkey="${o.key}" aria-label="Open in Build">${flat(o.items)}</button>
       <h3 class="display ftitle">${esc(`${lookName(o.items)} · ${o.items[2].name.toLowerCase()}`)}</h3><span class="mono wcount">${no ? 'not for me' : o.score != null ? `${matchPct(o.score)} match` : "breaks a rule"}</span>
@@ -3459,16 +3466,17 @@ document.addEventListener('click', async e => {
     if (sheet.open) { sheet.onclose = null; sheet.close(); } // a tap on the menu while a sheet is open: close it without a second render racing this one
     go(); } // no fade-in: on iPhone it left the top of the new screen blank until you scrolled
   else if (ds.sub) { const [k, v] = ds.sub.split(':'); S[k] = v; render(); }
-  else if (ds.action === 'drillnew') { const lk = S.drillLock ?? []; S.drill = drillPick(lk.map(i => [i, S.drill[i]])); S.drillOver = Object.fromEntries(Object.entries(S.drillOver ?? {}).filter(([i]) => lk.includes(+i))); drillSave(); render(); }
+  else if (ds.action === 'drillclear') { S.drill = Array(9).fill(null); S.drillLock = []; S.drillOver = {}; drillSave(); render(); }
+  else if (ds.action === 'drillnew') { const lk = (S.drillLock ?? []).filter(i => S.drill[i]); S.drill = drillPick(lk.map(i => [i, S.drill[i]])); S.drillOver = Object.fromEntries(Object.entries(S.drillOver ?? {}).filter(([i]) => lk.includes(+i))); drillSave(); render(); }
   else if (ds.drillswap) { const i = +ds.drillswap, sl = DRILL[Math.floor(i / 3)], lk = S.drillLock?.includes(i), over = byId(S.drillOver?.[i]);
-    showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">3×3×3</div><h2>Swap ${esc(byId(S.drill[i]).name.toLowerCase())}</h2></div>${closeBtn}</div>
-      <button class="btn wide ${lk ? 'ghost' : ''}" data-drilllock="${i}">${ic(lk ? 'unlock' : 'lock')} ${lk ? 'Unlock it' : 'Lock it: keep it when you tap New'}</button>
+    showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">3×3×3</div><h2>${S.drill[i] ? `Swap ${esc(byId(S.drill[i]).name.toLowerCase())}` : `Pick ${['a top', 'bottoms', 'shoes'][Math.floor(i / 3)]}`}</h2></div>${closeBtn}</div>
+      ${S.drill[i] ? `<button class="btn wide ${lk ? 'ghost' : ''}" data-drilllock="${i}">${ic(lk ? 'unlock' : 'lock')} ${lk ? 'Unlock it' : 'Lock it: keep it when you tap New'}</button>` : ''}
       ${sl === 'Tops' && over ? `<button class="btn ghost wide" data-drillover="${i}|">Take off the ${esc(over.name.toLowerCase())}</button>` : ''}</div>
       <p class="pickh">${DRILL_N[DRILL.indexOf(sl)]}</p><div class="pickgrid">${drillPool(sl).filter(p => !S.drill.includes(p.id)).map(p => `<button data-drillset="${i}|${p.id}"><img src="${src(p)}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>
       ${sl === 'Tops' ? `<p class="pickh">or put a layer over it</p><div class="pickgrid">${drillLayers().filter(p => p.id !== over?.id).map(p => `<button data-drillover="${i}|${p.id}"><img src="${src(p)}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>` : ''}`); }
-  else if (ds.drillset) { const [i, id] = ds.drillset.split('|'); S.drill[+i] = id; drillSave(); sheet.close(); }
+  else if (ds.drillset) { const [i, id] = ds.drillset.split('|'); S.drill[+i] = id; if (!S.drillLock?.includes(+i)) S.drillLock = [...(S.drillLock ?? []), +i]; drillSave(); sheet.close(); }
   else if (ds.drilllock) { const i = +ds.drilllock; S.drillLock = S.drillLock?.includes(i) ? S.drillLock.filter(x => x !== i) : [...(S.drillLock ?? []), i]; drillSave(); sheet.close(); }
-  else if (ds.drillover !== undefined) { const [i, id] = ds.drillover.split('|'); S.drillOver = { ...S.drillOver }; if (id) S.drillOver[i] = id; else delete S.drillOver[i]; drillSave(); sheet.close(); }
+  else if (ds.drillover !== undefined) { const [i, id] = ds.drillover.split('|'); S.drillOver = { ...S.drillOver }; if (id) { S.drillOver[i] = id; if (!S.drillLock?.includes(+i)) S.drillLock = [...(S.drillLock ?? []), +i]; } else delete S.drillOver[i]; drillSave(); sheet.close(); }
   else if (ds.listtab) { S.listTab = ds.listtab; render(); }
   else if (ds.buycut !== undefined) { S.buy.cut = ds.buycut === '' ? null : +ds.buycut; S.buy.res = null; render(); }
   else if (ds.qaof) { (S.qa ??= {}).type = ds.qaof; S.buy.res = null; openQuickAdd(); }

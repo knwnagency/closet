@@ -1,2 +1,2 @@
-2026.12.09 · v6.36
-Build stops jumping after you pick a piece with the keyboard up, the bottom menu comes back down, and the higher-match tip now reads as an optional idea with its reason.
+2026.12.09 · v6.37
+3×3×3 is easier: tap Start with my own pieces, pick what you are deciding between (it stays locked), then Fill the rest.
