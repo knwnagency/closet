@@ -1,2 +1,2 @@
-2026.12.09 · v6.35
-3×3×3 drill: lock pieces so New keeps them, put a sweater over any top, and see each top's best look side by side.
+2026.12.09 · v6.36
+Build stops jumping after you pick a piece with the keyboard up, the bottom menu comes back down, and the higher-match tip now reads as an optional idea with its reason.
