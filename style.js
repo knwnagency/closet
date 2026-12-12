@@ -59,6 +59,8 @@ export const COMBOS = [
   // 2026-12-01 (@andrewpolo_ color combos: plants, a chessboard, team logos, light/dark formulas)
   'green + beige: straight from a plant', 'black + beige + brown: chessboard', 'anyblue + green: blue and green, always works', 'black + lightblue: the forbidden pair, done right',
   'purple + black + yellow: purple and gold', 'lightblue + grey: soft two-tone', 'lightblue + white + beige: easy summer',
+  // 2026-12-12: colors you own a lot of with no combo yet (red flannel with sage camo is a look you wear)
+  'red + sage: workwear', 'grey + brown: quiet earth', 'orange + grey: warm on cool', 'orange + denim: Americana pop',
 ];
 
 // What to wear on top, by the color of the pants. Jeans keyed by wash (as the app reads it).

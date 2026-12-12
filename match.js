@@ -104,7 +104,9 @@ export function hslToHex(h, s, l) {
 
 export const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
 
-const colored = ps => ps.filter(p => !isNeutral(p.color) && !isDenim(p) && !isMetal(p)); // jeans in any wash, even light blue, go with everything
+// v6.40: camo counts as a neutral too (style notes: camo pants go with almost any color), so sage camo + a red flannel is one color, not two
+const isCamo = p => /camo|realtree/i.test(printText(p));
+const colored = ps => ps.filter(p => !isNeutral(p.color) && !isDenim(p) && !isMetal(p) && !isCamo(p)); // jeans in any wash, even light blue, go with everything
 // color2: a second color covering 30%+ of a two-tone or colorblock piece counts on the wheel too (v5.73)
 const hues = ps => [...colored(ps).map(p => hexToHsl(p.color).h), ...ps.filter(p => p.color2 && !isNeutral(p.color2) && !isDenim(p) && !isMetal(p)).map(p => hexToHsl(p.color2).h)];
 // Prints that compete: a big graphic or an all-over pattern. A small chest logo doesn't count, and neither does a plain piece.
@@ -129,7 +131,9 @@ const patterns = ps => ps.filter(p => PRINTABLE.includes(p.cat) && patternOf(p) 
 const quietPrint = p => { const t = `${printText(p)} ${[].concat(p.tags ?? []).join(' ')}`; // a red buffalo plaid is loud, a grey one is quiet
   return QUIET_PRINT.test(t) && !(/plaid|flannel|check|gingham|tartan/i.test(t) && !isNeutral(p.color) && hexToHsl(p.color).s > 0.45); };
 const BW = ['black', 'white', 'cream'];
-export const printPair = ps => { const pr = patterns(ps); if (pr.length !== 2 || !pr.some(quietPrint)) return false;
+// v6.40: camo with one other print always works (plaid + camo is in your favorite fits)
+export const printPair = ps => tiedPair(ps) || patterns(ps).length === 2 && patterns(ps).some(isCamo);
+const tiedPair = ps => { const pr = patterns(ps); if (pr.length !== 2 || !pr.some(quietPrint)) return false;
   const bwPair = pr.every(p => BW.includes(colorName(p.color))); // nearly every print has some black or white in it: that only ties two black-and-white pieces
   return swatchesOf(pr[0]).some(a => swatchesOf(pr[1]).some(b => (colorDist(a, b) < 28 || colorName(a) === colorName(b)) && (bwPair || !BW.includes(colorName(a))))); };
 // How many loud things the style rules see: all your graphics count as one, a pattern pair that works counts as one, two loud patterns count as two.
@@ -242,7 +246,7 @@ export const MODES = {
     },
   },
   formula: {
-    label: 'Color pop', blurb: 'Two neutral basics, one color, plus its opposite.',
+    label: 'Color pop', blurb: 'Two neutral basics, one color, plus its opposite.', hidden: true, // v6.40: Opposites covers it
     score(ps) {
       const hs = hues(ps), off = compOff(hs);
       if (hs.length !== 2 || off > 35 || ps.length - 2 < 2) return null;
@@ -269,7 +273,7 @@ export const MODES = {
     },
   },
   triadic: {
-    label: 'Bold trio', blurb: 'Three colors spread evenly around the wheel. Loud.',
+    label: 'Bold trio', blurb: 'Three colors spread evenly around the wheel. Loud.', hidden: true, // v6.40: made 0 looks from your closet
     score(ps) {
       const hs = hues(ps);
       if (hs.length < 3) return null;
@@ -354,8 +358,10 @@ export function style(ps) {
   const lv = cl.map(dress), hi = lv.filter(v => v === 2).length, lo = lv.filter(v => v === 0).length;
   // v5.87: a sporty top or layer over dress pants (your blue athletic hoodie with dress pants and boots) is two dress codes, not tension.
   // Up top together (a track jacket over a dress shirt, your favorite) is still fine, and so is the other way (a button-up with track pants).
-  const upper = cl.filter(p => p.cat === 'Tops' || p.cat === 'Layers'), split = b && dress(b) === 2 && upper.some(p => dress(p) === 0);
-  if (split) out.push([-1, `A sporty ${upper.find(p => dress(p) === 0).kind || 'top'} with dress pants, two dress codes`]);
+    // v6.40: only a real gym piece (tagged athletic) splits it. A crewneck, zip hoodie, tank or track jacket over trousers is in 5 of your saved looks.
+  const gym = p => dress(p) === 0 && [].concat(p.vibe ?? []).includes('athletic') && !/track|windbreaker|tank/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
+  const upper = cl.filter(p => p.cat === 'Tops' || p.cat === 'Layers'), split = b && dress(b) === 2 && upper.some(gym);
+  if (split) out.push([-1, `A sporty ${upper.find(gym).kind || 'top'} with dress pants, two dress codes`]);
   else if (cl.length >= 3 && hi && lo) out.push(hi === 1 || lo === 1 ? [0.3, hi === 1 ? 'One dressy piece makes it interesting' : 'One sporty piece keeps it relaxed'] : [-1, 'Too many dressy and sporty pieces fighting']);
   // dress shoes under cargos, sweats or shorts read like a costume (Build put patent loafers on cargos, 2026-11-19). Boots and sneakers are fine.
   // v5.85: brown or burgundy loafers (not patent) with cargos are a workwear high-low you wear (Carhartt, olive cargos, tassel loafers)
@@ -365,12 +371,14 @@ export function style(ps) {
   if (top && dress(top) === 2 && shoes && dress(shoes) === 2) out.push([0.5, `${cap(top.kind || 'dressy top')} with ${shoes.kind || 'dress shoes'}, same polish`]);
   if (top && dress(top) === 2 && layer && dress(layer) === 2) out.push([0.4, `A sharp ${layer.kind || 'layer'} over a dressy top`]);
   // textures: two different materials add depth; leather on leather is a lot
-  const mats = [...new Set(cl.map(material).filter(Boolean))];
+  // v6.40: texture from what you notice: leather sneakers and nylon jerseys made these fire on half your looks. Shoes count in suede, nylon as a jacket.
+  const seen = cl.filter(p => p.cat !== 'Shoes' || material(p) === 'suede'), tex = p => material(p) === 'nylon' && p.cat !== 'Layers' ? null : material(p);
+  const mats = [...new Set(seen.map(tex).filter(Boolean))];
   const PAIRS = [[['suede', 'denim'], 'Suede and denim, casual sophistication'], [['corduroy', 'wool'], 'Corduroy and wool, relaxed heritage'], [['nylon', 'cotton'], 'Nylon and cotton, technical ease'],
     [['leather', 'cotton'], 'Leather against matte cotton, bold restraint'], [['leather', 'knit'], 'Leather against a matte knit, bold restraint'], [['leather', 'wool'], 'Leather against matte wool, bold restraint']]; // @erikxei textures
   const pair = PAIRS.find(([[a, b]]) => mats.includes(a) && mats.includes(b));
   if (pair) out.push([0.4, pair[1]]); else if (mats.length >= 2 && mats.some(m => TEXTURED.includes(m))) out.push([0.3, `${cap(mats[0])} with ${mats[1]}, texture mix`]);
-  if (cl.filter(p => material(p) === 'leather').length >= 2) out.push([-0.4, 'Leather on leather is a lot']);
+  if (seen.filter(p => material(p) === 'leather').length >= 2) out.push([-0.4, 'Leather on leather is a lot']);
   // 60/30/10: one color leads; two loud colors at the same size fight
   if (cl.length >= 3) {
     const share = {}, tot = ps.reduce((t, p) => t + (p.cat === 'Tops' && layer ? 0.12 : AREA[p.cat] ?? 0), 0);
@@ -385,7 +393,7 @@ export function style(ps) {
   // v5.87: a matching set (camo shirt with camo pants, same print and color) reads as one piece, not two prints
   const pats = patterns(ps), set = pats.length === 2 && colorDist(pats[0].color, pats[1].color) < 45 && printOf(pats[0]) === printOf(pats[1]);
   if (set) out.push([0.4, `Matching ${printOf(pats[0]) || 'print'} set, worn as one`]);
-  else if (pats.length >= 2) out.push(printPair(ps) ? [-0.5, 'Two patterns, one color ties them'] : [-0.8, 'Two loud patterns fight for attention']);
+  else if (pats.length >= 2) out.push(tiedPair(ps) ? [-0.5, 'Two patterns, one color ties them'] : printPair(ps) ? [-0.5, `Camo plays the neutral, the ${printOf(pats.find(p => !isCamo(p))) || 'other print'} leads`] : [-0.8, 'Two loud patterns fight for attention']);
   // v5.87 from your favorite fits: the cap repeats a color from the outfit (blue cap with a chambray shirt, red cap with a red tee)
   const hat = ps.find(p => isHat(p) && !isNeutral(p.color)), hs = hat && hexToHsl(hat.color);
   const twin = hat && cl.find(p => { const q = hexToHsl(p.color); return !isNeutral(p.color) && q.s >= 0.2 && hs.s >= 0.2 && hueDist(q.h, hs.h) <= 20; });
@@ -422,6 +430,8 @@ export function style(ps) {
   // belts: blend in, or repeat a color from the fit (shoes, bag, cap)
   const belt = ps.find(p => p.cat === 'Accessories' && /belt/i.test(`${p.kind} ${p.name}`));
   if (belt) { const n = colorName(belt.color), rep = ps.find(p => p !== belt && p.cat !== 'Bottoms' && colorName(p.color) === n); if (rep) out.push([0.3, `Belt repeats the ${n} in the ${rep.kind || rep.cat.toLowerCase()}`]); }
+  // v6.40: a quarter zip over a polo or button-up, collar out
+  if (layer && top && /quarter ?zip|half ?zip/i.test(`${layer.kind ?? ''} ${layer.name ?? ''}`) && /polo|button|oxford|collar/i.test(`${top.kind ?? ''} ${top.name ?? ''}`)) out.push([0.3, 'Quarter zip over a collar, collar out']);
   // layering: short over long (a cropped jacket over a regular top)
   if (layer && top && layer.fit === 3 && top.fit !== 3) out.push([0.3, 'Short over long, the layering rule']);
   // shorts: boots are a hard look, clean sneakers or loafers work
@@ -429,7 +439,7 @@ export function style(ps) {
   // your hair (Me): match it or contrast it near the face
   const HAIR = { blonde: ['purple', 'black', 'navy'], red: ['forest', 'green', 'olive', 'blue', 'navy'], brown: ['blue', 'light blue', 'navy', 'denim', 'teal'], black: ['white', 'cream', 'light grey', 'beige', 'light blue', 'pink', 'yellow'], grey: ['navy', 'burgundy', 'black'] };
   const faceCol = ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers' || isHat(p)).map(p => colorName(p.color));
-  if (TASTE.hair && faceCol.some(n => HAIR[TASTE.hair]?.includes(n))) out.push([0.25, `Plays off your ${TASTE.hair} hair`]);
+  if (TASTE.hair && !TASTE.good.length && !TASTE.avoid.length && faceCol.some(n => HAIR[TASTE.hair]?.includes(n))) out.push([0.25, `Plays off your ${TASTE.hair} hair`]);
   // your palette (Me): colors that suit you near the face, colors you avoid
   const face = ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers' || isHat(p)).map(p => colorName(p.color));
   if (face.some(n => TASTE.avoid.includes(n))) out.push([-0.6, "A color you said doesn't suit you, near your face"]);
@@ -464,7 +474,7 @@ export function style(ps) {
     out.push(gap >= 2 ? [0.6, 'Denim washes far apart, clearly on purpose'] : colorDist(d[0].color, d[1].color) < 30 ? [0.6, 'Same denim head to toe, a matching set']
       : covered ? [0.2, 'Denim shirt under a jacket, a quiet layer']
       // v5.87: a denim shirt (not a jacket) with jeans in a clearly different wash is a look you wear (western shirt, light baggy jeans)
-      : d.some(p => p.cat === 'Tops') && colorDist(d[0].color, d[1].color) >= 100 ? [0.3, 'Denim shirt and jeans in two washes']
+      : d.some(p => p.cat === 'Tops' || p.cat === 'Layers' && /shirt/i.test(`${p.kind ?? ''} ${p.name ?? ''}`)) && colorDist(d[0].color, d[1].color) >= 100 ? [0.3, 'Denim shirt and jeans in two washes']
       : [-1.5, gap ? 'Denim washes one shade apart look like a near miss' : 'Almost-matching denim looks like a mistake']);
   }
   return out.sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]));
@@ -834,10 +844,11 @@ export function forWeather(items, t, rain = false, season = null) {
 export const rainy = p => /hood|rain|shell|parka|windbreaker|anorak|puffer|trench/i.test(`${p.kind ?? ''} ${p.name ?? ''}`) || p.cat === 'Shoes' && /boot/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
 // Today: n varied outfits from every style, a little random so each visit (or Shuffle) is different. Cold days want a layer.
 // Occasions: how dressed up (0-2) and which vibe fits. A look scores by how close it lands.
-export const OCCASIONS = { work: { label: 'Work', dress: 2 }, date: { label: 'Date', dress: 1.5 }, club: { label: 'Club', dress: 1, vibe: 'streetwear' }, errands: { label: 'Errands', dress: 0.8 }, gym: { label: 'Gym', dress: 0, vibe: 'athletic' }, event: { label: 'Event', dress: 2 } };
+export const OCCASIONS = { work: { label: 'Work', dress: 2 }, date: { label: 'Date', dress: 1.5 }, club: { label: 'Club', dress: 1, vibe: 'streetwear' }, errands: { label: 'Errands', dress: 0.8 }, gym: { label: 'Gym', dress: 0, vibe: 'athletic' }, event: { label: 'Event', dress: 2 },
+  golf: { label: 'Golf', dress: 1.2, want: /golf/i }, game: { label: 'Game day', dress: 0.6, vibe: 'streetwear', want: /jersey/i } };
 // level: how dressy that occasion is for you (Me › Settings: what Work means), else the default
 export const occasionFit = (ps, occ, level = null) => { const o = OCCASIONS[occ]; if (!o) return 0; const cl = ps.filter(p => CLOTHES.includes(p.cat)), avg = cl.reduce((t, p) => t + dress(p), 0) / cl.length;
-  return -Math.abs(avg - (level ?? o.dress)) * 1.5 + (o.vibe ? vibe(ps, o.vibe) * 0.3 : 0); };
+  return -Math.abs(avg - (level ?? o.dress)) * 1.5 + (o.vibe ? vibe(ps, o.vibe) * 0.3 : 0) + (o.want ? Math.min(1.6, ps.filter(p => o.want.test(`${p.kind ?? ''} ${p.name ?? ''}`)).length * 0.8) : 0); };
 const likeness = (ps, like) => { if (!like?.length) return 0; const cn = p => colorName(p.color), lc = new Set(like.filter(p => p.cat !== 'Accessories').map(cn)), lk = new Set(like.map(p => p.kind));
   return Math.min(1.2, ps.filter(p => p.cat !== 'Accessories' && lc.has(cn(p))).length * 0.25 + ps.filter(p => lk.has(p.kind)).length * 0.15); };
 // occDress: how dressy the occasion is for you. recent: keys of looks worn in the last 2 weeks (not again yet).

@@ -956,3 +956,26 @@ console.log('edges ok');
   assert.ok(appKey && appKey.length === 87, 'the app has a P-256 public key'); assert.equal(ymlKey, appKey, 'the workflow signs with the same key');
   assert.match(yml, /cron: '\d+ \d+ \* \* \*'/, 'runs every day'); assert.match(yml, /secrets\.PUSH_SUB/); assert.match(yml, /secrets\.VAPID_PRIVATE/);
   assert.doesNotMatch(yml, /@gmail|@icloud/i, 'no personal email in the public workflow'); }
+// v6.40 logic pass, from your 101 worn and saved looks: camo is a neutral, texture only from what shows, real gym pieces split dress codes,
+// your color season replaces the hair rule, golf and game day occasions, bold trio and color pop hidden, three detail quizzes
+{ const m = await import('./match.js'), fs = await import('node:fs'), P = await import('./progress.js');
+  const mk = (id, cat, kind, color, extra = {}) => ({ id, name: kind, cat, kind, color, fit: 1, vibe: 'casual', ...extra });
+  const camo = mk('c', 'Bottoms', 'cargo pants', '#8f9a7a', { name: 'Sage camo cargo pants', pattern: 'allover' }), flan = mk('f', 'Layers', 'flannel overshirt', '#b3262c', { name: 'Red plaid flannel', pattern: 'allover' });
+  const tee = mk('t', 'Tops', 't-shirt', '#f2f2f0'), boots = mk('b', 'Shoes', 'boots', '#5b3e2a', { fit: 2 });
+  assert.ok(m.bestMode([tee, flan, camo, boots]).score != null, 'red plaid flannel over sage camo is a look (camo is a neutral)');
+  assert.ok(!m.style([tee, flan, camo, boots]).some(([, n]) => /fight/.test(n)), 'camo + plaid is not two loud patterns');
+  const lsn = mk('ls', 'Shoes', 'sneakers', '#f4f4f2', { material: 'leather' }), ctee = mk('ct', 'Tops', 't-shirt', '#1b1a19', { material: 'cotton' }), jn = mk('j', 'Bottoms', 'jeans', '#2c3d5a');
+  assert.ok(!m.style([ctee, jn, lsn]).some(([, n]) => /Leather against/.test(n)), 'leather sneakers are not a texture story');
+  assert.ok(m.style([ctee, mk('lj', 'Layers', 'jacket', '#1b1a19', { material: 'leather' }), jn, lsn]).some(([, n]) => /Leather against/.test(n)), 'a leather jacket is');
+  const trou = mk('tr', 'Bottoms', 'trousers', '#4b372d', { dress: 2 }), crew = mk('cw', 'Layers', 'crewneck sweatshirt', '#8a2737');
+  assert.ok(!m.style([tee, crew, trou, lsn]).some(([, n]) => /two dress codes/.test(n)), 'a crewneck over trousers is a look you wear');
+  m.setTaste({ hair: 'black', good: ['white'] }); assert.ok(!m.style([tee, jn, lsn]).some(([, n]) => /hair/.test(n)), 'color season set: no hair rule'); m.setTaste({});
+  const golfP = mk('gp', 'Tops', 'golf polo', '#f2f2f0'), plainP = mk('pp', 'Tops', 'polo shirt', '#f2f2f0'), chino = mk('ch', 'Bottoms', 'chinos', '#c7af8d');
+  assert.ok(m.occasionFit([golfP, chino, lsn], 'golf') > m.occasionFit([plainP, chino, lsn], 'golf'), 'golf leans to golf pieces');
+  assert.ok(m.occasionFit([mk('je', 'Tops', 'jersey', '#b3262c'), jn, lsn], 'game') > m.occasionFit([tee, jn, lsn], 'game'), 'game day leans to jerseys');
+  assert.ok(m.MODES.triadic.hidden && m.MODES.formula.hidden && !m.MODES.complementary.hidden, 'bold trio and color pop hidden, opposites stays');
+  assert.ok(['red + sage', 'grey + brown', 'orange + grey', 'orange + denim'].every(c => m.comboBook().some(b => b.text === c)), 'new combos in the book');
+  assert.ok(['shoe', 'warm', 'dress'].every(t => P.TASKS[t]?.n), 'three detail quizzes');
+  const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  assert.match(html, /S\.occ \? \{ occ: S\.occ \}/, 'a wear logs the occasion');
+  console.log('logic v6.40 ok'); }

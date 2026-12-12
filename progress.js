@@ -70,7 +70,8 @@ export const unlocks = (ctx, today = dayKey()) => { const best = streaks(ctx.log
 // ---------- v6.20 Train your stylist ----------
 // Quick tasks, each teaching one thing. Pair check keeps its own list (profile.pairs); the others log { t, at } in profile.taught.
 const D = 864e5;
-export const TASKS = { pair: { name: 'Pair check', n: 10, part: 'pieces' }, layer: { name: 'Layer check', n: 5, part: 'layers' }, keep: { name: 'Still wear it?', n: 5, part: 'pieces' }, color: { name: 'Name the color', n: 5, part: 'colors' }, outfit: { name: 'Outfit check', n: 5, part: 'pieces' }, acc: { name: 'Accessory check', n: 5, part: 'pieces' } };
+export const TASKS = { pair: { name: 'Pair check', n: 10, part: 'pieces' }, layer: { name: 'Layer check', n: 5, part: 'layers' }, keep: { name: 'Still wear it?', n: 5, part: 'pieces' }, color: { name: 'Name the color', n: 5, part: 'colors' }, outfit: { name: 'Outfit check', n: 5, part: 'pieces' }, acc: { name: 'Accessory check', n: 5, part: 'pieces' },
+  shoe: { name: 'Shoe shape', n: 5, part: 'pieces' }, warm: { name: 'How warm is it?', n: 5, part: 'pieces' }, dress: { name: 'How dressy is it?', n: 5, part: 'pieces' } };
 // v6.32: Accessory check's answers are saved as pairs marked fit: they teach like Pair check answers but aren't counted as them
 const clothes = items => items.filter(i => i.cat !== 'Accessories' && !i.stored);
 const share = (xs, f) => xs.length ? xs.filter(f).length / xs.length : 0;
@@ -79,7 +80,7 @@ const share = (xs, f) => xs.length ? xs.filter(f).length / xs.length : 0;
 // ponytail: 6 known layer ways = full marks, a fixed bar; count the closet's possible stacks if that ever feels off.
 export function knows({ items, saved = [], log = [], pairs = [], layers = [], stacks = [], noColor = () => false }) {
   const cl = clothes(items), seen = new Set([...saved, ...log, ...pairs].flatMap(r => r.ids ?? []));
-  const parts = { pieces: share(cl, i => seen.has(i.id) || i.keepAt || i.rate), colors: share(cl, i => noColor(i) || i.cname || i.cnameOk),
+  const parts = { pieces: share(cl, i => seen.has(i.id) || i.keepAt || i.rate || i.shapeOk || i.dress != null || i.warmth != null), colors: share(cl, i => noColor(i) || i.cname || i.cnameOk),
     layers: Math.min(1, new Set([...stacks, ...layers.map(l => l.sig)]).size / 6) };
   const total = Math.round((parts.pieces + parts.colors + parts.layers) / 3 * 100);
   return { ...Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v * 100)])), total, level: total < 25 ? 'just met you' : total < 50 ? 'learning you' : total < 75 ? 'gets you' : 'knows you' };
