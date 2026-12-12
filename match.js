@@ -1005,7 +1005,7 @@ const GAP_MODES = ['classic', 'combos', 'street', 'formula', 'complementary', 'a
 export const seeded = (seed = 1) => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 
 // How many outfits would this (not-yet-owned) piece make with the closet? rank: an outfit that works in 3 styles counts 3×.
-export function tryPiece(items, piece, { tries = 150, rand = seeded() } = {}) {
+export function tryPiece(items, piece, { tries = 150, rand = seeded(), top = 3 } = {}) {
   const ghost = { kind: GAP_KIND[piece.cat], vibe: 'casual', patterned: false, fit: 1, ...piece, ghost: true };
   const found = new Map(), partners = new Set(); let rank = 0;
   for (const mode of GAP_MODES) for (const o of generate([...items, ghost], mode, { anchor: ghost, n: 99, tries, rand })) {
@@ -1013,7 +1013,7 @@ export function tryPiece(items, piece, { tries = 150, rand = seeded() } = {}) {
     if (!found.has(o.key)) found.set(o.key, { ...o, mode });
     for (const p of o.items) if (!p.ghost && p.cat !== 'Accessories') partners.add(p.id);
   }
-  return { ghost, rank, count: found.size, partners: partners.size, modes: [...new Set([...found.values()].map(o => o.mode))], examples: [...found.values()].sort((a, b) => b.score - a.score).slice(0, 3) };
+  return { ghost, rank, count: found.size, partners: partners.size, modes: [...new Set([...found.values()].map(o => o.mode))], examples: [...found.values()].sort((a, b) => b.score - a.score).slice(0, top) };
 }
 
 // ---------- which one should I buy? ----------

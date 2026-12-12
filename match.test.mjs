@@ -948,3 +948,11 @@ console.log('edges ok');
   assert.equal(d[(25 * w + 30) * 4 + 3], 0, 'the white inside the loop is cleared');
   const busy = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < busy.length; i++) busy[i] = (i * 37) % 255; for (let p = 3; p < busy.length; p += 4) busy[p] = 0;
   assert.equal(backdropOf(busy, w, h), null, 'a real photo on a bedspread is left to the model'); }
+
+// v6.39 morning outfit: the scheduled nudge (.github/workflows/morning.yml) must sign with the key the app subscribed with,
+// or iPhone drops every push without a word. Also: tryPiece can hand back more than 3 looks (the fitting room shows 6).
+{ const fs = await import('node:fs'), yml = fs.readFileSync(new URL('./.github/workflows/morning.yml', import.meta.url), 'utf8'), html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const appKey = html.match(/const VAPID = '([\w-]+)'/)?.[1], ymlKey = yml.match(/--vapid-pubkey="([\w-]+)"/)?.[1];
+  assert.ok(appKey && appKey.length === 87, 'the app has a P-256 public key'); assert.equal(ymlKey, appKey, 'the workflow signs with the same key');
+  assert.match(yml, /cron: '\d+ \d+ \* \* \*'/, 'runs every day'); assert.match(yml, /secrets\.PUSH_SUB/); assert.match(yml, /secrets\.VAPID_PRIVATE/);
+  assert.doesNotMatch(yml, /@gmail|@icloud/i, 'no personal email in the public workflow'); }

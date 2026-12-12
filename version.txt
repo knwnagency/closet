@@ -1,2 +1,2 @@
-2026.12.09 · v6.38
-3×3×3 starters: compare a top, a layer, or a layer over a shirt. Looks are grouped by starter, best first, and any look can be planned for tomorrow.
+2026.12.12 · v6.39
+Fitting room: screenshot a piece before you buy it and see it in outfits with your clothes. Morning outfit notification (Me › Settings). 3×3×3: best look per starter side by side, compare by bottoms or shoes, lock from the tile, leave a spot empty.

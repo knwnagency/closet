@@ -1,6 +1,6 @@
 // Offline support. The app's own files: network first (so updates show up), this cache when there's no signal.
 // transformers.js + its wasm (versioned URLs on jsdelivr): cache first. The AI models cache themselves (transformers.js browser cache).
-const CACHE = 'closet-v165', SHELL = ['./', 'index.html', 'styles.css', 'match.js', 'style.js', 'cutout.js', 'progress.js', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', 'icon-192.png', 'version.txt', 'looks-worker.js'];
+const CACHE = 'closet-v166', SHELL = ['./', 'index.html', 'styles.css', 'match.js', 'style.js', 'cutout.js', 'progress.js', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', 'icon-192.png', 'version.txt', 'looks-worker.js'];
 const keep = (req, res) => { if (res.ok && res.status === 200) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; };
 
 // cache: 'reload' skips the browser's 10-minute HTTP cache, so a new version never stores the old page (v5.34 got stuck on v5.33 that way)
@@ -17,3 +17,11 @@ self.addEventListener('fetch', e => {
   else if (u.hostname === 'cdn.jsdelivr.net') // versioned libs: cache first, works offline
     e.respondWith(caches.match(req).then(r => r ?? fetch(req).then(res => keep(req, res))));
 });
+
+// v6.39 morning outfit: the nudge from .github/workflows/morning.yml carries nothing; the app wrote each day's look into the 'note' cache
+const today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+self.addEventListener('push', e => e.waitUntil((async () => {
+  const n = await caches.open('note').then(c => c.match('note')).then(r => r?.json()).catch(() => null), look = n?.days?.[today()];
+  await self.registration.showNotification("today's fit", { body: [look || 'open Already for today\'s looks', n?.extra].filter(Boolean).join('\n'), icon: 'icon-192.png', tag: 'morning' });
+})()));
+self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => cs[0] ? cs[0].focus() : clients.openWindow('./'))); });

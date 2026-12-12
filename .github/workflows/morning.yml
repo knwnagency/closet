@@ -1,0 +1,21 @@
+# Morning outfit (v6.39): one empty nudge to the phone each morning. The phone shows the look it wrote down itself;
+# nothing about the closet is here. PUSH_SUB is the phone's code from Me › Settings › Morning outfit.
+name: morning outfit
+on:
+  schedule:
+    - cron: '40 11 * * *' # 6:40 am Eastern standard time (7:40 in summer); GitHub often runs it 5 to 30 minutes late
+  workflow_dispatch:
+jobs:
+  nudge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send the nudge
+        env:
+          SUB: ${{ secrets.PUSH_SUB }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+        run: |
+          if [ -z "$SUB" ]; then echo "No phone code yet (secret PUSH_SUB)"; exit 0; fi
+          npx -y web-push@3.6.7 send-notification \
+            --endpoint="$(jq -r .endpoint <<<"$SUB")" --key="$(jq -r .keys.p256dh <<<"$SUB")" --auth="$(jq -r .keys.auth <<<"$SUB")" \
+            --vapid-subject="https://knwnagency.github.io/closet/" --vapid-pubkey="BBUt2XENc5N-BDcCJUDBZBSFaUvoahAfjb2R9Ase5qp42OAmHaGH5_csTOjoN654u4UXHVqKnszNM30Gsel9rEY" --vapid-pvtkey="$VAPID_PRIVATE" \
+            --payload='{"t":"morning"}' --ttl=10800

@@ -997,3 +997,19 @@ body:has(.demobar) .ministage { top: 28px; }
 /* v6.37: an empty 3×3×3 spot: a big plus, tap to pick */
 .drillrow .emptyslot { display: grid; place-content: center; gap: 4px; background: none; box-shadow: inset 0 0 0 1.5px var(--hair); color: var(--muted); }
 .drillrow .emptyslot b { font-size: 28px; font-weight: 300; line-height: 1; } .drillrow .emptyslot span { position: static; }
+
+/* v6.39: 3x3x3 lock button beside each tile, best look per row side by side, the fitting room */
+.drillrow .dtile { position: relative; min-width: 0; } .drillrow .dtile > button:first-child { width: 100%; }
+.drillrow .lockbtn { position: absolute; top: 0; right: 0; width: 44px; height: 44px; aspect-ratio: auto; padding: 0; display: grid; place-items: center; background: none; box-shadow: none; color: var(--muted); opacity: .55; }
+.drillrow .lockbtn.on { color: var(--ink); opacity: 1; } .drillrow .lockbtn svg { width: 16px; height: 16px; }
+.drillrow .under { filter: drop-shadow(0 0 1px rgba(0, 0, 0, .45)) var(--shadow, none); }
+.drillbest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 14px 0 6px; } .drillbest > div { display: grid; gap: 4px; min-width: 0; }
+.drillbest .drilljump { display: grid; gap: 2px; padding: 0; background: none; text-align: left; font-size: 12px; min-height: 44px; } .drillbest .drilljump b { font-size: 12px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.drillbest .drilljump span { font-size: 11px; color: var(--muted); white-space: normal; } .drillbest .btn { height: 44px; min-width: 0; padding: 0 4px; font-size: 11px; } .drillbest .btn.on { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.drillcmp { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; } .drillcmp .mono { font-size: 11px; color: var(--muted); } .drillby button { min-height: 44px; }
+.drillwhy { min-height: 32px; padding: 0; background: none; text-align: left; color: inherit; }
+.drillfind { width: 100%; min-height: 44px; font-size: 16px; margin-top: 6px; }
+.fitpick { cursor: pointer; } .fitpick.busy { opacity: .7; }
+.fithead { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: center; margin: 4px 0 14px; } .fithead img { width: 96px; height: 120px; object-fit: contain; background: var(--tile); border-radius: var(--r); }
+.fithead h2 { margin: 2px 0 4px; }
+.row2.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; } .row2.pair .btn { width: 100%; min-width: 0; }
