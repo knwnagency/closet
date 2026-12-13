@@ -1,2 +1,2 @@
-2026.12.12 · v6.40
-Smarter matching: camo works like a neutral (plaid + camo), fewer bonuses that fired on everything, golf and game day occasions, new color combos. Three new quizzes in Train your stylist: shoe shape, how warm, how dressy.
+2026.12.13 · v6.41
+Quiet accessories (a silver chain, a black belt) no longer lower your match. A chain counts as showing under an open zip-up hoodie. By color sorting keeps all the blacks together, then the greys, then the navys.

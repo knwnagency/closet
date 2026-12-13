@@ -979,3 +979,11 @@ console.log('edges ok');
   const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   assert.match(html, /S\.occ \? \{ occ: S\.occ \}/, 'a wear logs the occasion');
   console.log('logic v6.40 ok'); }
+// v6.41: quiet accessories (black belt, silver chain) don't count as busy; a chain shows under an open zip-up hoodie
+{ const m = await import('./match.js'), mk = (id, cat, kind, color, extra = {}) => ({ id, name: kind, cat, kind, color, fit: 1, vibe: 'casual', ...extra });
+  const look = [mk('t', 'Tops', 't-shirt', '#f2f2f0'), mk('h', 'Layers', 'zip-up hoodie', '#9a9a9a'), mk('j', 'Bottoms', 'jeans', '#4d6a8c'), mk('s', 'Shoes', 'sneakers', '#9a9a9a'), mk('c', 'Accessories', 'baseball cap', '#1f2a44')];
+  const more = [...look, mk('ch', 'Accessories', 'chain necklace', '#c0c0c0', { name: 'Silver chain' }), mk('b', 'Accessories', 'belt', '#151515')];
+  m.setTaste({ busyBias: 1.5 }); const sc = ps => m.bestMode(ps).score;
+  assert.ok(sc(more) >= sc(look), `a chain and a black belt don't drop the score when you said too busy (${sc(look).toFixed(2)} → ${sc(more).toFixed(2)})`);
+  assert.ok(!m.style(more).some(([, n]) => /gets lost/.test(n)), 'chain shows under an open zip-up hoodie'); m.setTaste({});
+  console.log('accessories v6.41 ok'); }

@@ -425,7 +425,9 @@ export function style(ps) {
   if (value) out.push(value);
   else if (vis && b && !isDenim(b) && Math.abs(hexToHsl(vis.color).l - hexToHsl(b.color).l) >= 0.45) out.push([0.3, hexToHsl(vis.color).l > hexToHsl(b.color).l ? 'Light up top, dark below, a clean split' : 'Dark up top, light below, a clean split']);
   // jewelry and necklines: a chain shows on a tee, tank or open collar; it disappears under a hood or turtleneck
-  const chain = ps.find(p => p.cat === 'Accessories' && /chain|necklace|pendant/i.test(`${p.kind} ${p.name}`) && !waistChain(p)), neck = layer && /hoodie|turtleneck|zip/i.test(`${layer.kind} ${layer.name}`) ? layer : top;
+  // v6.41: a zip-up hoodie is worn open, so the chain sits on the tee under it
+  const openZip = p => /zip-?up|full ?zip|zip hoodie/i.test(`${p.kind} ${p.name}`);
+  const chain = ps.find(p => p.cat === 'Accessories' && /chain|necklace|pendant/i.test(`${p.kind} ${p.name}`) && !waistChain(p)), neck = layer && /hoodie|turtleneck|zip/i.test(`${layer.kind} ${layer.name}`) && !openZip(layer) ? layer : top;
   if (chain && neck) /turtleneck|hoodie/i.test(`${neck.kind} ${neck.name}`) ? out.push([-0.2, 'A chain gets lost under a high neck']) : /tee|t-shirt|tank|button|polo|jersey/i.test(`${neck.kind} ${neck.name}`) && out.push([0.2, `Chain over ${/button|polo/i.test(neck.kind) ? 'an open collar' : 'a crewneck'}`]);
   // belts: blend in, or repeat a color from the fit (shoes, bag, cap)
   const belt = ps.find(p => p.cat === 'Accessories' && /belt/i.test(`${p.kind} ${p.name}`));
@@ -530,8 +532,9 @@ const tasteParts = (ps, noDress = false) => {
   const kt = pairs([...new Set(kindTokens(ps))].sort()).reduce((s, [a, b]) => s + (TASTE.tpair.get(a + '|' + b) ?? 0), 0);
   const shape = TASTE.shapes.size && complete(ps) && TASTE.shapes.has(shapeOf(ps)) ? 0.3 : 0;
   const cs = pairs([...new Set(ps.filter(p => p.cat !== 'Accessories').map(p => colorName(p.color)))].sort()).reduce((s, [a, b]) => s + (TASTE.cpair.get(a + '|' + b) ?? 0), 0);
-  // "too busy" (Not for me): every extra loud thing costs a little: a second color, prints, a second layer, a second accessory
-  const busy = TASTE.busyBias ? Math.max(0, colored(cl).length - 1) + prints(ps) + Math.max(0, ps.filter(p => p.cat === 'Layers').length - 1) + Math.max(0, ps.filter(p => p.cat === 'Accessories').length - 1) : 0;
+  // "too busy" (Not for me): every extra loud thing costs a little: a second color, prints, a second layer, extra accessories when one is loud
+  // v6.41: all-quiet accessories (navy cap, silver chain, black belt) don't count: a chain and belt took 6 points off a fit
+  const busy = TASTE.busyBias ? Math.max(0, colored(cl).length - 1) + prints(ps) + Math.max(0, ps.filter(p => p.cat === 'Layers').length - 1) + (accs => colored(accs).length ? Math.max(0, accs.length - 1) : 0)(ps.filter(p => p.cat === 'Accessories')) : 0;
   // v5.91: your evidence can outweigh the style rules (cap ±1.5 → ±2.5): rules are guardrails, your looks are the taste
   // v6.05: color-pair and type-pair taste capped at ±0.6 both ways (30 Pair check nos weighed 2.5x what 30 yeses earned)
   const cap = x => Math.max(-0.6, Math.min(0.6, x * 0.1));

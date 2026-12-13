@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, warmth } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.12 · v6.40'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.13 · v6.41'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1534,7 +1534,9 @@ function stage(o, items) {
     return p ? `<button class="sp ${S.dropped === sl ? 'drop' : ''}" data-swap="${swapSlot(sl, p)}" style="${st}" aria-label="Change ${SLOT_LABEL[sl].toLowerCase()}: ${esc(p.name)}"><img src="${src(p)}" alt="" style="object-position:${ALIGN[sl] ?? '50% 50%'}"></button>`
       : `<button class="sp add" data-swap="${sl}" style="${st}" ${items.some(canS(sl)) ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="${SIL[sl]}"/></svg><span>+ ${SLOT_LABEL[sl].toLowerCase()}</span></button>`; }).join('')}</div>`;
 }
-const hueKey = p => { const h = hexToHsl(p.color); return isNeutral(p.color) ? h.l : 2 + h.h / 360; }; // neutrals dark→light first, then the color wheel (Closet sort and the picker)
+// v6.41: neutrals grouped by name (all blacks, then greys... then navy), dark to light inside a group, then the color wheel. By lightness alone black and navy mixed.
+const NEUTRAL_ORDER = ['black', 'grey', 'light grey', 'white', 'cream', 'beige', 'camel', 'brown', 'navy', 'denim'];
+const hueKey = p => { const h = hexToHsl(p.color), i = [tone(p), colorName(p.color)].map(n => NEUTRAL_ORDER.indexOf(n)).find(x => x >= 0) ?? -1; return isNeutral(p.color) ? (i < 0 ? NEUTRAL_ORDER.length : i) * 0.15 + h.l * 0.1 : 2 + h.h / 360; }; // Closet sort and the picker
 const matchPct = score => Math.max(5, Math.min(99, Math.round(100 * (1 - Math.exp(-Math.max(0, score) / 5))))); // Build's match ring, Favorites and Best all use this
 // Your colors: a color season (by skin, hair and eyes), its best colors and the ones to wear less, an on/off switch, and a collection made from it.
 const SEASON_DOT = { magenta: '#c2185b', lime: '#9bc53d' };
