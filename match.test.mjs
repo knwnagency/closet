@@ -987,3 +987,14 @@ console.log('edges ok');
   assert.ok(sc(more) >= sc(look), `a chain and a black belt don't drop the score when you said too busy (${sc(look).toFixed(2)} → ${sc(more).toFixed(2)})`);
   assert.ok(!m.style(more).some(([, n]) => /gets lost/.test(n)), 'chain shows under an open zip-up hoodie'); m.setTaste({});
   console.log('accessories v6.41 ok'); }
+
+{ // v6.42: grey jeans aren't a wash; a wash in the name wins over the photo
+  const { tone } = await import('./match.js');
+  const j = (name, color) => ({ cat: 'Bottoms', kind: 'jeans', name, color });
+  assert.equal(tone(j('Grey Jeans', '#7d7b78')), 'grey');
+  assert.equal(tone(j('Light grey jeans', '#b3b3b0')), 'light grey');
+  assert.equal(tone(j('Old Navy', '#1c1c1c')), 'black');
+  assert.equal(tone(j('Jeans', '#7394ac')), 'mid wash');
+  assert.equal(tone(j('Mid Wash Jeans', '#314b71')), 'mid wash');
+  console.log('jean tones v6.42 ok');
+}

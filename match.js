@@ -1126,7 +1126,11 @@ export const BASICS = {
 export const WASHES = { 'dark wash': '#2b3b57', 'mid wash': '#4d6a8c', 'light wash': '#9cbcd9' };
 const TONES = ['white', 'light wash', 'mid wash', 'dark wash', 'raw denim', 'black'];
 export const swatch = n => SWATCHES[n] ?? WASHES[n];
-export const tone = p => roleOf(p) === 'jeans' ? TONES[WASH(hexToHsl(p.color))] : isMetal(p) ? metalOf(p) : colorName(p.color);
+// v6.42: only blue denim gets a wash name. Grey, black or colored jeans keep their color (grey jeans read "mid wash").
+const blueDenim = ({ h, s }) => s >= 0.15 && h >= 190 && h <= 250;
+// A wash in the name ("Mid Wash Jeans") beats the photo: a shadowed photo reads a shade darker.
+const namedWash = p => /\b(light|mid|dark) ?wash/i.exec(p.name ?? '')?.[1].toLowerCase();
+export const tone = p => roleOf(p) === 'jeans' && blueDenim(hexToHsl(p.color)) ? (namedWash(p) ? `${namedWash(p)} wash` : TONES[WASH(hexToHsl(p.color))]) : isMetal(p) ? metalOf(p) : colorName(p.color);
 const plural = w => /s$/.test(w) ? w : `${w}s`;
 // The cut you're shopping for (Which one?): fit 0 / 1 / 2, null = any. Only tops, layers and pants have one worth choosing.
 export const CUTS = { Tops: ['fitted', 'regular', 'oversized'], Layers: ['fitted', 'regular', 'oversized'], Bottoms: ['slim', 'straight', 'wide'] };
