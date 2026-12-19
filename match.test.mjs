@@ -998,3 +998,18 @@ console.log('edges ok');
   assert.equal(tone(j('Mid Wash Jeans', '#314b71')), 'mid wash');
   console.log('jean tones v6.42 ok');
 }
+
+{ // v6.43: up to five accessories past the hat and belt each get a slot and a box on the flat lay
+  const { bySlot, flatLayout, EXTRA_SLOTS } = await import('./match.js');
+  const a = n => ({ id: n, cat: 'Accessories', name: n, kind: n, color: '#c0c0c0' });
+  const ps = [{ id: 't', cat: 'Tops', name: 'Tee', kind: 't-shirt', color: '#fff' }, { id: 'b', cat: 'Bottoms', name: 'Jeans', kind: 'jeans', color: '#4d6a8c' }, { id: 's', cat: 'Shoes', name: 'Boots', kind: 'boots', color: '#5a3a22' },
+    a('cap'), a('belt'), a('chain'), a('ring'), a('watch'), a('bracelet'), a('bag')];
+  const by = bySlot(ps, null, 'ring'), accs = ['Accessory', ...EXTRA_SLOTS].map(k => by[k]?.id);
+  assert.deepEqual(accs, ['chain', 'ring', 'watch', 'bracelet', 'bag']);
+  assert.equal(by.Hat.id, 'cap'); assert.equal(by.Belt.id, 'belt');
+  const L = flatLayout(Object.keys(by)), bx = Object.entries(L);
+  for (const [k, [x, y, w, h]] of bx) { assert.ok(h > 5 && y + h <= 125 / 1.25 + 0.01, `${k} fits the card`); }
+  for (const [k1, b1] of bx) for (const [k2, b2] of bx) if (k1 < k2 && ![k1, k2].every(k => ['Tops', 'Layers', 'Outer'].includes(k)))
+    assert.ok(b1[0] + b1[2] <= b2[0] + 0.01 || b2[0] + b2[2] <= b1[0] + 0.01 || b1[1] + b1[3] <= b2[1] + 0.01 || b2[1] + b2[3] <= b1[1] + 0.01, `${k1} and ${k2} don't overlap`);
+  console.log('accessory slots v6.43 ok');
+}

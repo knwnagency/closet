@@ -386,7 +386,9 @@
   .item span { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; }
   /* clothes are the hero: grain surface + a soft shadow under every cutout */
   .flat, .item .ph, .spot, .pickgrid button, .carousel, .strip button, .cday, .looks .look { background-color: var(--tile); background-image: var(--grain); }
-  .flat > img, .item .ph img, .pickgrid img, .carousel img, .strip img, .sheet .hero img, .cv img { filter: var(--shadow); }
+  /* v6.43: the soft shadow only on one-piece views. On every tile of a 300-piece closet (Closet shelves, pick lists) it ran the iPhone
+     out of drawing memory: old frames stuck on screen, a list painted over the page, swipes froze */
+  .sheet .hero img, .cv img { filter: var(--shadow); }
   .flat { background-color: color-mix(in srgb, var(--tint, var(--tile)) 16%, var(--tile)); }
   /* nav: black bar, orange dot */
   nav { background: var(--ink); border-top: 0; } nav .tabs button { color: rgb(255 255 255 / .55); font-size: 11px; } nav .tabs button.on { color: #fff; } nav .tabs button.on::after { background: var(--accent); width: 6px; height: 6px; margin-left: -3px; border-radius: 0; }
@@ -411,7 +413,7 @@
   .filters .tags { margin-bottom: 6px; }
   /* Build canvas */
   .build .canvas { max-width: 420px; margin: 0 auto; } .cvs { position: absolute; } .cvs .carousel { height: 100%; margin: 0; background: none; } .cvs .carousel button { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
-  .cvs .carousel img { width: 100%; height: 100%; object-fit: contain; padding: 0; filter: var(--shadow); } .cvs.empty { display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--ink); background: rgb(255 255 255 / .35); }
+  .cvs .carousel img { width: 100%; height: 100%; object-fit: contain; padding: 0; } .cvs.empty { display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--ink); background: rgb(255 255 255 / .35); }
   .cvs.empty span { font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase; color: #0c0c0c; } .slab { position: absolute; left: 0; bottom: 0; display: flex; gap: 3px; align-items: center; font: 600 10px/1 var(--mono); padding: 3px 4px; background: rgb(12 12 12 / .75); color: #fff; pointer-events: none; } .slab svg { width: 10px; height: 10px; }
   .cvs.drop { animation: drop .45s cubic-bezier(.2, 1.4, .4, 1); } @keyframes drop { from { transform: translateY(-14px) scale(1.06); opacity: .4 } }
   .ring { width: 64px; height: 64px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: radial-gradient(closest-side, var(--bg) 78%, transparent 80%), conic-gradient(var(--accent) calc(var(--p) * 1%), var(--hair) 0); }
@@ -1013,3 +1015,47 @@ body:has(.demobar) .ministage { top: 28px; }
 .fithead { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: center; margin: 4px 0 14px; } .fithead img { width: 96px; height: 120px; object-fit: contain; background: var(--tile); border-radius: var(--r); }
 .fithead h2 { margin: 2px 0 4px; }
 .row2.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; } .row2.pair .btn { width: 100%; min-width: 0; }
+/* v6.43: every card the same size. On iPhone a card grew to its photo's width (wide shoe photos made wide cards), and a pick card
+   with a long note grew taller than its row. The photo now shrinks to the card, and notes stop at two lines. */
+.item .ph { grid-template: minmax(0, 1fr) / minmax(0, 1fr); } .shelf .item { min-width: 0; }
+.pickgrid button { display: flex; flex-direction: column; } .pickgrid img { flex: 1 1 0; height: auto; min-width: 0; }
+.pickgrid small.why { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* v6.44: the category bar sits on a solid strip, so the fade at its right edge no longer shows the page scrolling behind it */
+.chipbar { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 -18px 22px; padding: 0 18px; } .chipbar .chips { margin-bottom: 0; }
+body:has(.demobar) .chipbar { top: 28px; }
+.sec .seeall { min-height: 44px; margin: -14px 0; padding: 0 0 0 12px; font: inherit; color: var(--muted); letter-spacing: inherit; text-transform: inherit; }
+/* v6.44: long names stop at two lines so shelf rows line up */
+.item b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ---------- v6.44 design pass ---------- */
+/* flat photos everywhere: lists lost the shadow in v6.43, so single-piece views drop it too and every screen matches */
+:root { --shadow: none; }
+/* same visual size per category: a top-down shot of foam runners filled its card while side-view sneakers sat small. Wide pieces (shoes, caps) get a height cap. */
+.item .ph[data-cat="Shoes"] img { height: 64%; } .item .ph[data-cat="Accessories"] img { height: 72%; }
+/* the name reads first, the line under it is quieter */
+.item span { opacity: .75; }
+/* taps feel answered */
+.item .ph, .pickgrid button { transition: transform .15s ease; } .item:active .ph, .pickgrid button:active { transform: scale(.97); }
+/* a section header belongs to the shelf under it */
+.sec { margin-top: 40px; margin-bottom: 10px; }
+/* see all is a button, not a link */
+.sec .seeall { text-decoration: none; color: var(--ink); }
+/* pick list: names line up on the left like Closet cards and get two lines instead of "Cream long sleeve …" */
+.pickgrid button { padding-bottom: 8px; } .pickgrid span { position: static; flex: none; margin-top: 4px; text-align: left; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
+/* bottom tabs: the one you're on is bold black, the rest step back */
+nav .tabs button { color: color-mix(in srgb, var(--ink) 42%, transparent); } nav .tabs button.on { color: var(--ink); font-weight: 700; }
+/* Me: empty tiles are a next step, not a giant zero; the list tile is a row */
+.tiles .zero { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); } .tiles em { display: block; margin-top: 10px; font-style: normal; font-size: 13px; color: var(--muted); }
+.tiles .wide.row { display: flex; justify-content: space-between; align-items: center; min-height: 56px; } .tiles .wide.row em { margin: 0; color: var(--ink); }
+/* Build, nothing picked yet: the start options share one row */
+.startrow { align-items: center; } .startrow .mono { color: var(--muted); margin-right: 2px; }
+/* Build, first visit: the empty shapes appear top to bottom, so the order to fill them is clear */
+.stagebar.intro .sp.add { animation: spin .45s cubic-bezier(.2, .9, .3, 1) both; }
+.stagebar.intro .sp.add:nth-child(2) { animation-delay: .12s; } .stagebar.intro .sp.add:nth-child(3) { animation-delay: .24s; } .stagebar.intro .sp.add:nth-child(n+4) { animation-delay: .36s; }
+@keyframes spin { from { opacity: 0; transform: translateY(8px); } }
+/* the demo label is a thin strip, not a header */
+.demobar { padding-top: calc(2px + env(safe-area-inset-top)); padding-bottom: 2px; font-size: 10px; opacity: .85; }
+/* Today: the look shrinks to the room left above the wear today row, so the shoes are never hidden behind it (header + look text + buttons + menu take about 440px) */
+.dcard .flatbox .flatwrap { width: min(100%, calc(max(200px, min(45dvh, 100dvh - 440px - env(safe-area-inset-top) - env(safe-area-inset-bottom))) * .8)); }
+/* demo strip is thinner now: things that stick under it sit right below it */
+body:has(.demobar) .chipbar { top: calc(18px + env(safe-area-inset-top)); } body:has(.demobar) .ministage { top: calc(18px + env(safe-area-inset-top) + var(--vvt, 0px)); }

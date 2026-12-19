@@ -42,10 +42,10 @@ setTimeout(() => { if (window.__appReady) return; const d = document.createEleme
 </script>
 <script type="module">
 import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TASKS, knows, keepDeck, colorDeck, trainDays } from './progress.js';
-import { lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, warmth } from './match.js';
+import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, warmth } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.14 · v6.42'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.19 · v6.44'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -115,7 +115,7 @@ for (const x of S.inspo) if (x.reading) { delete x.reading; putQuiet('inspo', x)
 S.build = null; // the builder starts blank; a half-built look waits behind "Resume" (S.draft)
 S.closetView = S.profile?.closetView ?? 'shelf';
 S.coll = S.profile?.capsule && (S.colls.some(c => c.id === S.profile.capsule) || S.profile.capsule.startsWith('smart:') || S.profile.capsule.startsWith('mix:') && S.profile.capsule.slice(4).split(',').every(id => id.startsWith('smart:') || S.colls.some(c => c.id === id))) ? S.profile.capsule : null; // the capsule you were using
-S.cs = {}; S.past = []; S.q = ''; S.sort = 'type'; S.calOff = 0; S.locks = new Set(); S.sel = null; S.occ = null;
+S.cs = {}; S.past = []; S.q = ''; S.sort = localStorage.closetSort || 'type'; S.pickSort = localStorage.pickSort || null; S.calOff = 0; S.locks = new Set(); S.sel = null; S.occ = null;
 // What you favorite, wear and reject teaches the scorer (match.js setTaste).
 // How dressy the looks you save and wear are (5+ looks): Today leans that way, on top of any "too dressy / too sporty" you've said.
 const learnedDress = () => { const looks = [...S.saved, ...S.log].map(r => r.ids.map(id => S.items.find(i => i.id === id)).filter(p => p && p.cat !== 'Accessories')).filter(ps => ps.length);
@@ -216,7 +216,12 @@ const ago = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 
 const PAT_LABEL = { solid: 'plain', logo: 'small logo', graphic: 'big graphic', allover: 'all-over print' };
 const FACET = { suggest: i => i.rate > 0 ? 'suggest more' : i.rate < 0 ? 'suggest less' : null, color: i => colorName(i.color), fit: i => i.cat === 'Accessories' ? null : (FITS[i.cat] ?? FITS.default)[i.fit ?? 1], material: i => i.material ?? null, pattern: i => PRINTABLE.includes(i.cat) ? patternOf(i) : null };
 const stale = it => !it.stored && Date.now() - (it.lastWorn ?? it.createdAt ?? Date.now()) > 30 * 864e5;
-const wornText = it => stale(it) ? "haven't worn in a while" : '';
+// v6.44: the shade you'd call it, shown next to the family the rules use. Display only.
+const shadeOf = (hex, base) => { const { h, s, l } = hexToHsl(hex);
+  return base === 'purple' && l > 0.55 ? 'lavender' : ['yellow', 'orange', 'camel', 'olive'].includes(base) && h >= 38 && h <= 56 && s >= 0.4 && l >= 0.3 && l <= 0.6 ? 'mustard'
+    : base === 'grey' && l < 0.38 ? 'charcoal' : base === 'brown' && l < 0.2 ? 'espresso' : base === 'olive' && s < 0.3 && l < 0.35 ? 'olive drab' : null; };
+const toneName = it => { const t = tone(it), sh = shadeOf(it.color, t); return sh ? `${sh} (${t})` : t; };
+const wornText = it => stale(it) ? `not worn in ${Math.round((Date.now() - (it.lastWorn ?? it.createdAt)) / 864e5)} days` : '';
 const KIND_ALIAS = { 't-shirt': /^(?!.*long ?sleeve).*(\btees?\b|\bt-?shirt)/i, 'long sleeve tee': /long ?sleeve|\bl\/s\b/i, 'polo shirt': /\bpolo\b/i, 'tank top': /\btank\b/i, sweater: /sweater|sweatshirt|crewneck|knit/i, 'button-up shirt': /button|oxford|dress shirt/i, sweatpants: /sweat|jogger|track ?pant/i, 'cargo pants': /cargo/i, 'baseball cap': /\bcap\b|fitted|snapback/i, 'chain necklace': /chain|necklace|pendant/i, sneakers: /sneaker|dunk|jordan|yeezy|air force|trainer/i };
 const guessKind = it => Object.keys(KINDS).filter(k => KINDS[k] === it.cat).find(k => (KIND_ALIAS[k] ?? new RegExp(`\\b${k.split(/[\s-]/).pop()}`, 'i')).test(it.name));
 // Tags that contradict each other (AI guesses): a "denim jacket" filed under Tops, Air Force 1s called sleek. "It's right" silences it.
@@ -334,14 +339,16 @@ const ICON = {
 const PRESET_COLLS = ['Everyday', 'Vacation', 'Club', 'Dressy', 'Work', 'Gym', 'Date night'];
 // Builder slots. Outer = a second layer over the first (tee + flannel + jacket), tracked by id in S.outer.
 const extraTop = () => { const by = bySlot(S.build ?? [], S.outer); return [by.Layers, by.Outer].find(p => p?.cat === 'Tops'); }; // a shirt worn open over the tee
-const inS = sl => sl === 'Over' ? p => p === extraTop() && !openShirt(p) : sl === 'Extra' ? p => p.id === S.acc2 : sl === 'Accessory' ? p => SLOTS.Accessory(p) && p.id !== S.acc2 : sl === 'Outer' ? p => p.id === S.outer : sl === 'Layers' ? (x => p => (p.cat === 'Layers' || p === x) && p.id !== S.outer)(extraTop()) : sl === 'Tops' ? (x => p => p.cat === 'Tops' && p !== x)(extraTop()) : SLOTS[sl];
-const canS = sl => sl === 'Extra' ? (m => p => SLOTS.Accessory(p) && p !== m)((S.build ?? []).find(inS('Accessory'))) : sl === 'Outer' ? SLOTS.Layers : sl === 'Layers' ? p => p.cat === 'Layers' || openShirt(p) && (S.build ?? []).some(q => q.cat === 'Tops' && q !== p && !openShirt(q)) : sl === 'Over' ? p => !openShirt(p) && (S.build ?? []).some(q => q !== p && stacksOver(p, q)) : SLOTS[sl];
+// v6.43: accessory slots (Accessory, Extra, Extra2...) are whatever bySlot puts there, so a third and fourth accessory each get a slot
+const ACC_SLOTS = ['Accessory', ...EXTRA_SLOTS], PREV_ACC = Object.fromEntries(EXTRA_SLOTS.map((k, i) => [k, ACC_SLOTS[i]]));
+const inS = sl => ACC_SLOTS.includes(sl) ? (w => p => p === w)(bySlot(S.build ?? [], S.outer, S.acc2)[sl]) : sl === 'Over' ? p => p === extraTop() && !openShirt(p) : sl === 'Outer' ? p => p.id === S.outer : sl === 'Layers' ? (x => p => (p.cat === 'Layers' || p === x) && p.id !== S.outer)(extraTop()) : sl === 'Tops' ? (x => p => p.cat === 'Tops' && p !== x)(extraTop()) : SLOTS[sl];
+const canS = sl => ACC_SLOTS.includes(sl) ? (mine => p => SLOTS.Accessory(p) && !(S.build ?? []).some(q => q === p && !mine(q)))(inS(sl)) : sl === 'Outer' ? SLOTS.Layers : sl === 'Layers' ? p => p.cat === 'Layers' || openShirt(p) && (S.build ?? []).some(q => q.cat === 'Tops' && q !== p && !openShirt(q)) : sl === 'Over' ? p => !openShirt(p) && (S.build ?? []).some(q => q !== p && stacksOver(p, q)) : SLOTS[sl];
 // v6.01: plain tees and long sleeves stay out of the layer list; a tee over a thermal has its own button (+ tee over it), slot Over
 const swapSlot = (sl, p) => sl === 'Layers' && p?.cat === 'Tops' && !openShirt(p) ? 'Over' : sl; // a shirt goes under a jacket, never over it // what can go in a slot (a button-up only once a tee is on)
 // Ranked options for a slot. With two layers, the other layer stays out of the list (and out of the scoring, which knows one layer).
 const swapsFor = (slot, outfit) => { const other = slot === 'Outer' ? outfit.find(inS('Layers')) : slot === 'Layers' ? outfit.find(inS('Outer')) : null;
   const cur = outfit.filter(inS(slot)); return rankSwaps(buildItems().filter(p => p !== other), outfit.filter(p => p !== other), slot === 'Outer' ? 'Layers' : slot === 'Over' ? 'Tops' : slot, undefined, { rest: outfit.filter(p => p !== other && !cur.includes(p)), fits: canS(slot) }); };
-const SLOT_LABEL = { Tops: 'Top', Layers: 'Layer', Over: 'Layer on top', Outer: 'Outer layer', Bottoms: 'Bottoms', Shoes: 'Shoes', Hat: 'Hat', Belt: 'Belt', Accessory: 'Accessory', Extra: 'Another accessory' };
+const SLOT_LABEL = { Tops: 'Top', Layers: 'Layer', Over: 'Layer on top', Outer: 'Outer layer', Bottoms: 'Bottoms', Shoes: 'Shoes', Hat: 'Hat', Belt: 'Belt', Accessory: 'Accessory', Extra: 'Another accessory', Extra2: 'Another accessory', Extra3: 'Another accessory', Extra4: 'Another accessory' };
 // v6.30: clothing sizes first (what a gift needs), body measurements after. Share sends the sizes, never height or weight.
 const MEASURE = [['top', 'Shirt size', 'L'], ['bottom', 'Pants (waist x length)', '32x32'], ['jacket', 'Jacket size', 'L'], ['dress', 'Dress shirt (neck/sleeve)', '15.5/33'], ['shoe', 'Shoe size', '10.5'],
   ['hat', 'Hat size', '7 3/8'], ['ring', 'Ring size', '10'], ['belt', 'Belt size', '34'], ['glove', 'Glove size', 'L'],
@@ -814,11 +821,11 @@ async function addInspo(files, onAdd = null) {
 }
 
 // ---------- views ----------
-const badge = it => { const b = it.review || Date.now() - (it.createdAt ?? 0) < 864e5 ? ['New', 'hot'] : it.dirty ? ['Wash', ''] : it.stored ? ['Stored', 'o'] : null;
+const badge = it => { const b = Date.now() - (it.createdAt ?? 0) < 864e5 ? ['New', 'hot'] : it.dirty ? ['Wash', ''] : it.stored ? ['Stored', 'o'] : null;
   return b ? `<span class="tag ${b[1]} corner">${b[0]}</span>` : ''; };
 const itemCard = it => `<button class="item ${S.sel?.has(it.id) ? 'picked' : ''}" ${S.sel ? `data-selitem="${it.id}" aria-pressed="${S.sel.has(it.id)}"` : `data-open="${it.id}"`}>
-  <div class="ph spot ${it.dirty || it.stored ? 'dirty' : ''}"><img src="${src(it)}" alt="" decoding="async"><i style="background:${it.color}"></i>${badge(it)}</div>
-  <b>${esc(it.name)}</b><span>${it.dirty ? 'In the laundry' : it.letGo ? 'Let go' : it.stored ? 'Stored away' : it.review ? 'New · check tags' : issueOf(it) ? 'Check tags' : [it.rate < 0 ? 'Less' : it.rate > 0 ? 'More' : '', fitLabel(it), wornText(it)].filter(Boolean).join(' · ')}</span></button>`;
+  <div class="ph spot ${it.dirty || it.stored ? 'dirty' : ''}" data-cat="${it.cat}"><img src="${src(it)}" alt="" decoding="async">${badge(it)}</div>
+  <b>${esc(it.name)}</b><span>${it.dirty ? 'In the laundry' : it.letGo ? 'Let go' : it.stored ? 'Stored away' : it.review ? 'New · check tags' : issueOf(it) ? 'Check tags' : [it.rate < 0 ? 'Less' : it.rate > 0 ? 'More' : '', it.print || (it.pattern && it.pattern !== 'solid' ? it.pattern : ''), (it.fit ?? 1) === 1 ? '' : fitLabel(it), wornText(it)].filter(Boolean).join(' · ')}</span></button>`;
 const matchRow = (c, items) => `<div class="match glass"><i style="background:${c}"></i>${items.length
   ? `<div class="thumbs">${items.map(i => `<button data-open="${i.id}"><img src="${src(i)}" alt="${esc(i.name)}"></button>`).join('')}</div>`
   : '<em>Nothing in your closet near this color yet</em>'}</div>`;
@@ -1025,12 +1032,12 @@ function closetView() {
     ${dirty ? `<div class="laundry"><span>${dirty} in the laundry · left out of outfits</span><button class="btn ghost sm" data-action="allclean">All clean</button></div>` : ''}
     ${stored ? `<div class="laundry"><span>${stored} stored away for the season · left out of outfits</span></div>` : ''}
     ${S.q && !groups.length ? `<p class="sub">Nothing matches "${esc(S.q)}".</p>` : ''}
-    ${groups.length > 1 ? `<div class="chips sticky">${groups.map(([k, l]) => `<button class="chip" data-jump="${k}">${k}<small>${l.length}</small></button>`).join('')}</div>` : ''}
+    ${groups.length > 1 ? `<div class="chipbar"><div class="chips">${S.closetCat ? `<button class="chip" data-ccat="">all</button>` : ''}${groups.map(([k, l]) => `<button class="chip ${S.closetCat === k ? 'on' : ''}" ${S.closetCat ? `data-ccat="${k}"` : `data-jump="${k}"`}>${k}<small>${l.length}</small></button>`).join('')}</div></div>` : ''}
     ${c && !inColl.length ? `<div class="empty"><h2>${esc(c.name)} is empty</h2><p>Pick its pieces once. Then Today, the builder and packing only use them.</p><button class="btn" data-action="collpick">Add pieces</button></div>` : ''}
     ${S.pending.length ? upHead() : ''}${S.pending.length ? `<div class="grid">${S.pending.slice(0, 3).map(p => `<div class="item pending" data-pending="${p.id}"><div class="ph"><img src="${p.url}" alt=""></div><b>Processing</b><span>${p.status}</span></div>`).join('')}${S.pending.length > 3 ? `<div class="item pending"><div class="ph"></div><b>+${S.pending.length - 3} waiting</b><span>Keep the app open</span></div>` : ''}</div>` : '' /* only a few full-size photos on screen: 174 at once ran the phone out of memory */}
     ${S.sel ? `<div class="selbar"><span>${S.sel.size} selected</span><span class="row2">${S.sel.size ? `<select data-selcoll aria-label="Add to a capsule"><option value="">Add to capsule…</option>${S.colls.map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('')}</select><select data-selset aria-label="Change the selected pieces"><option value="">Set…</option><optgroup label="Category">${CATS.map(c => `<option value="cat:${c}">${c}</option>`).join('')}</optgroup><optgroup label="Vibe">${Object.keys(VIBES).map(v => `<option value="vibe:${v}">${v}</option>`).join('')}</optgroup><optgroup label="Suggest it">${[['-1', 'Less'], ['0', 'Normal'], ['1', 'More']].map(([v, l]) => `<option value="rate:${v}">${l}</option>`).join('')}</optgroup><optgroup label="New pieces"><option value="review:ok">Tags look right</option></optgroup><optgroup label="Names"><option value="rename:1">Rename these…</option></optgroup><optgroup label="Doubles"><option value="merge:1">Merge into one (same piece)</option></optgroup></select><select data-selmat aria-label="Set material"><option value="">Material…</option>${MATERIALS.map(m => `<option>${m}</option>`).join('')}</select><button class="btn ghost sm" data-action="selwash">Laundry</button><button class="btn ghost sm" data-action="seldel">Delete</button>` : ''}</span></div>` : ''}
-    ${!S.q && !S.sel && !S.pending.length ? (fresh => fresh.length ? `<h3 class="sec">New this week<small>${fresh.length}</small></h3><div class="shelf">${fresh.slice(0, 24).map(itemCard).join('')}</div>` : '')(owned().filter(i => Date.now() - (i.createdAt ?? 0) < 7 * 864e5).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))) : ''}
-    ${groups.map(([k, l]) => `<h3 class="sec" id="sec-${k}">${k}<small>${l.length}</small></h3><div class="${shelf ? 'shelf' : 'grid'}">${l.map(itemCard).join('')}</div>`).join('')}`;
+    ${!S.q && !S.sel && !S.closetCat && !S.pending.length ? (fresh => fresh.length ? `<h3 class="sec">New this week<small>${fresh.length}</small></h3><div class="shelf">${fresh.slice(0, 24).map(itemCard).join('')}</div>` : '')(owned().filter(i => Date.now() - (i.createdAt ?? 0) < 7 * 864e5).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))) : ''}
+    ${groups.filter(([k]) => !S.closetCat || k === S.closetCat).map(([k, l]) => `<h3 class="sec" id="sec-${k}">${k}${shelf && !S.closetCat && l.length > 4 ? `<button class="seeall" data-ccat="${k}">see all ›</button>` : groups.length > 1 ? '' : `<small>${l.length}</small>`}</h3><div class="${shelf && !S.closetCat ? 'shelf' : 'grid'}">${l.map(itemCard).join('')}</div>`).join('')}`;
 }
 
 // The favorites on screen: the open collection, search and sort all apply. Lookbook uses it too.
@@ -1291,7 +1298,7 @@ function todos() {
   if (lsPs.length && lsPs.length === ls.ids.length) out.push(card("Yesterday's pick", 'Did you wear it?', `<button class="tag" data-woreit="yes">Yes</button><button class="tag o" data-woreit="no">No</button>`, `<span class="wthumb">${flat(lsPs)}</span>`));
   const lb = S.profile?.lastBackup, changed = lb ? S.items.filter(i => (i.updatedAt ?? i.createdAt ?? 0) > lb).length : 0, every = S.profile?.backupEvery ?? 7; // every: days between reminders (Settings › Backup)
   const bk = S.items.length >= 5 && ((every && Date.now() - (lb ?? 0) > every * 864e5 - 36e5) || changed >= 15);
-  if (bk) out.push(`<button class="nudge glass" data-action="${lb && Date.now() - (S.profile.lastFull ?? lb) < 30 * 864e5 ? 'exportnew' : 'export'}"><div><span class="mono">${lb ? `Last backup ${ago(lb)}${changed ? ` · ${changed} pieces changed since` : ''}` : 'Never backed up'}</span><b>Your ${S.items.length} pieces live only on this phone</b></div><span class="plus">Back up →</span></button>`);
+  if (bk) out.push(`<button class="nudge glass" data-action="${lb && Date.now() - (S.profile.lastFull ?? lb) < 30 * 864e5 ? 'exportnew' : 'export'}"><div><span class="mono">${lb ? `Last backup ${ago(lb)}${changed ? ` · ${changed} pieces changed since` : ''}` : 'Never backed up'}</span><b>${lb && Date.now() - (S.profile.lastFull ?? lb) < 30 * 864e5 ? `Saves only what changed. Full backup: ${ago(S.profile.lastFull ?? lb)} (Settings › Save backup)` : `Your ${S.items.length} pieces live only on this phone`}</b></div><span class="plus">${lb && Date.now() - (S.profile.lastFull ?? lb) < 30 * 864e5 ? 'Save changes →' : 'Back up →'}</span></button>`);
   const broken = S.items.filter(i => i.broken).length, review = S.items.filter(i => i.review).length, issues = S.items.filter(issueOf).length;
   if (broken) out.push(`<button class="nudge glass" data-action="import"><div><span class="mono">This phone lost ${broken} photo${broken > 1 ? 's' : ''}</span><b>Restore them from a backup</b></div><span class="plus">Pick file →</span></button>`);
   if (review) out.push(`<button class="nudge glass" data-action="${review >= 6 ? 'quickreview' : 'review'}"><div><span class="mono">AI guessed the tags</span><b>Check ${review} new piece${review > 1 ? 's' : ''}</b></div><span class="plus">Start →</span></button>`);
@@ -1318,9 +1325,9 @@ function todayView() {
   const date = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   // v6.12: the filters as one quiet line (capsule · mood · occasion · style · source) so they never read like the look's title
   const fsum = [S.coll && capName(), !S.src && moodNow() && MOODS[moodNow()], S.occ && OCCASIONS[S.occ]?.label, S.mode !== 'today' && MODES[S.mode]?.label, S.src && (S.src === 'saved' ? 'favorites' : 'recently worn')].filter(Boolean).join(' · ').toLowerCase();
-  const top = `<header class="thead"><div class="ttl"><h1>Today</h1><span class="hdate">${date}</span></div><div class="right">${streakChip()}${(n => `<button class="favbtn bell ${n ? 'has' : ''}" data-action="inbox" aria-label="${n ? `${n} thing${n > 1 ? 's' : ''} to do` : 'To do, all clear'}">${svg(BELL)}<b>${n}</b></button>`)(todos().length)}<button class="favbtn" data-favs aria-label="Favorites, ${S.saved.length} saved">${heart}<b>${S.saved.length}</b></button></div></header>
-    ${w ? `<div class="wxcard2"><span class="wxi">${svg(RAINY(w.code) ? 'M7 15a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 9 3.5 3.5 0 0 1 17 16H7zM9 19l-1 2M13 19l-1 2M17 19l-1 2' : w.code >= 2 ? 'M7 18a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 11 3.5 3.5 0 0 1 17 18z' : (h => h >= 18 || h < 6)(new Date().getHours()) ? 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z' : 'M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z')}</span><span class="wxnow"><b>${deg(w.air ?? w.t)}<i>°${usesF ? 'F' : 'C'}</i></b><small>feels ${deg(w.t)}°</small>${w.hi != null && w.lo != null ? `<small>H ${deg(w.hi)}° · L ${deg(w.lo)}°</small>` : ''}</span><span class="wxsay">${esc(wxLine(w))}${tomorrowLine(w)}</span></div>` : `<button class="wxadd" data-action="weather">${svg('M7 18a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 11 3.5 3.5 0 0 1 17 18z')}<span>Add weather · looks fit the day</span><b>+</b></button>`}${w && S.deck?.day === dayKey() && S.deck.band && S.deck.band !== band(w) && !S.src ? `<button class="tag o wxnew" data-action="shuffle">Weather changed · ${ic('shuffle')} new looks</button>` : ''}
-    <div class="tsum"><button class="tpill" data-action="filters" aria-label="Filters: ${esc(fsum || 'none')}. Change">${ic('filter')}<span class="${fsum ? 'on' : ''}">${esc(fsum || 'all pieces · any mood')}</span></button><button class="tpill ticon" data-action="shuffle" aria-label="Shuffle">${ic('shuffle')}</button></div>
+  const top = `<header class="thead"><div class="ttl"><h1>Today</h1><span class="hdate">${date}</span></div><div class="right">${streaks(S.log).cur ? streakChip() : ''}${(n => n && `<button class="favbtn bell ${n ? 'has' : ''}" data-action="inbox" aria-label="${n ? `${n} thing${n > 1 ? 's' : ''} to do` : 'To do, all clear'}">${svg(BELL)}<b>${n}</b></button>`)(todos().length) || ''}${S.saved.length ? `<button class="favbtn" data-favs aria-label="Favorites, ${S.saved.length} saved">${heart}<b>${S.saved.length}</b></button>` : ''}</div></header>
+    ${w ? `<div class="wxcard2"><span class="wxi">${svg(RAINY(w.code) ? 'M7 15a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 9 3.5 3.5 0 0 1 17 16H7zM9 19l-1 2M13 19l-1 2M17 19l-1 2' : w.code >= 2 ? 'M7 18a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 11 3.5 3.5 0 0 1 17 18z' : (h => h >= 18 || h < 6)(new Date().getHours()) ? 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z' : 'M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z')}</span><span class="wxnow"><b>${deg(w.air ?? w.t)}<i>°${usesF ? 'F' : 'C'}</i></b><small>feels ${deg(w.t)}°</small>${w.hi != null && w.lo != null ? `<small>H ${deg(w.hi)}° · L ${deg(w.lo)}°</small>` : ''}</span><span class="wxsay">${esc(wxLine(w))}${tomorrowLine(w)}</span></div>` : ''}${w && S.deck?.day === dayKey() && S.deck.band && S.deck.band !== band(w) && !S.src ? `<button class="tag o wxnew" data-action="shuffle">Weather changed · ${ic('shuffle')} new looks</button>` : ''}
+    <div class="tsum"><button class="tpill" data-action="filters" aria-label="Filters: ${esc(fsum || 'none')}. Change">${ic('filter')}<span class="${fsum ? 'on' : ''}">${esc(fsum || 'all pieces · any mood')}</span></button>${w ? '' : `<button class="tpill ticon" data-action="weather" aria-label="Add weather, so looks fit the day">${svg('M7 18a4 4 0 1 1 .8-7.9A5 5 0 0 1 17.5 11 3.5 3.5 0 0 1 17 18z')}</button>`}<button class="tpill ticon" data-action="shuffle" aria-label="Shuffle">${ic('shuffle')}</button></div>
     ${!S.src && pinNow() ? `<div class="pinned"><span>Built around your <b>${esc(pinNow().name.toLowerCase())}</b></span><button class="tag o" data-pinday="${pinNow().id}" aria-label="Stop building around it">${ic('x')} clear</button></div>` : ''}`;
   if (!complete(items)) return top + `<div class="empty"><h2>Need a few more pieces</h2><p>${c ? `${esc(c.name)} needs at least a top, bottoms and shoes.` : 'Add at least one top, one bottom and one pair of shoes. Then this is where your looks land every morning.'}</p>
     <button class="btn" data-action="${c && !c.smart ? 'collpick' : 'add'}">${c && !c.smart ? 'Add pieces' : 'Add clothes'}</button></div>`;
@@ -1524,7 +1531,7 @@ const recentHtml = () => { const list = wornLooks().filter(h => h.key !== keyOf(
 
 // What you can pick from: the collection, plus whatever the outfit is already wearing (it may come from outside it).
 const buildItems = () => [...new Set([...pool(), ...S.build])];
-const PICK_TITLE = { Tops: 'Pick a top', Layers: 'Pick a layer', Over: 'Pick a tee to wear over it', Outer: 'Pick an outer layer', Bottoms: 'Pick bottoms', Shoes: 'Pick shoes', Hat: 'Pick a hat', Belt: 'Pick a belt', Accessory: 'Pick an accessory', Extra: 'Pick another accessory' };
+const PICK_TITLE = { Tops: 'Pick a top', Layers: 'Pick a layer', Over: 'Pick a tee to wear over it', Outer: 'Pick an outer layer', Bottoms: 'Pick bottoms', Shoes: 'Pick shoes', Hat: 'Pick a hat', Belt: 'Pick a belt', Accessory: 'Pick an accessory', Extra: 'Pick another accessory', Extra2: 'Pick another accessory', Extra3: 'Pick another accessory', Extra4: 'Pick another accessory' };
 // Builder = one flat-lay canvas. Each piece sits where it would lie and swipes in place; tap a piece for its list, lock, remove.
 const REQ = ['Tops', 'Bottoms', 'Shoes'];
 // The whole outfit on one big flat lay, every piece where it'd lie. Tap a piece to swap it. Missing must-haves wait as outlines.
@@ -1672,6 +1679,9 @@ function buildView() {
     const lk = S.locks.has(sl0);
     return `<div class="srow ${lk ? 'locked' : ''}"><button class="srname" data-swap="${sl}"><span class="lab">${lab}${lk ? ' · locked' : ''} · ${cs.match === cs.total ? (cs.total === 1 ? 'your only one' : `${cs.total} options`) : cs.match ? `${cs.match} of ${cs.total} match` : `none of ${cs.total} match`}</span><b>${esc(cur.name)}</b></button>
       <div class="ops"><button data-cyc="${sl}|-1" aria-label="Previous ${lab.toLowerCase()} option" ${cs.at ? '' : 'disabled'}>${svg('M15 5l-7 7 7 7')}</button><span class="mono" aria-label="Option ${cs.at + 1} of ${cs.ids.length}">${cs.at + 1}/${cs.ids.length}</span><button data-cyc="${sl}|1" aria-label="Next best ${lab.toLowerCase()}" ${cs.at < cs.ids.length - 1 ? '' : 'disabled'}>${svg('M9 5l7 7-7 7')}</button><button class="lockbtn" data-lock="${sl0}" aria-pressed="${lk}" aria-label="${lk ? 'Unlock' : 'Lock'} the ${lab.toLowerCase()}: Roll keeps it">${ic(lk ? 'lock' : 'unlock')}</button><button data-unwear="${sl0}" aria-label="Remove ${lab.toLowerCase()}">${ic('x')}</button></div></div>`; };
+  // v6.44: after a pick, say how far the match moved and the main reason
+  { const d = S.dropped && ok && S.prevPct != null ? pct - S.prevPct : 0, was = S.prevLook; if (ok) { S.prevPct = pct; S.prevLook = o.slice(); }
+    if (d) setTimeout(() => { const r = d > 0 && was ? swapWhy(was, o) : ''; toast(`match ${d > 0 ? '+' : ''}${d}${r ? `: ${r}` : ''}`); }, 350); }
   S.dropped = null;
   const why = ok ? explain(o) : null, tip = ok && v?.score != null ? fixTip(o) : null;
   const tags = why ? why.rows.filter(([l, val]) => Math.abs(val) >= 0.3 && !/^Color rule|^Finished with/.test(l)).slice(0, 3).map(([l, val]) => `<span class="tag ${val < 0 ? 'bad' : 'o'}">${esc(l.replace(/ · .*|, .*/, '').toLowerCase())}</span>`).join('') : '';
@@ -1679,20 +1689,20 @@ function buildView() {
   return `<header><div><div class="eyebrow">${o.length ? `${o.length} piece${o.length > 1 ? 's' : ''}` : 'Make your outfit'}</div><h1>Build</h1></div>
       <div class="right">${ok ? `<button class="ring ${v?.score == null ? 'bad' : ''}" style="--p:${pct}" data-action="why" aria-label="Match ${pct} of 100. Why it works"><b>${v?.score == null ? '✕' : pct}</b><span>match</span></button>` : ''}</div></header>
     <div class="build"><div class="tbar">${capBtn()}<span class="sp"></span>${o.length ? `<button class="tag o" data-action="clearbuild">Start over</button>` : ''}</div>${capBar()}
-      <div class="pin"><div class="stagebar">${stage(o, items)}</div>
-      ${o.length ? `<div class="srows">${['Hat', 'Outer', 'Layers', 'Tops', 'Bottoms', 'Belt', 'Shoes', 'Accessory', 'Extra'].map(row).join('')}</div>` : '<p class="sub stagehint">Tap a shape to pick that piece. Best matches show first.</p>'}</div>
+      <div class="pin"><div class="stagebar ${!o.length && !localStorage.buildIntro && (setTimeout(() => { localStorage.buildIntro = 1; }, 2500), true) ? 'intro' : ''}">${stage(o, items)}</div>
+      ${o.length ? `<div class="srows">${['Hat', 'Outer', 'Layers', 'Tops', 'Bottoms', 'Belt', 'Shoes', ...ACC_SLOTS].map(row).join('')}</div>` : '<p class="sub stagehint">Tap a shape to pick that piece. Best matches show first.</p>'}</div>
       ${o.length ? `<div class="ministage" inert>${stage(o, items)}</div>` : ''}
       ${ok ? (n => `<button class="btn sm wide roll" data-action="shufflebuild">${ic('shuffle')} Roll a new look${n ? ` · keeps ${n} locked` : ' · lock what you want to keep'}</button>`)(o.filter(p => S.locks.has(slotOf(p))).length) : ''}
       ${ok ? `<div class="tools halves">${Object.entries(HALVES).map(([k, sls]) => `<button class="tag ${sls.every(x => S.locks.has(x)) ? '' : 'o'}" data-lockhalf="${k}" aria-pressed="${sls.every(x => S.locks.has(x))}">${ic(sls.every(x => S.locks.has(x)) ? 'lock' : 'unlock')} ${k === 'top' ? 'keep the top half' : 'keep pants + shoes'}</button>`).join('')}</div>` : ''}
-      <div class="addopt">${(xt => ['Layers', 'Over', 'Hat', 'Accessory', 'Belt', 'Extra'].filter(sl => (sl === 'Layers' && xt && !o.some(p => p.cat === 'Layers') || !o.some(inS(sl))) && (sl !== 'Extra' || o.some(inS('Accessory'))) && items.some(canS(sl))).map(sl => `<button class="tag o" data-swap="${sl === 'Layers' && xt ? 'Outer' : sl}">+ ${sl === 'Over' ? 'tee on top' : SLOT_LABEL[sl].toLowerCase()}</button>`).join(''))(extraTop())}</div>
+      <div class="addopt">${(xt => ['Layers', 'Over', 'Hat', 'Accessory', 'Belt', ...EXTRA_SLOTS].filter(sl => (sl === 'Layers' && xt && !o.some(p => p.cat === 'Layers') || !o.some(inS(sl))) && (!PREV_ACC[sl] || o.some(inS(PREV_ACC[sl]))) && items.some(canS(sl))).map(sl => `<button class="tag o" data-swap="${sl === 'Layers' && xt ? 'Outer' : sl}">+ ${sl === 'Over' ? 'tee on top' : SLOT_LABEL[sl].toLowerCase()}</button>`).join(''))(extraTop())}</div>
       ${ok ? quickPicks(o) : ''}
       ${ok ? (v.score == null ? (w => `<p class="verdict bad">Doesn't work · ${esc(w.note)}</p>${w.piece ? `<div class="tools whyfix"><button class="tag" ${w.fix === 'tag' ? `data-open="${w.piece.id}"` : `data-swap="${slotOf(w.piece)}"`}>${w.fix === 'tag' ? `Check its tags` : `Swap the ${esc(SLOT_LABEL[slotOf(w.piece)].toLowerCase())}`}</button></div>` : (b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, 0))}`)(whyNot(o))
         : `<p class="verdict">Works as ${MODES[v.mode].label} · ${esc(v.note)}</p>${(b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, pct))}`) : ''}
       ${tags || tip ? `<div class="tags whytags">${tags}${tip ? `<span class="tag bad">${esc(tip)}</span>` : ''}</div>` : ''}
       ${o.length ? refRow() : ''}
-      ${o.length ? `<div class="tools">${S.past.length ? `<button class="tag o" data-action="undobuild">Undo</button>` : ''}${o.length && !ok ? `<button class="tag" data-action="fillbuild">Fill the rest</button>` : ''}${o.length ? `<button class="tag" data-action="possible">See outfit possibilities</button>` : ''}${ok ? `<button class="tag o" data-action="recolor">Recolor</button><button class="tag o" data-action="sharelook">${ic('share')} Share</button>` : ''}</div>` : `<div class="tools"><button class="tag o" data-go="inspo">Start from a pic</button></div>`}
+      ${o.length ? `<div class="tools">${S.past.length ? `<button class="tag o" data-action="undobuild">Undo</button>` : ''}${o.length && !ok ? `<button class="tag" data-action="fillbuild">Fill the rest</button>` : ''}${o.length ? `<button class="tag" data-action="possible">See outfit possibilities</button>` : ''}${ok ? `<button class="tag o" data-action="recolor">Recolor</button><button class="tag o" data-action="sharelook">${ic('share')} Share</button>` : ''}</div>` : ''}
       ${ok ? actionsHtml(o) : ''}
-      ${o.length ? recentHtml() : `<div class="tags fromlib"><button class="tag o" data-go="inspo" data-inspotab="combos">Start from a color combo</button><button class="tag o" data-go="inspo" data-inspotab="rules">Start from a style rule</button></div>${starters.length ? `<div class="looks-h"><span>Or start from a look</span><span>saved or worn</span></div><div class="looks starters">${starters.map(r => mini(r, isFav(r.key))).join('')}</div>` : ''}
+      ${o.length ? recentHtml() : `<div class="tags fromlib startrow"><span class="mono">Start from</span><button class="tag o" data-go="inspo">a pic</button><button class="tag o" data-go="inspo" data-inspotab="combos">a color combo</button><button class="tag o" data-go="inspo" data-inspotab="rules">a style rule</button></div>${starters.length ? `<div class="looks-h"><span>Or start from a look</span><span>saved or worn</span></div><div class="looks starters">${starters.map(r => mini(r, isFav(r.key))).join('')}</div>` : ''}
         ${S.draft?.length ? `<button class="tag o resume" data-action="resumebuild">Resume your last look · ${S.draft.length} pieces</button>` : ''}`}
     </div>`;
 }
@@ -1713,10 +1723,10 @@ function shuffleBuild() {
   // Each slot is re-picked against the whole outfit so far (v5.63: it started from the locked pieces only, so pants and top were
   // judged without shoes, scored nothing and stayed put: a roll only ever changed the shoes)
   let next = S.build.slice(); const order = ['Bottoms', 'Tops', 'Shoes', 'Layers'].sort(() => Math.random() - 0.5);
-  for (const s of [...order, 'Hat', 'Belt', 'Accessory', 'Extra']) {
+  for (const s of [...order, 'Hat', 'Belt', ...ACC_SLOTS]) {
     if (S.locks.has(s) || !S.build.some(inS(s))) continue; // only refill slots you're wearing
     const cur = next.find(inS(s)), rest = next.filter(p => !inS(s)(p));
-    const good = swapsFor(s, rest).filter(r => r.score != null).slice(0, 5), fresh = good.filter(r => r.item.id !== cur.id);
+    const good = swapsFor(s, rest).filter(r => r.score != null && !rest.includes(r.item)).slice(0, 5), fresh = good.filter(r => r.item.id !== cur.id);
     const opts = fresh.length ? fresh : good; // something different whenever anything else fits
     next = [...rest, opts.length ? opts[Math.floor(Math.random() * opts.length)].item : cur];
   }
@@ -2451,16 +2461,16 @@ function meView() {
   const byCat = CATS.map(c => [c, items.filter(i => i.cat === c).length]), maxC = Math.max(1, ...byCat.map(x => x[1]));
   const colors = Object.entries(items.reduce((t, i) => { const n = colorName(i.color); (t[n] ??= { n: 0, hex: i.color }).n++; return t; }, {})).sort((a, b) => b[1].n - a[1].n);
   const strip = list => `<div class="strip">${list.map(i => `<button data-open="${i.id}"><img src="${src(i)}" alt="${esc(i.name)}"></button>`).join('')}</div>`;
-  return `<header><div><div class="eyebrow">You</div><h1>Me</h1></div></header>
+  return `<header><div><h1>Me</h1></div></header>
     ${subnav('meTab', [['you', 'Your closet'], ['settings', 'Settings']])}
     ${S.meTab !== 'settings' ? `${(n => n ? `<button class="nudge glass" data-action="tagcheck"><div><span class="mono">Check my tags</span><b>${n} piece${n === 1 ? '' : 's'} look${n === 1 ? 's' : ''} mislabeled</b></div><span class="plus">Fix →</span></button>` : '')(tagIssues().length)}
     ${(() => { const since = dayKey(new Date(Date.now() - 30 * 864e5)), opened = (p.opens ?? []).filter(d => d >= since).length, fromToday = S.log.filter(l => l.src === 'today' && l.day >= since).length;
       // v5.91: the one number that says whether Today works for you
       return opened >= 3 ? `<div class="hitbig"><span class="mono">Worn from Today · last 30 days</span><b>${fromToday}<small> of ${opened} days</small></b><span class="sub">Higher means the picks fit you better. Log what you wear to teach it.</span></div>` : ''; })()}
-    <div class="tiles"><button data-go="closet"><span class="mono">Pieces ›</span><b>${items.length}</b></button><button data-favs><span class="mono">Favorites ›</span><b>${S.saved.length}</b></button>
-      <button data-go="outfits" data-tabto="cal"><span class="mono">Days logged ›</span><b>${S.log.length}</b></button><button data-go="progress"><span class="mono">Streak &amp; badges ›</span><b>${st.cur}</b></button>
-      <button data-go="list" data-listtab="mine"><span class="mono">Wishlist ›</span><b>${S.wish.filter(w => !w.got).length}</b></button><button data-go="inspo"><span class="mono">Inspo ›</span><b>${S.inspo.length}</b></button>
-      <button data-action="rareall" class="wide"><span class="mono">Never suggested by Today ›</span><b>${S.rare ? S.rare.n : 'see'}</b></button></div>
+    <div class="tiles">${[['data-go="closet"', 'Pieces', items.length, 'add your first piece'], ['data-favs', 'Favorites', S.saved.length, 'save a look you like'], ['data-go="outfits" data-tabto="cal"', 'Days logged', S.log.length, "log today's fit"],
+      ['data-go="progress"', 'Streak &amp; badges', st.cur, 'start one today'], ['data-go="list" data-listtab="mine"', 'Wishlist', S.wish.filter(w => !w.got).length, 'add a piece you want'], ['data-go="inspo"', 'Inspo', S.inspo.length, 'add a pic you like']]
+      .map(([a, l, n, hint]) => `<button ${a} class="${n ? '' : 'zero'}"><span class="mono">${l} ›</span>${n ? `<b>${n}</b>` : `<em>${hint}</em>`}</button>`).join('')}
+      <button data-action="rareall" class="wide row"><span class="mono">Never suggested by Today</span><em>${S.rare ? (S.rare.n ? `${S.rare.n} pieces ›` : 'none ›') : 'see which ›'}</em></button></div>
     ${(() => { const since = dayKey(new Date(Date.now() - 30 * 864e5)), opened = (p.opens ?? []).filter(d => d >= since).length, fromToday = S.log.filter(l => l.src === 'today' && l.day >= since).length;
       return ''; })()}
     ${wearSection()}
@@ -2734,7 +2744,7 @@ const looksWith = it => {
 };
 let openItem = null;
 const vibes = it => [].concat(it.vibe ?? []);
-const showColor = it => { sheet.querySelector('#cname').textContent = tone(it) + (isNeutral(it.color) ? ' · neutral' : '');
+const showColor = it => { sheet.querySelector('#cname').textContent = toneName(it) + (isNeutral(it.color) ? ' · neutral' : '');
   sheet.querySelector('#cdot').style.background = it.color;
   sheet.querySelectorAll('[data-setcolor]').forEach(b => b.classList.toggle('on', b.getAttribute('aria-label') === tone(it))); };
 // Vibe: one tap picks the main vibe (replaces it). "Also works as" adds extras, so changing it never takes two taps.
@@ -2846,7 +2856,7 @@ function openSheet(id) {
     </div>
     <div class="incoll" id="vibebox">${vibeHtml(it)}</div>
     <div class="group">
-      <div class="cell"><span>Main color</span><span class="cname" id="cname">${tone(it)}${isNeutral(it.color) ? ' · neutral' : ''}</span><i class="cdot" id="cdot" style="background:${it.color}"></i></div>
+      <div class="cell"><span>Main color</span><span class="cname" id="cname">${toneName(it)}${isNeutral(it.color) ? ' · neutral' : ''}</span><i class="cdot" id="cdot" style="background:${it.color}"></i></div>
       ${materialsFor(it).includes('silver') ? `<p class="help">Jewelry and chains: pick the metal. Silver and gold go with every color, so they never clash.</p><div class="cpick metals">${METALS.map(m => `<button type="button" class="${isMetal(it) && metalOf(it) === m ? 'on' : ''}" data-setmetal="${it.id}|${m}" aria-label="${m}"><i style="background:${METAL_HEX[m]}"></i><span>${m}</span></button>`).join('')}</div>` : ''}
       <div class="cpick" id="cpick">${Object.entries(isDenim(it) ? JEAN_SW : SWATCHES).map(([n, h]) => `<button type="button" class="${tone(it) === n ? 'on' : ''}" data-setcolor="${it.id}|${h}" aria-label="${n}"><i style="background:${h}"></i></button>`).join('')}<label aria-label="Pick any color"><i></i><input type="color" name="color" value="${it.color}"></label><button type="button" class="tag o drop" data-colordrop="${it.id}">Pick from photo</button></div>
       ${isDenim(it) ? '' : `<label class="cell"><span>Call it</span><select name="cname" aria-label="Color name"><option value="">${esc(it.cname ? 'auto' : `${colorName(it.color)} (auto)`)}</option>${Object.keys(SWATCHES).map(n => `<option ${it.cname === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`}
@@ -3224,6 +3234,12 @@ async function importBackup(file) {
     let added = 0, updated = 0, removed = 0, other = 0;
     // Repair: a piece that's here but whose photo this phone lost gets the photo back from the backup
     let fixed = 0;
+    // v6.44: say what the file changes before it changes anything (only when it would overwrite pieces already here)
+    { const ch = b.items.filter(i => str(i?.id) && CATS.includes(i.cat) && hex(i.color) && pic(i.img)).map(i => [i, byId(i.id)]).filter(([i, h]) => h ? stamp(i) > stamp(h) : !killedHere('items', i.id, i));
+      const diff = k => ch.filter(([i, h]) => h && JSON.stringify(i[k] ?? null) !== JSON.stringify(h[k] ?? null)).length, ren = ch.filter(([i, h]) => h && i.name !== h.name);
+      const tags = ch.filter(([i, h]) => h && ['cat', 'kind', 'pattern', 'print', 'fit', 'accents', 'material'].some(k => JSON.stringify(i[k] ?? null) !== JSON.stringify(h[k] ?? null))).length;
+      const parts = [ch.filter(([, h]) => !h).length && `${ch.filter(([, h]) => !h).length} new`, ren.length && `${ren.length} renamed`, diff('color') && `${diff('color')} recolored`, tags && `${tags} retagged`].filter(Boolean);
+      if (ch.some(([, h]) => h) && !confirm(`This file changes ${ch.length} piece${ch.length > 1 ? 's' : ''} on this phone: ${parts.join(', ') || 'small edits'}.${ren.length ? `\n\n${ren.slice(0, 4).map(([i, h]) => `${h.name} → ${i.name}`).join('\n')}${ren.length > 4 ? `\n…and ${ren.length - 4} more` : ''}` : ''}\n\nApply it?`)) return; }
     for (const i of b.items) { const here = str(i?.id) && haveId.has(i.id) && byId(i.id); if (!here || !pic(i.img)) continue;
       let ok = true; try { const b = await imgOf(here); if (!b?.size) throw 0; (await createImageBitmap(b)).close?.(); } catch { ok = false; }
       if (ok) continue;
@@ -3486,7 +3502,7 @@ document.addEventListener('pointerup', () => { if (!press) return; clearTimeout(
 document.addEventListener('click', e => { if (press?.fired && e.target.closest('.item')) { e.stopImmediatePropagation(); e.preventDefault(); press = null; } }, true);
 document.addEventListener('contextmenu', e => { if (e.target.closest('.item')) e.preventDefault(); });
 function quickSheet(id) { const it = byId(id);
-  showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">Quick</div><h2>${esc(it.name)}</h2></div>${closeBtn}</div>
+  showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">${esc(toneName(it))}${it.print || it.pattern && it.pattern !== 'solid' ? ` · ${esc(it.print || it.pattern)}` : ''}</div><h2>${esc(it.name)}</h2></div>${closeBtn}</div>
     <div class="quick"><button class="btn ghost" data-pinday="${id}">${pinNow()?.id === id ? 'Not today' : 'Wear it today'}</button><button class="btn ghost" data-restday="${id}">${restingIds().has(id) ? 'Bring it back' : 'Rest it today'}</button><button class="btn" data-quick="build|${id}">Build with it</button><button class="btn ghost" data-quick="made|${id}">See what you can make</button>
     <button class="btn ghost" data-quick="wash|${id}">${it.dirty ? 'Out of the laundry' : 'In the laundry'}</button><button class="btn ghost" data-quick="store|${id}">${it.stored ? 'Bring back' : 'Store for the season'}</button>
     <button class="btn danger" data-del="${id}">Delete piece</button></div></div>`); }
@@ -3502,7 +3518,7 @@ document.addEventListener('scroll', e => { const dk = e.target; if (!dk.classLis
   dk._t = setTimeout(() => { const w = deckStep(dk) || 1, at = Math.round(dk.scrollLeft / w); if (!S.deck || at === S.deck.at) return;
     S.deck.at = at; S.deck.max = Math.max(S.deck.max ?? 0, at); put('profile', S.deck); const l = S.deck.looks[at]; document.querySelector('[data-deck="fav"]')?.classList.toggle('on', !!l && isFav(l.key)); }, 120); }, true);
 document.addEventListener('change', async e => {
-  if (e.target.matches('[data-sort]')) { S.sort = e.target.value; render(); return; }
+  if (e.target.matches('[data-sort]')) { S.sort = localStorage.closetSort = e.target.value; render(); return; }
   if (e.target.matches('[data-popany]')) { const h = e.target.value; applyPop(h); S.profile = { k: 'me', ...S.profile, pop: h }; await put('profile', S.profile); render(); return; }
   if (e.target.matches('[data-pref]')) { S.profile = { k: 'me', ...S.profile, [e.target.dataset.pref]: e.target.checked }; await put('profile', S.profile); syncTaste(); S.deck = null; S.ideas = null; S.rulePool = null; toast(e.target.dataset.pref === 'shirtStack' ? (e.target.checked ? 'A shirt over a shirt can show up, rarely' : 'Never a shirt over a shirt') : e.target.dataset.pref === 'twoShirts' ? (e.target.checked ? 'Today will sometimes put a button-up over a tee' : 'No more open button-ups on Today') : e.target.checked ? 'Hoodies and sweaters can be worn alone now' : 'A tee goes under hoodies again'); return; }
   if (e.target.id === 'fitfile' && e.target.files?.[0]) { const file = e.target.files[0]; S.fit = { busy: true, status: 'Cutting it out…' }; render();
@@ -3888,6 +3904,7 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.action === 'weather') askWeather();
   else if (ds.made) showMade(byId(ds.made));
   else if (ds.jump) document.getElementById('sec-' + ds.jump)?.scrollIntoView({ behavior: 'smooth' });
+  else if (ds.ccat != null) { S.closetCat = ds.ccat || null; render(); scrollTo(0, 0); }
   else if (ds.buildkey) { if (sheet.open) sheet.close(); startBuild(outfitByKey(ds.buildkey)?.items ?? [], refOf(favOf(ds.buildkey))); }
   else if (ds.action === 'newcoll') openNewColl();
   else if (ds.action === 'capsules') openCapsules();
@@ -3931,7 +3948,7 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.pc) { if (ds.pc === 'start') openPairs(); else pairPick(ds.pc === 'skip' ? null : ds.pc === 'yes'); }
   else if (ds.tr) { const n = ds.tr.indexOf('|'), t = ds.tr.slice(0, n), a = ds.tr.slice(n + 1); if (a === 'start') openTrain(t); else trainPick(a); }
   else if (ds.qzmood != null) { S.quiz.mood = ds.qzmood; render(); } else if (ds.qzocc != null) { S.quiz.occ = ds.qzocc; render(); }
-  else if (ds.picksort != null) { S.pickSort = ds.picksort || null; openSwap(S.pickSlot); }
+  else if (ds.picksort != null) { S.pickSort = ds.picksort || null; localStorage.pickSort = ds.picksort; openSwap(S.pickSlot); }
   else if (ds.unwear) { if (sheet.open) { sheet.onclose = null; sheet.close(); } setBuild(S.build.filter(p => !inS(ds.unwear)(p))); }
   else if (ds.wearpick) { const [slot, id] = ds.wearpick.split(':'); sheet.onclose = null; sheet.close(); S.dropped = slot; const rest = S.build.filter(p => !inS(slot)(p)); if (slot === 'Outer') S.outer = id; if (slot === 'Extra') S.acc2 = id; setBuild([...rest, byId(id)]); }
   else if (ds.rotate) { const it = byId(ds.rotate); await rotate(it); const im = sheet.querySelector('.hero img'); if (im) im.src = src(it); S.ideas = null; }

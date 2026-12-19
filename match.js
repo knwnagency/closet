@@ -467,6 +467,8 @@ export function style(ps) {
   const metal = ps.find(isMetal), mt = metal && (/gold/.test(metalOf(metal)) ? 'gold' : 'silver');
   const near = metal && (/chain|necklace|pendant/i.test(`${metal.name} ${metal.kind}`) && !waistChain(metal) ? neck ?? up : up);
   if (near && METAL[mt].includes(colorName(near.color))) out.push([0.2, `${cap(mt)} with ${colorName(near.color)}, the right metal`]);
+  // v6.44: a chain, ring and watch all in one metal read as a set (rings and watches count now that Build holds five accessories)
+  const metals = ps.filter(isMetal); if (metals.length >= 2 && new Set(metals.map(p => /gold/.test(metalOf(p)) ? 'gold' : 'silver')).size === 1) out.push([0.2, `All ${mt}: the metals match`]);
   const d = ps.filter(p => (p.cat === 'Bottoms' || p.cat === 'Layers' || p.cat === 'Tops') && isDenim(p));
   if (d.length >= 2) { // double denim: far apart or an exact match. One shade off reads as a miss.
     const gap = Math.abs(WASH(hexToHsl(d[0].color)) - WASH(hexToHsl(d[1].color)));
@@ -605,13 +607,15 @@ export const SLOTS = {
   Tops: p => p.cat === 'Tops', Layers: p => p.cat === 'Layers', Bottoms: p => p.cat === 'Bottoms', Shoes: p => p.cat === 'Shoes',
   Hat: isHat, Belt: isBelt, Accessory: p => p.cat === 'Accessories' && !isHat(p) && !isBelt(p),
 };
+// Accessories past the first: Extra, then Extra2 to Extra4 (a hat and a belt have their own slots)
+export const EXTRA_SLOTS = ['Extra', 'Extra2', 'Extra3', 'Extra4'];
 export const slotOf = p => Object.keys(SLOTS).find(k => SLOTS[k](p));
 
 // Flat-lay boxes for a 100 × 125 card: { slot: [left%, top%, width%, height%] }, never overlapping.
 // Stacked the way it's worn: hat on top, layer + top, chain or bag beside the torso, pants, shoes at the bottom.
 // Pieces get as much room as the card allows (big and even beats true-to-scale), but a cap still stays smaller than a tee.
 export function flatLayout(slots) {
-  const has = x => slots.includes(x), hat = has('Hat'), acc = has('Accessory'), belt = has('Belt'), extra = has('Extra'), layer = has('Layers'), outer = layer && has('Outer');
+  const has = x => slots.includes(x), hat = has('Hat'), acc = has('Accessory'), belt = has('Belt'), extra = EXTRA_SLOTS.some(has), layer = has('Layers'), outer = layer && has('Outer');
   const y0 = hat ? 20 : 3, th = hat ? 38 : 50, side = acc || belt || extra ? 22 : 0, tw = 100 - side - 4, box = {};
   if (hat) box.Hat = [38, 1, 24, 18];
   // jacket, flannel, tee: outermost on the left and in front (the card stacks them), each overlapping the next, so three pieces
@@ -620,9 +624,9 @@ export function flatLayout(slots) {
   if (outer) { box.Outer = [2, y0, tw * 0.54, th]; box.Layers = [2 + tw * 0.24, y0 + 2, tw * 0.48, th - 4]; box.Tops = [2 + tw * 0.48, y0 + 4, tw * 0.52, th - 8]; }
   else if (layer) { box.Layers = [2, y0, tw * 0.52, th]; box.Tops = [2 + tw * 0.52, y0 + 2, tw * 0.48, th - 4]; }
   else box.Tops = [2 + tw * 0.1, y0, tw * 0.8, th];
-  if (acc) box.Accessory = [100 - side, y0 + 6, side - 2, 24];
-  if (belt) box.Belt = [100 - side, y0 + (acc ? 32 : 6), side - 2, 18]; // under the chain or bag, beside the waist
-  if (extra) box.Extra = [100 - side, y0 + (acc ? 32 : 6) + (belt ? 20 : 0), side - 2, 18]; // a second accessory under the first
+  // v6.43: the side column stacks chain or bag, belt, then more accessories (rings, watch, bracelet), shrinking to fit above the card's bottom
+  const col = ['Accessory', 'Belt', ...EXTRA_SLOTS].filter(has), hs = col.map(k => k === 'Accessory' ? 24 : 18), fit = Math.min(1, (123 - y0 - 6 - 2 * (col.length - 1)) / hs.reduce((a, b) => a + b, 0));
+  let cy = y0 + 6; col.forEach((k, i) => { box[k] = [100 - side, cy, side - 2, hs[i] * fit]; cy += hs[i] * fit + 2; });
   const by = y0 + th + 2; box.Bottoms = [26, by, 48, 100 - by]; box.Shoes = [24, 101, 52, 21]; // shoes big enough to read
   return Object.fromEntries(Object.entries(box).filter(([k]) => slots.includes(k)).map(([k, [x, y, w, h]]) => [k, [x, y / 1.25, w, h / 1.25].map(v => +v.toFixed(2))]));
 }
@@ -650,7 +654,8 @@ export function bySlot(ps, outerId = null, acc2Id = null) {
   if (ls.length) by.Layers = ls.find(p => p !== out); if (out) by.Outer = out;
   if (!by.Tops && by.Layers && !by.Outer && level(by.Layers) <= 2) { by.Tops = by.Layers; delete by.Layers; } // a hoodie on its own is the top
   const accs = ps.filter(p => slotOf(p) === 'Accessory'); // a chain AND a bag: the second one is Extra
-  if (accs.length > 1) { by.Extra = accs.find(p => p.id === acc2Id) ?? accs.at(-1); by.Accessory = accs.find(p => p !== by.Extra); }
+  // v6.43: a third, fourth, fifth (rings, watch, bracelet) go in Extra2 to Extra4, in the order you added them
+  if (accs.length > 1) { by.Extra = accs.find(p => p.id === acc2Id) ?? accs.at(-1); const rest = accs.filter(p => p !== by.Extra); by.Accessory = rest[0]; rest.slice(1, EXTRA_SLOTS.length).forEach((p, i) => { by[EXTRA_SLOTS[i + 1]] = p; }); }
   return by;
 }
 // A wearable look: something on top, bottoms, shoes. Hoodies, sweaters and quarter zips live in Layers but still count as the top
