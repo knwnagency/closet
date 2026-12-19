@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, warmth } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.19 · v6.44'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.19 · v6.45'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -2649,6 +2649,17 @@ function pipCheck(instant) { const big = S.view === 'build' && document.querySel
   mini.classList.toggle('on', on); mini.inert = !on; big.classList.toggle('away', on);
   if (instant) { mini.offsetHeight; mini.style.transition = big.style.transition = ''; } }
 addEventListener('scroll', pipCheck, { passive: true });
+// v6.45: Today's look is sized to the room it really has. Each card's colors-and-mood row must clear the wear today row;
+// a fixed guess (v6.44) missed the weather card on an iPhone 13. The size is kept between launches so it doesn't jump.
+function fitLook() { const b = document.querySelector('.dbtns'); if (!b || scrollY > 4) return void (fitLook.n = 0);
+  const over = Math.max(...[...document.querySelectorAll('.dcard')].map(c => { const f = c.querySelector('.flatbox .flatwrap'), t = c.querySelector('.dtags'); return f && t ? t.getBoundingClientRect().bottom + 8 - b.getBoundingClientRect().top : -Infinity; }));
+  const f = document.querySelector('.dcard .flatbox .flatwrap'); if (!f || over === -Infinity) return void (fitLook.n = 0);
+  const h = Math.round(Math.max(180, Math.min(innerHeight * .45, f.getBoundingClientRect().height - over))); if (Math.abs(h - (+localStorage.lookh || 0)) < 2) return void (fitLook.n = 0);
+  localStorage.lookh = h; document.documentElement.style.setProperty('--lookh', h + 'px');
+  // one more pass once the new size is laid out (at most 3, so it can't loop)
+  if ((fitLook.n = (fitLook.n ?? 0) + 1) < 3) requestAnimationFrame(fitLook); else fitLook.n = 0; }
+if (+localStorage.lookh) document.documentElement.style.setProperty('--lookh', localStorage.lookh + 'px');
+addEventListener('resize', () => { if (S.view === 'today') requestAnimationFrame(fitLook); });
 function render() {
   const app = document.getElementById('app'), scrollers = () => document.querySelectorAll('.strip, .colls, .chips, .deck, .occ, .shelf, .tbar.ctrl, .looks');
   const keep = render.view === S.view ? [...scrollers()].map(e => e.scrollLeft) : []; // swapping in the builder keeps each strip where it was
@@ -2663,6 +2674,7 @@ function render() {
   // v6.09 Build: once the big outfit scrolls away, a small copy rides along at the top, so every swap shows with the whole look
   pipCheck(true);
   if (S.view === 'today' && S.deck) { const dk = document.querySelector('.deck'); if (dk?.children[S.deck.at]) dk.scrollLeft = dk.children[S.deck.at].offsetLeft - dk.firstElementChild.offsetLeft; }
+  if (S.view === 'today') requestAnimationFrame(fitLook);
   if (render.qFocus) { const q = document.querySelector('[data-q]'); q?.focus(); q?.setSelectionRange(q.value.length, q.value.length); render.qFocus = false; }
   if (S.view === 'inspo' && S.inspoTab === 'wheel') paintWheel();
   const add = document.querySelector('nav .add'); add.dataset.action = S.view === 'inspo' && S.inspoTab !== 'wheel' ? 'addinspo' : 'add'; add.setAttribute('aria-label', 'Add clothes, inspo or today\'s fit');

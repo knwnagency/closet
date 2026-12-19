@@ -1,2 +1,2 @@
-2026.12.19 · v6.44
-A cleaner look: Today's outfit always fits above wear today, cards drop the color dot and "regular", shoes and caps sit the same size, Me shows next steps instead of zeros, and the bottom tabs are easier to read. Also: same-size cards, a solid category bar, see all, sync files show what they change first, finer color names, matching metals, and room for five accessories in Build.
+2026.12.19 · v6.45
+Today's look is sized to your phone's real screen, so the colors and mood row always shows above wear today, even with the weather card.

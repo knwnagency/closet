@@ -1055,7 +1055,7 @@ nav .tabs button { color: color-mix(in srgb, var(--ink) 42%, transparent); } nav
 @keyframes spin { from { opacity: 0; transform: translateY(8px); } }
 /* the demo label is a thin strip, not a header */
 .demobar { padding-top: calc(2px + env(safe-area-inset-top)); padding-bottom: 2px; font-size: 10px; opacity: .85; }
-/* Today: the look shrinks to the room left above the wear today row, so the shoes are never hidden behind it (header + look text + buttons + menu take about 440px) */
-.dcard .flatbox .flatwrap { width: min(100%, calc(max(200px, min(45dvh, 100dvh - 440px - env(safe-area-inset-top) - env(safe-area-inset-bottom))) * .8)); }
+/* Today: the look shrinks to the room left above the wear today row. --lookh is measured on the phone (fitLook in index.html) */
+.dcard .flatbox .flatwrap { width: min(100%, calc(min(45dvh, var(--lookh, 45dvh)) * .8)); }
 /* demo strip is thinner now: things that stick under it sit right below it */
 body:has(.demobar) .chipbar { top: calc(18px + env(safe-area-inset-top)); } body:has(.demobar) .ministage { top: calc(18px + env(safe-area-inset-top) + var(--vvt, 0px)); }
