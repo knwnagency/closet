@@ -1,2 +1,2 @@
-2026.12.19 · v6.45
-Today's look is sized to your phone's real screen, so the colors and mood row always shows above wear today, even with the weather card.
+2026.12.20 · v6.46
+A tee over a thermal now works, Build no longer pops up a minus when you try a piece, and a small capsule like golf makes a look for every top.

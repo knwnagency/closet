@@ -45,7 +45,7 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, warmth } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.19 · v6.45'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.20 · v6.46'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -1647,7 +1647,8 @@ function quickPicks(o) {
 }
 // v5.77: under 80, the swap that raises the match most, scored on the whole look. Locked slots stay. Cached per outfit.
 // v5.79: up to 3, each from a different slot; pct 0 = the look doesn't work yet, so any swap that makes it work counts.
-function boostTip(o, pct) { if (pct >= 80) return '';
+// v6.46: a look you saved gets no swap ideas. You already said you like it.
+function boostTip(o, pct) { if (pct >= 80 || isFav(keyOf(o))) return '';
   const key = [o.map(p => p.id).sort().join(), S.coll ?? '', closetVer, [...S.locks].join(), pct].join('|'); if (S.boost?.key === key) return S.boost.html;
   const best = [];
   for (const sl of ['Outer', 'Layers', 'Tops', 'Bottoms', 'Shoes', 'Hat']) { const cur = o.find(inS(sl)); if (!cur || S.locks.has(sl)) continue; let top = null;
@@ -1677,11 +1678,12 @@ function buildView() {
   const row = sl0 => { const cur = o.find(inS(sl0)); if (!cur) return '';
     const sl = swapSlot(sl0, cur), lab = SLOT_LABEL[sl], cs = carouselFor(sl, cur);
     const lk = S.locks.has(sl0);
-    return `<div class="srow ${lk ? 'locked' : ''}"><button class="srname" data-swap="${sl}"><span class="lab">${lab}${lk ? ' · locked' : ''} · ${cs.match === cs.total ? (cs.total === 1 ? 'your only one' : `${cs.total} options`) : cs.match ? `${cs.match} of ${cs.total} match` : `none of ${cs.total} match`}</span><b>${esc(cur.name)}</b></button>
+    return `<div class="srow ${lk ? 'locked' : ''}"><button class="srname" data-swap="${sl}"><span class="lab">${lab}${lk ? ' · locked' : ''} · ${cs.match === cs.total ? (cs.total === 1 ? 'your only one' : `${cs.total} options`) : cs.match ? `${cs.match} of ${cs.total} match` : `${cs.total} options`}</span><b>${esc(cur.name)}</b></button>
       <div class="ops"><button data-cyc="${sl}|-1" aria-label="Previous ${lab.toLowerCase()} option" ${cs.at ? '' : 'disabled'}>${svg('M15 5l-7 7 7 7')}</button><span class="mono" aria-label="Option ${cs.at + 1} of ${cs.ids.length}">${cs.at + 1}/${cs.ids.length}</span><button data-cyc="${sl}|1" aria-label="Next best ${lab.toLowerCase()}" ${cs.at < cs.ids.length - 1 ? '' : 'disabled'}>${svg('M9 5l7 7-7 7')}</button><button class="lockbtn" data-lock="${sl0}" aria-pressed="${lk}" aria-label="${lk ? 'Unlock' : 'Lock'} the ${lab.toLowerCase()}: Roll keeps it">${ic(lk ? 'lock' : 'unlock')}</button><button data-unwear="${sl0}" aria-label="Remove ${lab.toLowerCase()}">${ic('x')}</button></div></div>`; };
   // v6.44: after a pick, say how far the match moved and the main reason
+  // v6.46: only when it goes up. A drop popping up made trying things feel like a mistake.
   { const d = S.dropped && ok && S.prevPct != null ? pct - S.prevPct : 0, was = S.prevLook; if (ok) { S.prevPct = pct; S.prevLook = o.slice(); }
-    if (d) setTimeout(() => { const r = d > 0 && was ? swapWhy(was, o) : ''; toast(`match ${d > 0 ? '+' : ''}${d}${r ? `: ${r}` : ''}`); }, 350); }
+    if (d > 0) setTimeout(() => { const r = was ? swapWhy(was, o) : ''; toast(`match +${d}${r ? `: ${r}` : ''}`); }, 350); }
   S.dropped = null;
   const why = ok ? explain(o) : null, tip = ok && v?.score != null ? fixTip(o) : null;
   const tags = why ? why.rows.filter(([l, val]) => Math.abs(val) >= 0.3 && !/^Color rule|^Finished with/.test(l)).slice(0, 3).map(([l, val]) => `<span class="tag ${val < 0 ? 'bad' : 'o'}">${esc(l.replace(/ · .*|, .*/, '').toLowerCase())}</span>`).join('') : '';

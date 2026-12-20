@@ -874,6 +874,13 @@ console.log('edges ok');
     const th = mk5('t1', 'Tops', 'thermal shirt', S.black), by = m.bySlot([wTee, th]);
     assert.ok(by.Tops === th && by.Layers === wTee, 'the thermal goes under the tee');
     assert.ok(m.stacksOver(wTee, th) && !m.stacksOver(th, wTee) && !m.stacksOver(wTee, bTee), 'a tee stacks over a thermal, not over another tee');
+    // v6.46: the only shoes in a capsule, marked "show less", still go on every card (the golf capsule made 1 look)
+    { let x = 7; const rand = () => (x = (x * 16807) % 2147483647) / 2147483647, sh = { ...mk5('g9', 'Shoes', 'golf shoes', S.white), rate: -1 };
+      const ps = [mk5('g0', 'Tops', 't-shirt', S.black), mk5('g1', 'Tops', 'polo', S.white), mk5('g2', 'Tops', 'polo shirt', S.navy), mk5('g3', 'Bottoms', 'trousers', S.beige), mk5('g4', 'Bottoms', 'chinos', S.denim), sh];
+      assert.ok(m.today(ps, { n: 5, rand }).length >= 3, 'one show-less pair of shoes does not cap the deck at one look'); }
+    // v6.46: a waffle thermal crewneck under a tee is a normal look, not a 'doesn't go over' miss
+    const wc = mk5('t2', 'Tops', 'waffle thermal crewneck', S.black);
+    assert.ok(!m.proportion([wTee, wc]).list.some(([, n]) => /doesn't go over|too bulky/.test(n)), 'a tee over a waffle thermal crewneck is fine');
     assert.ok(m.underTop({ cat: 'Tops', kind: 'turtle neck', name: 'Black turtle neck' }), 'v6.03: a "turtle neck" (with a space) goes under a tee too');
     // v5.99: peach + a muted teal reads as opposites (38° off); red + a muted green doesn't; a tee tagged formal doesn't block streetwear
     const pch = mk5('p1', 'Bottoms', 'sweatpants', '#f4b48c'), teal = mk5('p2', 'Layers', 'puffer jacket', '#3a7264');

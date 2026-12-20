@@ -633,7 +633,9 @@ export function flatLayout(slots) {
 
 // A look's pieces by slot. Two layers (tee + flannel + jacket): the lighter one is Layers, the heavier one Outer.
 // A button-up worn open over a tee is a layer: tee + denim shirt + jacket = Tops, Layers, Outer.
-const layerLevel = p => openShirt(p) ? 1 : level(p); // a shirt worn open is a shirt, whatever its name says (flannel)
+// a shirt worn open is a shirt, whatever its name says (flannel)
+// v6.46: a thermal or waffle is a base layer, even named crewneck, so a tee or shirt can go over it
+const layerLevel = p => openShirt(p) || underTop(p) ? 1 : level(p);
 // a collared shirt, whether it's saved as a top (button-up) or a layer (flannel overshirt, shacket). Jackets, vests and knits aren't.
 const shirtish = p => openShirt(p) || p.cat === 'Layers' && /flannel|overshirt|shacket|\bshirt\b/i.test(p.kind || p.name || '') && !/jacket|vest/i.test(p.kind || '');
 // a denim jacket goes under a heavier jacket (tee, Levi's trucker, Carhartt or flight jacket: your favorite fits, 2026-11-29)
@@ -776,7 +778,8 @@ function varied(list, n, base = { Tops: 2, Layers: 2, Bottoms: 2, Shoes: 2, Acce
     if (out.length === n) return out;
     if (out.includes(o)) continue;
     const main = o.items.filter(p => p !== o.anchor);
-    if (cap && main.some(p => (used.get(p.id) ?? 0) >= (p.rate < 0 ? 1 : cap[p.cat] ?? (cap === last ? Infinity : 2)))) continue; // "less" pieces: one card at most
+    // "less" pieces: one card at most. v6.46: unless it's your only one of its kind (golf shoes in a golf capsule), or the deck stops at one card
+    if (cap && main.some(p => (used.get(p.id) ?? 0) >= (p.rate < 0 && own(p.cat) > 1 ? 1 : cap[p.cat] ?? (cap === last ? Infinity : 2)))) continue;
     if (cap === caps && out.some(x => main.filter(p => p.cat !== 'Accessories' && x.items.includes(p)).length >= 2)) continue; // same jacket AND same shoes as an earlier card: too close
     out.push(o); main.forEach(p => used.set(p.id, (used.get(p.id) ?? 0) + 1));
   } } // the uncapped pass only runs when the closet is too small for half a set
