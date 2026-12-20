@@ -1116,3 +1116,21 @@ body:has(.demobar) .chipbar { top: calc(18px + env(safe-area-inset-top)); } body
   .pstack { display: flex; flex-direction: column; height: 220px; border-radius: 12px; overflow: hidden; } .pstack i { min-height: 0; }
   .pimg { width: 100%; border-radius: 12px; }
   .pfile { position: relative; overflow: hidden; } .pfile input { position: absolute; inset: 0; opacity: 0; font-size: 0; }
+
+/* v6.48: accent picker with names, a preview and shades */
+.accpanel { padding: 4px 0 12px; border-bottom: 1px solid var(--hair); }
+.accgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
+.accgrid button { min-height: 64px; display: grid; justify-items: center; align-content: center; gap: 4px; padding: 4px 0; border-radius: 12px; }
+.accgrid button.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.accgrid i, .accshades i { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+.accgrid span { font-size: 11px; color: var(--ink); line-height: 1.1; text-align: center; }
+.acctry { display: flex; align-items: center; gap: 14px; margin: 8px 0 10px; }
+.acctry > i { flex: none; width: 56px; height: 56px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+.acctry b { display: block; font-size: 16px; } .acctry .sub { margin: 2px 0 0; font-size: 12px; }
+.accshades { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 4px; }
+.accshades button { height: 48px; display: grid; place-items: center; border-radius: 12px; }
+.accshades button.on i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+.accpanel .btn.wide { margin-top: 12px; }
+.accpanel .btn.wide + .accgrid { margin-top: 16px; }
+.droptip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; padding: 10px 16px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
+.dropmark { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgb(0 0 0 / .35); pointer-events: none; }

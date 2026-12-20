@@ -46,8 +46,14 @@ import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslT
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
 import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
-const VERSION = '2026.12.20 · v6.47'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.20 · v6.48'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
+// v6.48: in-between colors for accents (taupe flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
+const INBETWEEN = { charcoal: '#3b3b3d', taupe: '#8b7d6b', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
+// 7 shades of one color, darkest to lightest, so a color between two swatches is one tap away
+const shadesOf = h => { const { h: hu, s, l } = hexToHsl(h); return [-.24, -.16, -.08, 0, .08, .16, .24].map(d => d ? hslToHex(hu, s, Math.min(.94, Math.max(.06, l + d))) : h); };
+// the closest named color, in-betweens included, for a color picked off the photo
+const nearName = h => Object.entries({ ...SWATCHES, ...INBETWEEN }).sort((a, b) => colorDist(a[1], h) - colorDist(b[1], h))[0][0];
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
 // v5.79: how warm a top or layer is, when the type guesses wrong (a lined work jacket, a thin "puffer"). Today stacks layers by this.
@@ -3025,7 +3031,14 @@ const vibeHtml = it => { const [main, ...also] = vibes(it), cap = v => v[0].toUp
     <span class="mono">Also works as · optional</span><div>${Object.keys(VIBES).filter(v => v !== main).map(v => `<button type="button" class="pill ${also.includes(v) ? 'on' : ''}" data-vibe="${it.id}|${v}">${also.includes(v) ? '✓ ' : '+ '}${cap(v)}</button>`).join('')}</div><p class="sub">The main vibe decides which looks it can be in. These only add more.</p>`; };
 const accHtml = it => { const acc = (it.accents ?? []).filter(a => keepAcc(it, a));
   return `<div class="cell"><span>Accent colors</span><span class="accs">${acc.map(h => `<button type="button" data-accdel="${it.id}|${h}" aria-label="Remove ${colorName(h)}"><i style="background:${h}"></i><b>×</b></button>`).join('')}<button type="button" class="accadd" data-accadd="${it.id}" aria-label="Add an accent color">+</button></span></div>
-    ${S.accPick === it.id ? `<div class="cpick">${Object.entries(SWATCHES).filter(([, h]) => !acc.includes(h) && colorName(h) !== colorName(it.color)).map(([n, h]) => `<button type="button" data-accset="${it.id}|${h}" aria-label="Add ${n}"><i style="background:${h}"></i></button>`).join('')}<button type="button" class="tag o drop" data-accdrop="${it.id}">Pick from photo</button></div>` : ''}`; };
+    ${S.accPick === it.id ? accPanel(it, acc) : ''}`; };
+// v6.48: every swatch has its name; tapping one (or the photo) shows it big with lighter and darker shades, and nothing is added until you tap Add
+const accPanel = (it, acc) => { const t = S.accTry?.id === it.id ? S.accTry : null, sw = (n, h) => `<button type="button" class="${t?.hex === h ? 'on' : ''}" data-acctry="${it.id}|${h}|${n}"><i style="background:${h}"></i><span>${n}</span></button>`;
+  const try_ = t ? `<div class="acctry"><i style="background:${t.hex}"></i><div><b>${esc(t.name)}</b><span class="sub">${t.photo ? 'From your photo. ' : ''}Tap a shade to go lighter or darker</span></div></div>
+    <div class="accshades">${shadesOf(t.base).map((h, i) => `<button type="button" class="${t.hex === h ? 'on' : ''}" data-acctry="${it.id}|${h}|${i === 3 ? t.baseName : `${t.baseName}, ${i < 3 ? 'darker' : 'lighter'}`}|shade" aria-label="${i < 3 ? 'darker' : i > 3 ? 'lighter' : t.baseName}"><i style="background:${h}"></i></button>`).join('')}</div>
+    <button type="button" class="btn wide go" data-accset="${it.id}|${t.hex}|${esc(t.name)}">Add ${esc(t.name)}</button>` : '';
+  return `<div class="accpanel">${try_}<div class="accgrid">${Object.entries(SWATCHES).filter(([, h]) => !acc.includes(h) && colorName(h) !== colorName(it.color)).map(([n, h]) => sw(n, h)).join('')}${Object.entries(INBETWEEN).filter(([, h]) => !acc.includes(h) && colorDist(h, it.color) > 30).map(([n, h]) => sw(n, h)).join('')}</div>
+    <button type="button" class="btn wide ghost" data-accdrop="${it.id}">${t?.photo ? 'Try another spot on the photo' : 'Pick it from the photo'}</button></div>`; };
 // Eyedropper: the color under your finger on the piece photo (a 9×9 average, see-through pixels skipped). null = tapped off the piece.
 function colorAt(img, e) {
   const r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight), ox = r.left + (r.width - img.naturalWidth * k) / 2, oy = r.top + (r.height - img.naturalHeight * k) / 2;
@@ -3040,8 +3053,8 @@ function colorAt(img, e) {
 const tidyColor2 = it => { if (it.color2 && !(it.accents ?? []).includes(it.color2)) delete it.color2; };
 async function setMainColor(it, h) { it.color = h; if (it.cname) { delete it.cname; syncTaste(); } if (it.accents) it.accents = it.accents.filter(a => it.accPicked?.includes(a) || colorDist(a, h) > 90 && keepAcc(it, a, h)); tidyColor2(it);
   const f = sheet.querySelector('[name=color]'); if (f) { f.value = h; showColor(it); } const box = sheet.querySelector('#accbox'); if (box) box.innerHTML = accHtml(it); S.ideas = null; S.deck = null; await put('items', it); }
-async function addAccent(it, h) { it.accents = [...(it.accents ?? []).filter(x => x !== h), h].slice(-6); it.accPicked = [...new Set([...(it.accPicked ?? []), h])]; it.accOk = Date.now(); S.accPick = null; await put('items', it); S.ideas = null; S.deck = null;
-  const box = sheet.querySelector('#accbox'); if (box) box.innerHTML = accHtml(it); toast(`Added ${colorName(h)}`); }
+async function addAccent(it, h, label) { S.accTry = null; it.accents = [...(it.accents ?? []).filter(x => x !== h), h].slice(-6); it.accPicked = [...new Set([...(it.accPicked ?? []), h])]; it.accOk = Date.now(); S.accPick = null; await put('items', it); S.ideas = null; S.deck = null;
+  const box = sheet.querySelector('#accbox'); if (box) box.innerHTML = accHtml(it); toast(`Added ${label || colorName(h)}`); }
 // Rename many at once: plain names first ("T-shirt", "Jacket"), each with one-tap ideas (brand it spotted, color + type). 20 per page.
 const plainName = it => { const n = (it.name ?? '').toLowerCase().replace(/[^a-z]/g, ''); return !!KINDS[(it.name ?? '').toLowerCase()] || n === (it.kind ?? '').toLowerCase().replace(/[^a-z]/g, '') || /^(newitem|item|piece)$/.test(n); };
 const nameIdeas = it => { const k = (it.kind || it.cat).toLowerCase(), c = colorName(it.color), cap = x => x[0].toUpperCase() + x.slice(1);
@@ -4097,9 +4110,10 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
     if (k === 'turn') { for (let i = 0; i < +v; i++) await rotate(it); delete it.turnHint; } else { it[k] = k === 'fit' ? +v : v; if (k === 'color') { delete it.cname; tidyColor2(it); } } await put('items', it); S.ideas = null; S.cs = {}; if (k === 'color') S.deck = null; toast('Fixed'); const n = S.items.find(issueOf); if (n) openSheet(n.id); else { sheet.close(); } }
   else if (ds.tagok) { const it = byId(ds.tagok); it.tagOk = true; it.dupOk = true; delete it.turnHint; await put('items', it); const n = S.items.find(issueOf); if (n) openSheet(n.id); else openSheet(it.id); }
   else if ('favs' in ds) { if (sheet.open) { sheet.onclose = null; sheet.close(); } S.view = 'outfits'; S.tab = 'saved'; render(); scrollTo(0, 0); }
-  else if (ds.accadd) { S.accPick = S.accPick === ds.accadd ? null : ds.accadd; sheet.querySelector('#accbox').innerHTML = accHtml(byId(ds.accadd)); }
-  else if (ds.accset) { const [id, h] = ds.accset.split('|'); await addAccent(byId(id), h); }
-  else if (ds.accdrop) { S.dropping = ds.accdrop; sheet.querySelector('.hero')?.classList.add('dropping'); sheet.scrollTo({ top: 0, behavior: 'smooth' }); toast('Tap the color on the photo'); }
+  else if (ds.accadd) { S.accTry = null; S.accPick = S.accPick === ds.accadd ? null : ds.accadd; sheet.querySelector('#accbox').innerHTML = accHtml(byId(ds.accadd)); }
+  else if (ds.accset) { const [id, h, n] = ds.accset.split('|'); sheet.querySelector('.dropmark')?.remove(); await addAccent(byId(id), h, n); }
+  else if (ds.acctry) { const [id, h, n, shade] = ds.acctry.split('|'), was = S.accTry; S.accTry = shade && was ? { ...was, hex: h, name: n } : { id, hex: h, name: n, base: h, baseName: n }; sheet.querySelector('#accbox').innerHTML = accHtml(byId(id)); }
+  else if (ds.accdrop) { S.dropping = ds.accdrop; const hero = sheet.querySelector('.hero'); hero?.classList.add('dropping'); hero?.querySelector('.dropmark')?.remove(); hero?.insertAdjacentHTML('beforeend', '<span class="droptip">Tap the color you want</span>'); sheet.scrollTo({ top: 0, behavior: 'smooth' }); }
   else if (ds.calday) openDay(ds.calday);
   else if (ds.selfie) { const i = selfieIn(); i.day = ds.selfie; i.click(); }
   else if (ds.hair) { S.profile = { k: 'me', ...S.profile, hair: S.profile?.hair === ds.hair ? null : ds.hair }; await put('profile', S.profile); syncTaste(); S.deck = null; render(); }
@@ -4167,7 +4181,10 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.angledel) { if (!t.classList.contains('armed')) { t.classList.add('armed'); t.textContent = 'Remove?'; return; }
     const [id, k] = ds.angledel.split('|'), it = byId(id); it.more = it.more.filter(x => x !== k); if (!it.more.length) delete it.more; await put('items', it); await del('orig', k); openSheet(id); toast('Photo removed'); }
   else if (ds.zoom && S.dropping === ds.zoom) { const h = colorAt(t.querySelector('img'), e); S.dropping = null; sheet.querySelector('.hero')?.classList.remove('dropping'); const main = S.dropMain; S.dropMain = false;
-    if (!h) toast('Tap on the piece itself'); else if (main) { await setMainColor(byId(ds.zoom), h); toast(`Color set to ${colorName(h)}`); } else await addAccent(byId(ds.zoom), h); }
+    sheet.querySelector('.droptip')?.remove();
+    if (!h) toast('Tap on the piece itself'); else if (!main) { const hero = sheet.querySelector('.hero'), r = hero.getBoundingClientRect(), n = nearName(h); hero.insertAdjacentHTML('beforeend', `<span class="dropmark" style="left:${e.clientX - r.left}px;top:${e.clientY - r.top}px;background:${h}"></span>`);
+      S.accTry = { id: ds.zoom, hex: h, name: `${n}-ish`, base: h, baseName: `${n}-ish`, photo: true }; const box = sheet.querySelector('#accbox'); box.innerHTML = accHtml(byId(ds.zoom)); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    else if (main) { await setMainColor(byId(ds.zoom), h); toast(`Color set to ${colorName(h)}`); } }
   else if (ds.zoom) { const lb = document.createElement('dialog'); lb.className = 'lightbox'; lb.innerHTML = `<img data-full="${ds.zoom}" src="${srcFull(byId(ds.zoom))}" alt="">`; document.body.append(lb); lb.onclick = () => { lb.close(); lb.remove(); }; lb.showModal(); }
   else if (ds.action === 'selllist') { const sell = S.items.filter(i => i.letGo || !i.stored && Date.now() - Math.max(i.lastWorn ?? 0, i.createdAt ?? 0) > 180 * 864e5);
     const text = sell.map(i => `${i.brand ? i.brand + ' ' : ''}${i.name} · ${colorName(i.color)} ${i.kind || i.cat}${i.fit != null && i.cat !== 'Accessories' ? ` · ${(FITS[i.cat] ?? FITS.default)[i.fit ?? 1].toLowerCase()} fit` : ''}${i.price ? ` · paid ${money(i.price)}` : ''}`).join('\n');

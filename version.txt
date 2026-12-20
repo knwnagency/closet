@@ -1,2 +1,2 @@
-2026.12.20 · v6.47
-New: Palettes under Me. Pick a piece, a camo print or a photo and see every Wada palette that fits, with your clothes for each color and + list for what's missing.
+2026.12.20 · v6.48
+Accent colors are easier: every swatch has its name, taupe, charcoal, stone, khaki and tan are in, and tapping a color or the photo shows it with lighter and darker shades before you add it.
