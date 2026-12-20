@@ -1059,3 +1059,60 @@ nav .tabs button { color: color-mix(in srgb, var(--ink) 42%, transparent); } nav
 .dcard .flatbox .flatwrap { width: min(100%, calc(min(45dvh, var(--lookh, 45dvh)) * .8)); }
 /* demo strip is thinner now: things that stick under it sit right below it */
 body:has(.demobar) .chipbar { top: calc(18px + env(safe-area-inset-top)); } body:has(.demobar) .ministage { top: calc(18px + env(safe-area-inset-top) + var(--vvt, 0px)); }
+  /* v6.47 Palettes (Wada's Dictionary of Color Combinations) */
+  .pp { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; color: var(--ink); }
+  .pp.on { background: var(--ink); color: var(--bg); box-shadow: none; }
+  .ppick { display: grid; gap: 10px; margin: 6px 0 26px; }
+  .ppick .mono, section > .mono { margin-top: 6px; }
+  .pchips, .prow2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pchip { display: inline-flex; align-items: center; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--hair); }
+  .pchip.on { box-shadow: inset 0 0 0 2px var(--ink); }
+  .pchip > button:first-child { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 6px; font-size: 13px; }
+  .pchip i, .ppre i, .pnear i { width: 32px; height: 32px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+  .px { width: 40px; height: 44px; display: grid; place-items: center; } .px svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .pexact { display: inline-flex; gap: 8px; align-items: center; }
+  .pexact input[type=color] { width: 52px; height: 44px; border: 1px solid var(--hair); border-radius: 12px; padding: 2px; background: none; }
+  .phex, .pfind, .pnote textarea { font-size: 16px; min-height: 44px; padding: 0 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--s1); color: var(--ink); width: 7.5em; }
+  .pfind { width: 100%; } .pnote { display: grid; gap: 6px; } .pnote textarea { width: 100%; padding: 10px 12px; font: inherit; font-size: 16px; resize: vertical; }
+  .ppre { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px; } .ppre::-webkit-scrollbar { display: none; } .ppre button { flex: none; }
+  .ppre button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 6px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; }
+  .ppre i { width: 28px; height: 28px; }
+  .pdots { display: inline-flex; } .pdots i { width: 18px; height: 18px; border-radius: 50%; margin-right: -5px; box-shadow: 0 0 0 1.5px var(--bg); } .ppre .pdots { padding-left: 6px; margin-right: 4px; }
+  .pnear { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+  .pnear button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 5px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; }
+  .pnear button small { font-size: 11px; color: var(--muted); }
+  .pnear button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); font-weight: 600; } .pnear button[aria-pressed=false] { opacity: .55; }
+  .prange { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; } .prange .sub { margin: 0; } .prange input { width: 170px; accent-color: var(--ink); }
+  .pfilt { display: grid; gap: 14px; margin: 26px 0 18px; padding-top: 18px; border-top: 1px solid var(--hair); } .pfilt .seg { flex-wrap: wrap; row-gap: 6px; }
+  .pfilt .seg button, .pall + .seg button, main > .seg button { min-height: 44px; }
+  .pcount { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 6px; } .pcount b { font-size: 34px; line-height: 1; font-weight: 700; } .pcount .pp, .pcount .btn { margin-left: auto; align-self: center; }
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-top: 10px; }
+  .pcard { background: var(--s1); border-radius: var(--rad); overflow: hidden; animation: pin .25s ease-out; }
+  @keyframes pin { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { .pcard { animation: none; } }
+  .pstrip { display: flex; height: 150px; } .pstrip.big { height: 190px; border-radius: var(--rad); overflow: hidden; }
+  .psw { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 2px; padding: 10px 8px; text-align: left; font-size: 12px; line-height: 1.2; position: relative; overflow-wrap: anywhere; }
+  .psw b { font-weight: 600; } .psw small { font-size: 11px; opacity: .85; }
+  .psw em { position: absolute; top: 8px; left: 8px; font-style: normal; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .pown { display: flex; min-height: 50px; border-bottom: 1px solid var(--hair); }
+  .pown > div { min-width: 0; display: flex; align-items: center; gap: 4px; padding: 6px; flex-wrap: wrap; }
+  .pown img { width: 36px; height: 36px; object-fit: contain; background: var(--tile); border-radius: 8px; }
+  .pown small { font-size: 11px; color: var(--muted); } .pown button { min-height: 36px; padding: 0 8px; font-size: 12px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--hair); }
+  .pfoot { padding: 10px 12px 12px; display: grid; gap: 4px; } .pfoot p { margin: 0; font-size: 13px; color: var(--muted); } .pfoot p.bad, .pdet p.bad { color: var(--bad); }
+  .pfoot .prow2 { margin-top: 6px; }
+  .ppager { display: flex; justify-content: space-between; align-items: center; margin: 18px 0; }
+  .pall { margin: 22px 0; } .pall summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+  .pbook { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; } .pbook button { height: 44px; border-radius: 8px; }
+  .pdet { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: center; } .pdet p { margin: 0 0 8px; font-size: 13px; }
+  .pfig { width: 100%; height: auto; color: var(--ink); }
+  .pdrow { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--hair); }
+  .pdrow > i { width: 44px; height: 44px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+  .pdrow > div { display: grid; gap: 2px; justify-items: start; } .pdrow span, .pdrow small { font-size: 12px; color: var(--muted); }
+  .pthumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; } .pthumbs img { width: 48px; height: 48px; object-fit: contain; background: var(--tile); border-radius: 10px; }
+  .ppieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
+  .ppieces button { display: grid; gap: 4px; justify-items: start; text-align: left; font-size: 12px; } .ppieces img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; background: var(--tile); border-radius: 12px; }
+  .pphoto { position: relative; } .pcanvas { display: block; max-width: 100%; max-height: 55vh; border-radius: 12px; cursor: crosshair; touch-action: manipulation; }
+  .pcmp { display: grid; gap: 10px; } .pcmp > div { display: grid; gap: 4px; align-content: start; font-size: 12px; } .pcmp small { color: var(--muted); }
+  .pstack { display: flex; flex-direction: column; height: 220px; border-radius: 12px; overflow: hidden; } .pstack i { min-height: 0; }
+  .pimg { width: 100%; border-radius: 12px; }
+  .pfile { position: relative; overflow: hidden; } .pfile input { position: absolute; inset: 0; opacity: 0; font-size: 0; }

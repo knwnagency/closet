@@ -45,7 +45,8 @@ import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TAS
 import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, warmth } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
-const VERSION = '2026.12.20 · v6.46'; // shown on Me, so you can tell the phone has the latest
+import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
+const VERSION = '2026.12.20 · v6.47'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -2472,6 +2473,7 @@ function meView() {
     <div class="tiles">${[['data-go="closet"', 'Pieces', items.length, 'add your first piece'], ['data-favs', 'Favorites', S.saved.length, 'save a look you like'], ['data-go="outfits" data-tabto="cal"', 'Days logged', S.log.length, "log today's fit"],
       ['data-go="progress"', 'Streak &amp; badges', st.cur, 'start one today'], ['data-go="list" data-listtab="mine"', 'Wishlist', S.wish.filter(w => !w.got).length, 'add a piece you want'], ['data-go="inspo"', 'Inspo', S.inspo.length, 'add a pic you like']]
       .map(([a, l, n, hint]) => `<button ${a} class="${n ? '' : 'zero'}"><span class="mono">${l} ›</span>${n ? `<b>${n}</b>` : `<em>${hint}</em>`}</button>`).join('')}
+      <button data-go="pals" class="wide row"><span class="mono">Color palettes</span><em>${(n => n ? `${n} saved ›` : 'match a color ›')((S.profile?.palSaved ?? []).length)}</em></button>
       <button data-action="rareall" class="wide row"><span class="mono">Never suggested by Today</span><em>${S.rare ? (S.rare.n ? `${S.rare.n} pieces ›` : 'none ›') : 'see which ›'}</em></button></div>
     ${(() => { const since = dayKey(new Date(Date.now() - 30 * 864e5)), opened = (p.opens ?? []).filter(d => d >= since).length, fromToday = S.log.filter(l => l.src === 'today' && l.day >= since).length;
       return ''; })()}
@@ -2633,8 +2635,264 @@ let upTick = null;
 const upLoop = () => { if (upTick) return; upTick = setInterval(() => { if (!S.pending.length) { clearInterval(upTick); upTick = null; return; } const u = upNow(), q = x => document.querySelector(x);
   const bar = q('.upbar'); if (bar) { bar.firstElementChild.style.width = `${(u.p * 100).toFixed(1)}%`; bar.setAttribute('aria-valuenow', Math.round(u.p * 100)); q('.upcount').textContent = `Adding ${u.at} of ${u.n}`; q('.upleft').textContent = u.left; q('.upstep').textContent = u.step; q('.uppct').textContent = `${Math.round(u.p * 100)}%`; }
   const pill = q('#uppill'); if (pill) { pill.style.setProperty('--p', `${(u.p * 100).toFixed(1)}%`); pill.textContent = `Adding ${u.at} of ${u.n} · ${Math.round(u.p * 100)}%`; } }, 200); };
-const VIEWS = { today: todayView, closet: closetView, outfits: outfitsView, build: buildView, inspo: inspoView, list: listView, me: meView, progress: progressView };
-const NAV_OF = { progress: 'me', list: 'me', inspo: 'me' };
+// ---------- v6.47 Palettes: Sanzo Wada's 348 palettes, matched to your colors and your closet ----------
+// What's on screen (your colors, filters) stays on this device. Saved palettes, tags and notes live in the profile, so they sync.
+const PAL_UI = { anchors: [{ hex: '#5d5f3d', off: [], on: [], label: 'olive camo' }], act: 0, thr: 12, size: 0, tone: '', wild: true, mine: false, prop: true, q: '', tag: '', show: 40 };
+S.pal = (() => { try { const v = JSON.parse(localStorage.palui ?? 'null'); return v?.anchors?.length && v.anchors.every(a => /^#[0-9a-f]{6}$/.test(a.hex)) ? { ...PAL_UI, ...v, act: Math.min(v.act | 0, v.anchors.length - 1) } : structuredClone(PAL_UI); } catch { return structuredClone(PAL_UI); } })();
+Object.assign(S, { palTab: 'match', palBook: 2, palPage: 0, palCmp: [] });
+const palKeep = () => { try { localStorage.palui = JSON.stringify(S.pal); } catch {} };
+const palSaved = () => S.profile?.palSaved ?? [];
+const palMeta = n => ({ tags: [], note: '', ...(S.profile?.palMeta?.[n] ?? {}) });
+const palProf = async patch => { S.profile = { k: 'me', ...S.profile, ...patch }; await put('profile', S.profile); };
+// Every change here can be taken back from the toast: snapshot first, then call the returned function once the change is made.
+const palUndo = msg => { const was = JSON.stringify({ ui: S.pal, saved: palSaved(), meta: S.profile?.palMeta ?? {} });
+  return () => toast(msg, { label: 'Undo', fn: async () => { const w = JSON.parse(was); S.pal = w.ui; palKeep(); await palProf({ palSaved: w.saved, palMeta: w.meta }); render(); } }); };
+const palSeason = () => colorsOn() ? mySeason() : null;
+const palItems = () => S.items.filter(i => !i.stored);
+const palName = a => a.label ?? colorName(a.hex);
+const palInk = hex => toLab(hex)[0] > 58 ? '#141414' : '#fff';
+// A color that came from a piece keeps that piece's spot in the fit (a camo jacket stays the jacket)
+const palRole = k => { const p = byId(S.pal.anchors[k]?.from); return p ? ROLE_OF_CAT[p.cat] ?? 'jacket' : 'jacket'; };
+function palList() {
+  const u = S.pal, key = JSON.stringify([u.anchors, u.thr, u.size, u.tone, u.wild, u.mine, palSeason()?.label, S.items.length, closetVer]);
+  if (palList.key !== key) { palList.key = key; palList.v = wadaMatch(u.anchors, { thr: u.thr, size: +u.size, tone: u.tone, wild: u.wild, items: palItems(), season: palSeason(), mine: u.mine, roleOf: palRole }); }
+  const q = u.q.trim().toLowerCase();
+  return q ? palList.v.filter(c => c.cols.some(i => `${WADA[i][0]} ${clothName(WADA[i][1])}`.toLowerCase().includes(q))) : palList.v;
+}
+const palOne = n => { const u = S.pal, items = palItems(); return wadaCard(n, u.anchors.map(a => wadaSel(a, u.thr)), i => ownFor(WADA[i][1], items, u.thr, u.wild), { roleOf: palRole, season: palSeason() }); };
+const palHue = i => { const [L, a, b] = toLab(WADA[i][1]); return Math.hypot(a, b) < 12 ? 500 - L : (Math.atan2(b, a) * 180 / Math.PI + 390) % 360; };
+const palSeasonLine = c => c.season ? `${mySeason().label}: ${c.season.good} of your colors${c.season.bad ? `, ${c.season.bad} to keep away from your face` : ''}` : '';
+
+function palCard(c, { cmp = false } = {}) {
+  const on = palSaved().includes(String(c.n)), w = S.pal.prop ? PROPS[c.cols.length] : null, fl = j => `flex:${w ? w[j] : 1}`;
+  const sw = c.order.map((i, j) => { const [name, hex] = WADA[i], h = c.hit.get(i);
+    return `<button class="psw${h ? ' m' : ''}" data-pal="copy" data-hex="${hex}" style="background:${hex};color:${palInk(hex)};${fl(j)}" aria-label="${esc(name)} ${hex}${h ? `, ${matchWord(h.d)} match to your color` : ''}. Copy">${h ? `<em>${matchWord(h.d)}</em>` : ''}<b>${esc(name)}</b><small>≈ ${clothName(hex)} · ${c.roles[i]}</small></button>`; }).join('');
+  const own = c.order.map((i, j) => { const ps = c.pieces[i];
+    return `<div style="${fl(j)}">${ps.length ? ps.slice(0, 2).map(p => `<img src="${src(p)}" alt="${esc(p.name)}">`).join('') + (ps.length > 2 ? `<small>+${ps.length - 2}</small>` : '')
+      : c.hit.has(i) ? '<small>yours</small>' : `<button data-pal="buy" data-n="${c.n}" data-i="${i}" aria-label="Add a ${clothName(WADA[i][1])} piece to your wishlist">+ list</button>`}</div>`; }).join('');
+  const n = S.pal.anchors.length, bits = [`no. ${c.n}`, `book p. ${wadaPage(c.n)}`, n > 1 && c.hits ? `fits ${c.hits} of your ${n} colors` : '', c.tone, c.missing.length ? `missing ${c.missing.length}` : 'you own every color'];
+  return `<article class="pcard"><div class="pstrip">${sw}</div><div class="pown">${own}</div>
+    <div class="pfoot"><p>${bits.filter(Boolean).join(' · ')}</p>${c.season ? `<p class="${c.season.bad ? 'bad' : ''}">${palSeasonLine(c)}</p>` : ''}
+    <div class="prow2">${cmp ? `<button class="pp${S.palCmp.includes(c.n) ? ' on' : ''}" data-pal="cmp" data-n="${c.n}" aria-pressed="${S.palCmp.includes(c.n)}">compare</button>` : ''}<button class="pp${on ? ' on' : ''}" data-pal="save" data-n="${c.n}" aria-pressed="${on}">${on ? 'saved' : 'save'}</button><button class="pp" data-pal="open" data-n="${c.n}">more</button></div></div></article>`;
+}
+
+function palsView() {
+  const saved = palSaved().length, top = head('wada · 348 palettes', 'Palettes') + subnav('palTab', [['match', 'Match'], ['saved', `Saved${saved ? ` (${saved})` : ''}`], ['book', 'The book']]);
+  if (S.palTab === 'saved') return top + palSavedView();
+  if (S.palTab === 'book') return top + palBookView();
+  const u = S.pal, a = u.anchors[u.act], sel = wadaSel(a, u.thr), near = wadaNear(a.hex), list = palList(), seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${String(u[k]) === String(v) ? 'on' : ''}" data-pal="set" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const flag = (f, l) => `<button class="pp${u[f] ? ' on' : ''}" data-pal="flag" data-f="${f}" aria-pressed="${!!u[f]}">${l}</button>`;
+  return top + `<p class="sub">Pick the color of something you own. Every palette in Sanzo Wada's <i>A Dictionary of Color Combinations</i> that wears it shows below, with your pieces for each color.</p>
+  <section class="ppick">
+    <div class="mono">your colors</div>
+    <div class="pchips">${u.anchors.map((x, k) => `<span class="pchip${k === u.act ? ' on' : ''}"><button data-pal="act" data-k="${k}" aria-label="Change ${esc(palName(x))}"><i style="background:${x.hex}"></i>${esc(palName(x))}</button>${u.anchors.length > 1 ? `<button class="px" data-pal="rm" data-k="${k}" aria-label="Remove ${esc(palName(x))}">${ic('close')}</button>` : ''}</span>`).join('')}${u.anchors.length < 4 ? '<button class="pp" data-pal="add">+ add a color</button>' : ''}</div>
+    <div class="mono">set ${u.anchors.length > 1 ? `color ${u.act + 1}` : 'your color'}</div>
+    <div class="prow2"><button class="btn sm" data-pal="piece">from my closet</button><label class="btn ghost sm pfile">from a photo<input type="file" accept="image/*" data-palfile></label>
+      <label class="pexact"><input type="color" data-palhex value="${a.hex}" aria-label="Pick an exact color"><input class="phex" data-palhex value="${a.hex}" maxlength="7" autocomplete="off" spellcheck="false" aria-label="Hex code"></label></div>
+    <div class="ppre">${PAL_PRESETS.map(([n, h]) => `<button data-pal="hex" data-hex="${h}" data-l="${n}"><i style="background:${h}"></i>${n}</button>`).join('')}</div>
+    <div class="mono">camo prints, all their colors at once</div>
+    <div class="ppre">${Object.entries(CAMOS).map(([n, cs]) => `<button data-pal="camo" data-c="${n}"><span class="pdots">${cs.map(h => `<i style="background:${h}"></i>`).join('')}</span>${n}</button>`).join('')}</div>
+    <p class="sub">Presets are approximate. A daylight photo of the real piece matches best.</p>
+  </section>
+  <section><div class="mono">closest in the book to ${esc(palName(a))}</div>
+    <div class="pnear">${near.slice(0, Math.max(12, sel.size + 4)).map(({ i, d }) => `<button data-pal="tog" data-i="${i}" aria-pressed="${sel.has(i)}"><i style="background:${WADA[i][1]}"></i>${esc(WADA[i][0])}<small>${matchWord(d)}</small></button>`).join('')}</div>
+    <label class="prange"><span>how close counts</span><span class="sub">strict</span><input type="range" min="4" max="26" step="1" value="${u.thr}" data-palthr aria-label="How close counts as a match"><span class="sub">loose</span></label></section>
+  <section class="pfilt">${seg('size', [[0, 'all'], [2, '2 colors'], [3, '3'], [4, '4']])}${seg('tone', [['', 'any look'], ['tonal', 'tonal'], ['contrast', 'contrast']])}
+    <div class="prow2">${flag('wild', 'neutrals go with anything')}${palSeason() ? flag('mine', `${mySeason().label.toLowerCase()} first`) : ''}${flag('prop', 'outfit proportions')}</div>
+    <input class="pfind" type="search" data-palq value="${esc(u.q)}" placeholder="search a color, like rust or olive" aria-label="Search palettes by color name"></section>
+  <div class="pcount"><b>${list.length}</b><span>${list.length === 1 ? 'palette fits' : 'palettes fit'}</span>${list.length ? '<button class="pp" data-pal="surprise">surprise me</button>' : ''}</div>
+  ${list.length ? `<p class="sub">Your color comes first and biggest. Under each color: your pieces in it, or + list to put one on your wishlist. Tap a color to copy its hex.</p>
+  <div class="pgrid">${list.slice(0, u.show).map(c => palCard(c)).join('')}</div>${list.length > u.show ? `<button class="btn ghost wide" data-pal="more">show ${Math.min(40, list.length - u.show)} more</button>` : ''}`
+  : `<div class="empty"><h2>No palettes yet</h2><p>Slide how close counts toward loose, turn on more colors above, or clear the search.</p></div>`}`;
+}
+
+function palSavedView() {
+  const ns = palSaved().map(Number).filter(n => WADA_PALS[n]), tags = [...new Set(ns.flatMap(n => palMeta(n).tags))].sort(), t = tags.includes(S.pal.tag) ? S.pal.tag : '';
+  if (!ns.length) return `<div class="empty"><h2>Nothing saved yet</h2><p>Tap save on a palette you like. Saved palettes come with you to your other devices when you sync.</p><button class="btn" data-sub="palTab:match">Find palettes</button></div>`;
+  const shown = ns.filter(n => !t || palMeta(n).tags.includes(t)).reverse();
+  return `${tags.length ? `<div class="pchips">${['', ...tags].map(x => `<button class="pp${t === x ? ' on' : ''}" data-pal="tag" data-t="${esc(x)}">${x ? esc(x) : 'all'}</button>`).join('')}</div>` : ''}
+    <div class="pcount"><b>${shown.length}</b><span>saved</span><button class="btn sm" data-pal="compare" ${S.palCmp.length < 2 ? 'disabled' : ''}>compare${S.palCmp.length ? ` ${S.palCmp.length}` : ''}</button></div>
+    <p class="sub">Tick compare on two or three to see them side by side. Tags and notes are under more.</p>
+    <div class="pgrid">${shown.map(n => palCard(palOne(n), { cmp: true })).join('')}</div>`;
+}
+
+function palBookView() {
+  const sz = +S.palBook, ns = WADA_NUMS.filter(n => WADA_PALS[n].length === sz), per = 20, pages = Math.ceil(ns.length / per), pg = Math.max(0, Math.min(S.palPage, pages - 1));
+  return `<div class="seg">${[2, 3, 4].map(v => `<button class="${sz === v ? 'on' : ''}" data-pal="book" data-v="${v}">${v} colors</button>`).join('')}</div>
+    <p class="sub">The book in its own order: ${ns.length} palettes of ${sz} colors.</p>
+    <div class="pgrid">${ns.slice(pg * per, pg * per + per).map(n => palCard(palOne(n))).join('')}</div>
+    <div class="ppager"><button class="btn ghost sm" data-pal="page" data-v="${pg - 1}" ${pg ? '' : 'disabled'}>previous</button><span>${pg + 1} of ${pages}</span><button class="btn ghost sm" data-pal="page" data-v="${pg + 1}" ${pg < pages - 1 ? '' : 'disabled'}>next</button></div>
+    <details class="pall"><summary>All 159 colors in the book</summary><p class="sub">Tap one to use it as your color.</p>
+    <div class="pbook">${[...WADA.keys()].sort((x, y) => palHue(x) - palHue(y)).map(i => `<button data-pal="usecolor" data-i="${i}" style="background:${WADA[i][1]}" aria-label="${esc(WADA[i][0])}"></button>`).join('')}</div></details>`;
+}
+
+// A flat-lay sketch of the fit in the palette's colors. A spot the palette doesn't fill stays a dashed outline.
+function palFig(c) {
+  const col = r => { const i = c.cols.find(x => c.roles[x] === r); return i == null ? null : WADA[i][1]; };
+  const f = (r, d) => { const h = col(r); return `<path d="${d}" fill="${h ?? 'none'}" stroke="${h ? 'rgb(0 0 0 / .2)' : 'currentColor'}" stroke-opacity="${h ? 1 : 0.35}" stroke-width="1.2"${h ? '' : ' stroke-dasharray="3 3"'}/>`; };
+  const outer = col('jacket') ? 'jacket' : col('flannel') ? 'flannel' : null;
+  return `<svg class="pfig" viewBox="0 0 200 300" role="img" aria-label="The fit in these colors">
+    ${f('cap', 'M74 36c0-17 12-27 26-27s26 10 26 27zM126 30h20v6h-20z')}
+    ${f(outer ?? 'tee', 'M66 50l-34 14-16 72 22 5 14-44v101h96V97l14 44 22-5-16-72-34-14-10 10H76z')}
+    ${outer === 'jacket' && col('flannel') ? f('flannel', 'M80 60h40v136H80z') : ''}${outer ? f('tee', 'M90 58h20v138H90z') : ''}
+    ${f('pants', 'M52 202h96l-4 82h-38l-6-58-6 58H56z')}${f('shoes', 'M46 284h42v12H38zM112 284h42l8 12h-50z')}</svg>`;
+}
+
+function openPal(n) {
+  const c = palOne(n), on = palSaved().includes(String(n)), m = palMeta(n), w = PROPS[c.cols.length], items = palItems();
+  const rows = c.order.map(i => { const [name, hex, , cmyk] = WADA[i], ps = c.pieces[i], h = c.hit.get(i);
+    return `<div class="pdrow"><i style="background:${hex}"></i><div><b>${esc(name)}</b><span>≈ ${clothName(hex)} · ${c.roles[i]}${h ? ` · ${matchWord(h.d)} match to your color` : ''}</span><small>${hex} · cmyk ${cmyk.join(' ')}</small>
+      ${ps.length ? `<div class="pthumbs">${ps.slice(0, 6).map(p => `<button data-open="${p.id}" aria-label="${esc(p.name)}"><img src="${src(p)}" alt=""></button>`).join('')}</div>`
+      : h ? '' : `<button class="pp" data-pal="buy" data-n="${n}" data-i="${i}">add ${esc(stapleFor(hex, items, c.roles[i]).name.toLowerCase())} to wishlist</button>`}</div></div>`; }).join('');
+  const sugg = ['fall fits', 'with camo jacket', 'need to buy'].filter(x => !m.tags.includes(x));
+  showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">no. ${n} · book p. ${wadaPage(n)}</div><h2>${c.cols.length}-color palette</h2></div>${closeBtn}</div>
+    <div class="pstrip big">${c.order.map((i, j) => `<button class="psw${c.hit.has(i) ? ' m' : ''}" data-pal="copy" data-hex="${WADA[i][1]}" style="background:${WADA[i][1]};color:${palInk(WADA[i][1])};flex:${S.pal.prop ? w[j] : 1}" aria-label="Copy ${WADA[i][1]}">${c.hit.has(i) ? `<em>${matchWord(c.hit.get(i).d)}</em>` : ''}<b>${esc(WADA[i][0])}</b></button>`).join('')}</div>
+    <div class="pdet">${palFig(c)}<div><p>${c.tone === 'tonal' ? 'Tonal: close in lightness and hue, a calm look.' : 'Contrast: a light and dark split or a pop color.'}</p>
+      ${c.season ? `<p class="${c.season.bad ? 'bad' : ''}">${palSeasonLine(c)}.</p>` : ''}
+      <p>${c.missing.length ? `You're missing ${c.missing.length} of ${c.cols.length} colors. Neutrals are listed first, they're the easiest to buy.` : 'You own a piece in every color. Wear it today.'}</p></div></div>
+    ${rows}
+    ${on ? `<div class="mono">tags</div><div class="pchips">${m.tags.map(t => `<button class="pp on" data-pal="untag" data-n="${n}" data-t="${esc(t)}" aria-label="Remove tag ${esc(t)}">${esc(t)} ×</button>`).join('')}${sugg.map(t => `<button class="pp" data-pal="addtag" data-n="${n}" data-t="${t}">+ ${t}</button>`).join('')}</div>
+      <input class="pfind" data-paltag="${n}" placeholder="your own tag, then return" aria-label="Add a tag" enterkeyhint="done">
+      <label class="pnote"><span class="mono">note</span><textarea data-palnote="${n}" rows="2" placeholder="like: with the camo jacket and white sneakers">${esc(m.note)}</textarea></label>` : ''}
+    <div class="prow2"><button class="btn sm" data-pal="save" data-n="${n}">${on ? 'saved ✓' : 'save'}</button><button class="btn ghost sm" data-pal="copyall" data-n="${n}">copy hex</button><button class="btn ghost sm" data-pal="link" data-n="${n}">copy link</button><button class="btn ghost sm" data-pal="image" data-n="${n}">save image</button></div></div>`);
+  openPal.n = n;
+}
+
+function palCompare() {
+  const cs = S.palCmp.filter(n => WADA_PALS[n]).map(palOne);
+  showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">side by side</div><h2>Compare</h2></div>${closeBtn}</div>
+    <div class="pcmp" style="grid-template-columns:repeat(${cs.length},minmax(0,1fr))">${cs.map(c => `<div><div class="pstack">${c.order.map((i, j) => `<i style="background:${WADA[i][1]};flex:${S.pal.prop ? PROPS[c.cols.length][j] : 1}"></i>`).join('')}</div>
+      <b>no. ${c.n}</b><small>${c.order.map(i => esc(WADA[i][0])).join(', ')}</small><small>${c.tone} · ${c.missing.length ? `missing ${c.missing.length}` : 'you own all'}</small>${c.season ? `<small>${c.season.bad ? `${c.season.bad} to keep from your face` : `${c.season.good} of your colors`}</small>` : ''}
+      <button class="pp" data-pal="open" data-n="${c.n}">more</button></div>`).join('')}</div></div>`);
+}
+
+async function palImage(n) {
+  const c = palOne(n), w = PROPS[c.cols.length], cv = document.createElement('canvas'), x = cv.getContext('2d'), font = (s, b = '') => `${b} ${s}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  cv.width = 1080; cv.height = 1350; x.fillStyle = '#faf8f5'; x.fillRect(0, 0, 1080, 1350);
+  let y = 80; c.order.forEach((i, j) => { const h = 1000 * w[j] / 100, [name, hex] = WADA[i]; x.fillStyle = hex; x.fillRect(80, y, 920, h); x.fillStyle = palInk(hex);
+    x.font = font(40, 600); x.fillText(name, 116, y + h - 62); x.font = font(28); x.fillText(`${hex} · ${c.roles[i]}`, 116, y + h - 24); y += h; });
+  x.fillStyle = '#1a1917'; x.font = font(36, 600); x.fillText(`Wada no. ${n} · book p. ${wadaPage(n)}`, 80, 1170); x.fillStyle = '#6e6a63'; x.font = font(28); x.fillText('A Dictionary of Color Combinations', 80, 1216);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], `wada-palette-${n}.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">no. ${n}</div><h2>Save image</h2></div>${closeBtn}</div><img class="pimg" src="${URL.createObjectURL(blob)}" alt="Palette ${n}"><p class="sub">Press and hold the image to save it to Photos.</p></div>`);
+}
+
+function palPieceSheet() {
+  const ps = palItems().filter(p => CATS.includes(p.cat)).sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat) || String(a.name).localeCompare(b.name));
+  showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">from my closet</div><h2>Pick a piece</h2></div>${closeBtn}</div>
+    <p class="sub">All its colors become your colors, so a camo piece brings its olive, brown and tan.</p>
+    <input class="pfind pfindp" type="search" placeholder="search name or color" aria-label="Search your pieces">
+    <div class="ppieces">${ps.length ? ps.map(p => `<button data-pal="usepiece" data-id="${p.id}" data-s="${esc(`${p.name} ${p.kind ?? ''} ${colorName(p.color)} ${p.pattern ?? ''}`.toLowerCase())}"><img src="${src(p)}" alt=""><span>${esc(p.name)}</span><span class="pdots">${pieceColors(p).map(h => `<i style="background:${h}"></i>`).join('')}</span></button>`).join('') : '<p class="sub">Add clothes first with the + button.</p>'}</div></div>`);
+}
+
+// From a photo: tap a spot (it averages a small patch), fix the lighting by tapping something white or grey, or pull every main color.
+const PAL_MSG = { pick: 'Tap the spot on your clothes. It averages a small patch, so camo reads as its main tone.', wb: 'Tap something white or grey in the photo, like a wall or a sock. Every color gets corrected for the light.' };
+async function palPhoto(file) {
+  const img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(file); }).catch(() => null);
+  if (!img) return toast("Couldn't open that photo");
+  const k = Math.min(1, 1000 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  cv.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(img.src);
+  cv.className = 'pcanvas'; cv.onpointerdown = palTap; palPhoto.cv = cv; palPhoto.mode = 'pick'; palPhotoSheet();
+}
+function palPhotoSheet() {
+  showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">from a photo</div><h2>Tap your clothes</h2></div>${closeBtn}</div>
+    <div class="seg">${[['pick', 'tap a color'], ['wb', 'fix lighting']].map(([v, l]) => `<button class="${palPhoto.mode === v ? 'on' : ''}" data-pal="pmode" data-v="${v}">${l}</button>`).join('')}</div>
+    <p class="sub">${PAL_MSG[palPhoto.mode]}</p><div class="pphoto"></div>
+    <div class="prow2"><button class="btn ghost sm" data-pal="pall">pull all its colors</button><button class="btn sm" data-action="close">done</button></div>
+    <div class="mono">your colors</div><div class="pchips" id="pnow"></div></div>`);
+  sheet.querySelector('.pphoto').append(palPhoto.cv); palNow();
+}
+const palNow = () => { const el = document.getElementById('pnow'); if (el) el.innerHTML = S.pal.anchors.map((x, k) => `<span class="pchip${k === S.pal.act ? ' on' : ''}"><button data-pal="act" data-k="${k}" data-stay="1"><i style="background:${x.hex}"></i>${esc(palName(x))}</button></span>`).join(''); };
+function palTap(e) {
+  const cv = palPhoto.cv, r = cv.getBoundingClientRect(), s = cv.width / r.width, x = Math.round((e.clientX - r.left) * s), y = Math.round((e.clientY - r.top) * s), R = Math.max(4, Math.round(cv.width / 80));
+  const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), w = Math.min(cv.width, x + R) - x0, h = Math.min(cv.height, y + R) - y0; if (w < 1 || h < 1) return;
+  const ctx = cv.getContext('2d', { willReadFrequently: true }), px = ctx.getImageData(x0, y0, w, h).data, t = [0, 0, 0];
+  for (let j = 0; j < px.length; j += 4) for (let c = 0; c < 3; c++) t[c] += px[j + c];
+  const avg = t.map(v => v / (px.length / 4));
+  if (palPhoto.mode === 'wb') { const g = wbGains(avg), all = ctx.getImageData(0, 0, cv.width, cv.height), d = all.data;
+    for (let j = 0; j < d.length; j += 4) for (let c = 0; c < 3; c++) d[j + c] = Math.min(255, d[j + c] * g[c]);
+    ctx.putImageData(all, 0, 0); palPhoto.mode = 'pick'; palPhotoSheet(); return toast('Lighting fixed. Now tap your clothes'); }
+  const hex = '#' + avg.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  Object.assign(S.pal.anchors[S.pal.act], { hex, off: [], on: [], label: null, from: null }); S.pal.show = 40; palKeep(); palNow();
+}
+function palPullAll() {
+  const cv = palPhoto.cv, W = cv.width, H = cv.height, d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, px = [], edge = [], at = (x, y) => { const j = (y * W + x) * 4; return [d[j], d[j + 1], d[j + 2]]; };
+  // the middle of the photo, where the clothes usually are, every 3rd pixel; the outer edge tells us the background (a wall, a bed) to leave out
+  for (let y = Math.round(H * .15); y < H * .85; y += 3) for (let x = Math.round(W * .15); x < W * .85; x += 3) px.push(at(x, y));
+  for (let k = 0; k < W; k += 3) edge.push(at(k, 1), at(k, H - 2)); for (let k = 0; k < H; k += 3) edge.push(at(1, k), at(W - 2, k));
+  const bg = extractPalette(edge, 3, 0.3)[0]?.hex, hs = mainColors(extractPalette(px, 6, 0.06).filter(c => !bg || dE(c.hex, bg) > 10), 4); if (!hs.length) return toast('No clear colors in that photo');
+  const done = palUndo(`Found ${hs.length} colors`); S.pal.anchors = hs.map(hex => ({ hex, off: [], on: [], label: null })); S.pal.act = 0; S.pal.show = 40; palKeep(); palNow(); done();
+}
+const palSetHex = (hex, label = null) => { hex = String(hex).trim().toLowerCase(); if (!hex.startsWith('#')) hex = '#' + hex; if (!/^#[0-9a-f]{6}$/.test(hex)) return toast('Use a hex code like #5d5f3d');
+  Object.assign(S.pal.anchors[S.pal.act], { hex, off: [], on: [], label, from: null }); S.pal.show = 40; palKeep(); render(); };
+async function palWish(n, i) {
+  const c = palOne(n), g = stapleFor(WADA[i][1], palItems(), c.roles[i]);
+  if (S.wish.some(w => w.id === g.id && !w.got)) return toast(`${g.name} is already on your wishlist`);
+  const w = { id: g.id, name: g.name, cat: g.cat, color: g.color, kind: g.kind, fit: 1, got: false, at: Date.now(), note: `for Wada palette no. ${n}` };
+  await put('wish', w); S.wish.push(w); toast(`${g.name} added to your wishlist`, { label: 'Undo', fn: async () => { await del('wish', w.id); S.wish = S.wish.filter(x => x !== w); render(); } });
+}
+const palCopy = t => navigator.clipboard?.writeText(t).then(() => toast(`Copied ${t}`), () => toast(t)) ?? toast(t);
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-pal]'); if (!t) return;
+  const d = t.dataset, u = S.pal, a = u.anchors[u.act], n = +d.n;
+  switch (d.pal) {
+    case 'act': u.act = +d.k; palKeep(); return d.stay ? palNow() : render();
+    case 'rm': { const done = palUndo(`Removed ${palName(u.anchors[+d.k])}`); u.anchors.splice(+d.k, 1); u.act = Math.min(u.act, u.anchors.length - 1); palKeep(); render(); return done(); }
+    case 'add': u.anchors.push({ ...a, off: [], on: [], from: null }); u.act = u.anchors.length - 1; palKeep(); render(); return toast('Now set the new color');
+    case 'hex': return palSetHex(d.hex, d.l);
+    case 'camo': { const done = palUndo(`Loaded ${d.c} camo`); u.anchors = CAMOS[d.c].map((hex, j) => ({ hex, off: [], on: [], label: `${d.c} ${j + 1}` })); u.act = 0; u.show = 40; palKeep(); render(); return done(); }
+    case 'usecolor': S.palTab = 'match'; palSetHex(WADA[+d.i][1], WADA[+d.i][0].toLowerCase()); return scrollTo(0, 0);
+    case 'tog': { const i = +d.i, on = t.getAttribute('aria-pressed') === 'true', done = palUndo(`${on ? 'Turned off' : 'Turned on'} ${WADA[i][0]}`);
+      a.off = a.off.filter(x => x !== i); a.on = a.on.filter(x => x !== i); (on ? a.off : a.on).push(i); palKeep(); render(); return done(); }
+    case 'set': u[d.k] = d.k === 'size' ? +d.v : d.v; u.show = 40; palKeep(); return render();
+    case 'flag': u[d.f] = !u[d.f]; palKeep(); return render();
+    case 'more': u.show += 40; palKeep(); return render();
+    case 'surprise': { const l = palList(); return l.length && openPal(l[Math.floor(Math.random() * l.length)].n); }
+    case 'copy': return palCopy(d.hex);
+    case 'copyall': return palCopy(palOne(n).order.map(i => WADA[i][1]).join(' '));
+    case 'link': return palCopy(`${location.origin}${location.pathname}#palette-${n}`);
+    case 'image': return palImage(n).catch(() => toast("Couldn't make the image"));
+    case 'open': return openPal(n);
+    case 'save': { const s = palSaved(), on = s.includes(String(n)), done = palUndo(on ? `Unsaved no. ${n}` : `Saved no. ${n}`);
+      await palProf({ palSaved: on ? s.filter(x => x !== String(n)) : [...s, String(n)] }); if (on) S.palCmp = S.palCmp.filter(x => x !== n); if (sheet.open && openPal.n === n) openPal(n); else render(); return done(); }
+    case 'cmp': S.palCmp = S.palCmp.includes(n) ? S.palCmp.filter(x => x !== n) : [...S.palCmp, n].slice(-3); return render();
+    case 'compare': return palCompare();
+    case 'tag': u.tag = d.t; palKeep(); return render();
+    case 'addtag': case 'untag': { const m = palMeta(n), tags = d.pal === 'addtag' ? [...new Set([...m.tags, d.t])] : m.tags.filter(x => x !== d.t);
+      await palProf({ palMeta: { ...(S.profile?.palMeta ?? {}), [n]: { ...m, tags } } }); return openPal(n); }
+    case 'book': S.palBook = +d.v; S.palPage = 0; return render();
+    case 'page': S.palPage = +d.v; render(); return scrollTo(0, 0);
+    case 'buy': return palWish(n, +d.i);
+    case 'piece': return palPieceSheet();
+    case 'usepiece': { const p = byId(d.id); if (!p) return; const done = palUndo(`Using the colors of ${p.name}`);
+      u.anchors = pieceColors(p).map((hex, j) => ({ hex, off: [], on: [], label: j ? `${colorName(hex)} in it` : p.name, from: p.id })); u.act = 0; u.show = 40; palKeep();
+      if (sheet.open) { sheet.onclose = null; sheet.close(); } S.view = 'pals'; S.palTab = 'match'; render(); scrollTo(0, 0); return done(); }
+    case 'pmode': palPhoto.mode = d.v; return palPhotoSheet();
+    case 'pall': return palPullAll();
+  }
+});
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.matches('[data-palfile]')) { const f = t.files?.[0]; t.value = ''; if (f) palPhoto(f); }
+  else if (t.matches('[data-palthr]')) { S.pal.thr = +t.value; S.pal.show = 40; palKeep(); render(); }
+  else if (t.matches('[data-palhex]')) palSetHex(t.value);
+  else if (t.matches('[data-paltag]')) { const v = t.value.trim().toLowerCase().slice(0, 30), n = +t.dataset.paltag, m = palMeta(n); if (!v) return;
+    await palProf({ palMeta: { ...(S.profile?.palMeta ?? {}), [n]: { ...m, tags: [...new Set([...m.tags, v])] } } }); openPal(n); }
+  else if (t.matches('[data-palnote]')) { const n = +t.dataset.palnote; await palProf({ palMeta: { ...(S.profile?.palMeta ?? {}), [n]: { ...palMeta(n), note: t.value.slice(0, 500) } } }); toast('Note saved'); }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.matches('[data-palq]')) { S.pal.q = t.value; S.pal.show = 40; palKeep(); clearTimeout(palList.t);
+    palList.t = setTimeout(() => { render(); const f = document.querySelector('[data-palq]'); f?.focus(); f?.setSelectionRange(f.value.length, f.value.length); }, 300); }
+  else if (t.matches('.pfindp')) { const q = t.value.trim().toLowerCase(); sheet.querySelectorAll('.ppieces [data-s]').forEach(b => { b.hidden = !!q && !b.dataset.s.includes(q); }); }
+});
+// A palette link (#palette-146) opens it here
+const palHash = () => { const n = +(location.hash.match(/^#palette-(\d+)$/)?.[1] ?? 0); if (!WADA_PALS[n]) return; history.replaceState(null, '', location.pathname + location.search); S.view = 'pals'; render(); openPal(n); };
+addEventListener('hashchange', palHash);
+
+const VIEWS = { today: todayView, closet: closetView, outfits: outfitsView, build: buildView, inspo: inspoView, list: listView, me: meView, progress: progressView, pals: palsView };
+const NAV_OF = { progress: 'me', list: 'me', inspo: 'me', pals: 'me' };
 // Upload progress on every tab: "Adding 38 of 174" above the menu, tap to see it in the closet.
 function upPill() { let el = document.getElementById('uppill');
   if (!S.pending.length) { el?.remove(); return; }
@@ -2663,7 +2921,7 @@ function fitLook() { const b = document.querySelector('.dbtns'); if (!b || scrol
 if (+localStorage.lookh) document.documentElement.style.setProperty('--lookh', localStorage.lookh + 'px');
 addEventListener('resize', () => { if (S.view === 'today') requestAnimationFrame(fitLook); });
 function render() {
-  const app = document.getElementById('app'), scrollers = () => document.querySelectorAll('.strip, .colls, .chips, .deck, .occ, .shelf, .tbar.ctrl, .looks');
+  const app = document.getElementById('app'), scrollers = () => document.querySelectorAll('.strip, .colls, .chips, .deck, .occ, .shelf, .tbar.ctrl, .looks, .ppre');
   const keep = render.view === S.view ? [...scrollers()].map(e => e.scrollLeft) : []; // swapping in the builder keeps each strip where it was
   if (S.view === 'today' && render.view === 'today' && S.deck && render.deck === S.deck && Date.now() - lastSwipe < 1500) deckAtNow();
   let html; try { html = VIEWS[S.view](); } catch (err) { console.error(err); // a broken screen says why instead of silently not opening
@@ -2850,7 +3108,7 @@ function openSheet(id) {
       <p class="sub">${it.rate < 0 ? 'Saved for special occasions: at most one look at a time, unless you pick it yourself.' : it.rate > 0 ? 'Shows up in more looks, so you wear it more.' : 'Less keeps it for special occasions. More puts it in more looks.'}</p></div>
     <div class="pieceacts"><button type="button" class="btn full" data-made="${it.id}">See what you can make with this</button>
       <div class="row"><button type="button" class="btn ghost" data-pinday="${it.id}">${pinNow()?.id === it.id ? 'Not today' : 'Wear it today'}</button><button type="button" class="btn ghost" data-restday="${it.id}">${restingIds().has(it.id) ? 'Bring it back' : 'Rest it today'}</button><button type="button" class="btn ghost" data-buildwith="${it.id}">Build with it</button><button type="button" class="btn ghost" data-wheel="${it.id}">Match color</button></div>
-      <button type="button" class="btn ghost wide" data-rare="${it.id}">How often does it show up?</button>${['Tops', 'Layers', 'Bottoms', 'Shoes'].includes(it.cat) ? `<button type="button" class="btn ghost wide" data-drilladd="${it.id}">Compare it in the 3×3×3</button>` : ''}</div>
+      <button type="button" class="btn ghost wide" data-rare="${it.id}">How often does it show up?</button><button type="button" class="btn ghost wide" data-pal="usepiece" data-id="${it.id}">Color palettes for this</button>${['Tops', 'Layers', 'Bottoms', 'Shoes'].includes(it.cat) ? `<button type="button" class="btn ghost wide" data-drilladd="${it.id}">Compare it in the 3×3×3</button>` : ''}</div>
     <div id="made"></div>
     ${looksWith(it)}
     ${partOf(it)}
@@ -3288,7 +3546,7 @@ async function importBackup(file) {
     if (b.profile?.k === 'me' && typeof b.profile === 'object') { const set = o => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v != null)), newer = !S.profile || fresh || stamp(b.profile) > stamp(S.profile);
       const merged = { ...(newer ? { ...set(S.profile), ...set(b.profile) } : { ...set(b.profile), ...set(S.profile) }), k: 'me', done: true, lastBackup: S.profile?.lastBackup ?? b.profile.lastBackup };
       // v6.05: lists you build up (Pair check answers, notes, never-pairs, color nos, layer nos, skips, unlocks) are combined from both phones
-      for (const [k, cap] of [['pairs', 2000], ['notes', 200], ['never', 500], ['colorNo', 200], ['noStacks', 200], ['skips', 150], ['unlocked', 500], ['tagOk', 2000], ['layers', 300], ['taught', 3000], ['fits', 300]]) {
+      for (const [k, cap] of [['pairs', 2000], ['notes', 200], ['never', 500], ['colorNo', 200], ['noStacks', 200], ['skips', 150], ['unlocked', 500], ['tagOk', 2000], ['layers', 300], ['taught', 3000], ['fits', 300], ['palSaved', 500]]) {
         const a = arr(S.profile?.[k]), c = arr(b.profile[k]); if (!a.length && !c.length) continue; const seen = new Set();
         merged[k] = [...(newer ? a : c), ...(newer ? c : a)].filter(x => { const j = JSON.stringify(x); return !seen.has(j) && seen.add(j); }).sort((x, y) => (x?.at ?? 0) - (y?.at ?? 0)).slice(-cap); }
       if (JSON.stringify(merged) !== JSON.stringify({ ...S.profile, k: 'me', done: true, lastBackup: merged.lastBackup })) { await putQuiet('profile', merged); other++; } }
@@ -4239,6 +4497,7 @@ if (DBQ === 'demo') { document.body.insertAdjacentHTML('afterbegin', '<div class
   const names = new Set(S.items.map(i => i.name)), todo = DEMO.filter(([t, c]) => !names.has(`${c[0].toUpperCase() + c.slice(1)} ${t}`));
   if (todo.length) (async () => { for (const [t, c] of todo) await quickAdd(t, c); for (const i of S.items) { delete i.noPhoto; await putQuiet('items', i); } render(); })(); }
 window.__appReady = true; // the safety net above stays quiet
+palHash();
 navigator.serviceWorker?.register('sw.js').catch(e => console.warn(e)); // opens with no signal once installed (sw.js)
 // "New version" banner: version.txt is the live version; if it differs from this page, offer a reload. Checked on open and on every return to the app.
 async function checkUpdate() {

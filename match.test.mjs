@@ -1020,3 +1020,42 @@ console.log('edges ok');
     assert.ok(b1[0] + b1[2] <= b2[0] + 0.01 || b2[0] + b2[2] <= b1[0] + 0.01 || b1[1] + b1[3] <= b2[1] + 0.01 || b2[1] + b2[3] <= b1[1] + 0.01, `${k1} and ${k2} don't overlap`);
   console.log('accessory slots v6.43 ok');
 }
+
+// v6.47 Wada palettes: color math, the book's data and pages, matching your colors and closet
+{ const m = await import('./match.js');
+  // CIEDE2000 against Sharma's published test pairs
+  for (const [a, b, e] of [[[50, 2.6772, -79.7751], [50, 0, -82.7485], 2.0425], [[50, -1.3802, -84.2814], [50, 0, -82.7485], 1], [[50, 2.5, 0], [73, 25, -18], 27.1492], [[60.2574, -34.0099, 36.2677], [60.4626, -34.1751, 39.4387], 1.2644]])
+    assert.equal(+m.deltaE(a, b).toFixed(4), e, 'deltaE matches the published value');
+  assert.equal(m.WADA.length, 159); assert.equal(m.WADA_NUMS.length, 348);
+  const names = n => m.WADA_PALS[n].map(i => m.WADA[i][0]).sort();
+  assert.deepEqual(names(342), ['Corinthian Pink', 'Cream Yellow', 'Deep Slate Olive', 'Orange Citrine'], 'palette 342 as printed');
+  assert.deepEqual(names(121), ['Brown', 'Lincoln Green', 'Ochraceous Salmon'], 'palette 121 as printed');
+  assert.deepEqual([5, 6, 121, 122, 242, 342].map(m.wadaPage), [28, 28, 88, 88, 151, 251], 'book pages from the scan');
+  const olive = m.wadaMatch([{ hex: '#5d5f3d' }]);
+  assert.ok(olive.length > 5 && olive.every(c => c.hits === 1), 'olive camo finds palettes');
+  assert.ok(olive.every((c, i) => !i || olive[i - 1].missCost <= c.missCost || olive[i - 1].hits > c.hits), 'easier-to-buy palettes first');
+  const two = m.wadaMatch([{ hex: '#5d5f3d' }, { hex: '#a3865e' }]);
+  assert.equal(two[0].hits, 2, 'palettes that fit both camo colors come first');
+  const off = m.wadaNear('#5d5f3d')[0].i, without = m.wadaMatch([{ hex: '#5d5f3d', off: [off] }]);
+  assert.ok(without.every(c => !c.hit.has(off)), 'a color turned off no longer matches');
+  assert.ok(m.wadaMatch([{ hex: '#5d5f3d' }], { size: 3 }).every(c => c.cols.length === 3), 'size filter');
+  assert.ok(m.wadaMatch([{ hex: '#5d5f3d' }], { tone: 'tonal' }).every(c => c.tone === 'tonal'), 'tone filter');
+  // your closet fills palette colors; neutrals are wildcards only when asked
+  const jacket = it('camo', 'Layers', '#5d5f3d'), tee = it('tee', 'Tops', '#f2efe6');
+  const card = m.wadaMatch([{ hex: '#5d5f3d' }], { items: [jacket, tee] })[0];
+  assert.ok(card.order.length === card.cols.length && card.order[0] === [...card.hit.keys()][0], 'your color leads the palette');
+  const black = m.WADA.findIndex(c => c[0] === 'Black'), grey = it('g', 'Bottoms', '#2a2a2a');
+  assert.ok(m.ownFor(m.WADA[black][1], [grey], 12, true).length === 1 && m.ownFor(m.WADA[black][1], [grey], 3, false).length === 0, 'neutral wildcard');
+  const oliveI = m.WADA.findIndex(c => c[0] === 'Olive Green'); assert.equal(m.ownFor(m.WADA[oliveI][1], [it('b', 'Bottoms', '#3b2a1e')], 12, true).length, 0, 'a brown piece is no olive, wildcard or not');
+  // white balance: a warm grey card becomes neutral
+  const g = m.wbGains([200, 180, 160]), fixed = [200, 180, 160].map((c, i) => c * g[i]);
+  assert.ok(Math.max(...fixed) - Math.min(...fixed) < 1, 'white balance makes the patch grey');
+  assert.deepEqual(m.mainColors([{ hex: '#5d5f3d' }, { hex: '#5e603e' }, { hex: '#a3865e' }]), ['#5d5f3d', '#a3865e'], 'near-twin photo colors merge');
+  // roles: the darkest goes on the pants, the lightest on the tee; two colors put a light one on the tee
+  const r = m.wadaRoles(m.WADA_PALS[342], m.WADA_PALS[342][0], 'jacket'); assert.equal(Object.values(r).filter(x => x === 'pants').length, 1);
+  const pale = m.WADA_PALS[109]; assert.ok(Object.values(m.wadaRoles(pale, pale.find(i => m.WADA[i][0] === 'Blackish Olive'))).includes('tee'), 'pale second color goes on the tee');
+  // missing colors become staples, never a random type when a staple exists
+  assert.equal(m.stapleFor('#1b1a19', [], 'pants').cat, 'Bottoms');
+  assert.equal(m.seasonFit(m.WADA_PALS[121], { good: ['brown', 'olive'], avoid: ['pink'] }).good >= 1, true);
+  console.log('wada palettes v6.47 ok');
+}

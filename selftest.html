@@ -49,6 +49,12 @@ tap('nav [data-go="me"]'); await wait(800); log(!!d().querySelector('[data-go="i
 if (tap('[data-go="inspo"]')) { await wait(2500); fits('Inspo'); // the board makes thumbnails: they must never land in the closet as pieces
   const items = await new Promise(r => { const q = w.indexedDB.open('closet'); q.onsuccess = () => { const g = q.result.transaction('items').objectStore('items').getAll(); g.onsuccess = () => r(g.result); }; });
   log(items.every(i => i.cat && typeof i.color === 'string' && typeof i.name === 'string'), `every closet piece has a type, color and name (${items.filter(i => !i.cat).length} without)`); }
+// v6.47 Palettes: Me opens it, a camo print loads, a palette opens, the book pages
+tap('nav [data-go="me"]'); await wait(700);
+if (tap('main [data-go="pals"]')) { await wait(900); log(!!d().querySelector('.pcard, .empty'), 'Palettes shows palettes'); fits('Palettes');
+  if (tap('[data-pal="camo"]')) { await wait(700); log(!!d().querySelector('.pcard'), 'A camo print finds palettes'); }
+  if (tap('main [data-pal="open"]')) { await wait(500); log(!!d().querySelector('#sheet .pfig'), 'A palette opens with the outfit sketch'); fits('Palette page'); await close(); }
+  if (tap('[data-sub="palTab:book"]')) { await wait(700); fits('The book'); } }
 tap('nav [data-go="me"]'); await wait(700); if (tap('main [data-listtab="mine"]')) { await wait(600); const f = d().getElementById('wishform'); // a wish from a link alone, then removed again
   f.elements.link.value = 'example.com/shop/selftest-black-hoodie/99'; f.requestSubmit(); await wait(900);
   const row = [...d().querySelectorAll('.wish')].find(r => /selftest black hoodie/.test(r.textContent)); log(!!row, 'Wishlist adds from a link alone'); log(!!row && /black/.test(row.textContent), 'Wish type and color guessed from the name'); fits('Wishlist');

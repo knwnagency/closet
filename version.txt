@@ -1,2 +1,2 @@
-2026.12.20 · v6.46
-A tee over a thermal now works, Build no longer pops up a minus when you try a piece, and a small capsule like golf makes a look for every top.
+2026.12.20 · v6.47
+New: Palettes under Me. Pick a piece, a camo print or a photo and see every Wada palette that fits, with your clothes for each color and + list for what's missing.
