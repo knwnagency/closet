@@ -1,2 +1,2 @@
-2026.12.20 · v6.48
-Accent colors are easier: every swatch has its name, taupe, charcoal, stone, khaki and tan are in, and tapping a color or the photo shows it with lighter and darker shades before you add it.
+2026.12.21 · v6.49
+Jewelry cuts cleaner: chains keep a smooth edge instead of stair steps, a chain on black keeps its dark sides, and a chain on a dark bust loses its shadow.

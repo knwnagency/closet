@@ -956,6 +956,31 @@ console.log('edges ok');
   const busy = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < busy.length; i++) busy[i] = (i * 37) % 255; for (let p = 3; p < busy.length; p += 4) busy[p] = 0;
   assert.equal(backdropOf(busy, w, h), null, 'a real photo on a bedspread is left to the model'); }
 
+// v6.49 jewelry: a black store backdrop counts, a button the model dropped doesn't come back, a chain's shadow on dark cloth goes,
+// and the outline keeps the model's soft edge instead of stair steps
+{ const { backdropOf, keyBackdrop, dropShadow, softEdge } = await import('./cutout.js'), w = 60, h = 60;
+  const blk = new Uint8ClampedArray(w * h * 4); for (let p = 3; p < blk.length; p += 4) blk[p] = 255;
+  for (let x = 0; x < w; x++) { blk[x * 4] = blk[x * 4 + 1] = blk[x * 4 + 2] = 30; }
+  for (let p = 0; p < w * h; p++) blk[p * 4 + 3] = 0;
+  assert.ok(backdropOf(blk, w, h)?.bg.every(v => v < 40), 'a black store photo is a plain backdrop, grey screenshot strip and all');
+  const d = new Uint8ClampedArray(w * h * 4).fill(255);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, chain = x >= 10 && x < 20 && y >= 10 && y < 50, pill = x >= 40 && x < 55 && y >= 50 && y < 56;
+    if (chain || pill) d[i] = d[i + 1] = d[i + 2] = 90; d[i + 3] = chain ? 255 : 0; }
+  keyBackdrop(d, w, h, [255, 255, 255], [0, 0, w - 1, h - 1]);
+  assert.equal(d[(53 * w + 47) * 4 + 3], 0, 'a "Find similar" button the model dropped stays dropped');
+  const v = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, chain = x >= 20 && x < 26, shadow = x >= 26 && x < 30;
+    const c = chain ? 220 : shadow ? 8 : 40; v[i] = v[i + 1] = v[i + 2] = c; v[i + 3] = chain || shadow ? 255 : 0; }
+  assert.ok(dropShadow(v, w, h), 'a silver chain on dark velvet');
+  assert.equal(v[(30 * w + 27) * 4 + 3], 0, 'its shadow goes'); assert.equal(v[(30 * w + 22) * 4 + 3], 255, 'the chain stays');
+  const dark = new Uint8ClampedArray(v); for (let p = 0; p < w * h; p++) if (dark[p * 4 + 3]) dark[p * 4] = dark[p * 4 + 1] = dark[p * 4 + 2] = 45;
+  assert.equal(dropShadow(dark, w, h), null, 'a black leather strap on dark cloth is left alone');
+  const e = new Uint8ClampedArray(w * h * 4), model = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = y * w + x; model[p] = x < 29 ? 255 : x === 29 ? 180 : x === 30 ? 90 : 0; e[p * 4 + 3] = x < 30 ? 255 : 0; e[p * 4] = e[p * 4 + 1] = e[p * 4 + 2] = 200; }
+  softEdge(e, w, h, model, null);
+  assert.ok(e[(30 * w + 29) * 4 + 3] === 180 && e[(30 * w + 30) * 4 + 3] === 90, 'the outline takes the model\'s soft edge');
+  assert.ok(e[(30 * w + 10) * 4 + 3] === 255 && e[(30 * w + 40) * 4 + 3] === 0, 'inside and outside stay as they were'); }
+
 // v6.39 morning outfit: the scheduled nudge (.github/workflows/morning.yml) must sign with the key the app subscribed with,
 // or iPhone drops every push without a word. Also: tryPiece can hand back more than 3 looks (the fitting room shows 6).
 { const fs = await import('node:fs'), yml = fs.readFileSync(new URL('./.github/workflows/morning.yml', import.meta.url), 'utf8'), html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');

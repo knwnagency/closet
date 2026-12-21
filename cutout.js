@@ -149,12 +149,16 @@ export const pieceBox = (d, w, h, pad = 0.04) => { let x0 = w, y0 = h, x1 = -1, 
   const r = Math.round(pad * Math.max(w, h)); return x1 < 0 ? null : [Math.max(0, x0 - r), Math.max(0, y0 - r), Math.min(w - 1, x1 + r), Math.min(h - 1, y1 + r)]; };
 const boxRing = ([x0, y0, x1, y1], w) => { const s = []; for (let x = x0; x <= x1; x++) s.push(y0 * w + x, y1 * w + x); for (let y = y0 + 1; y < y1; y++) s.push(y * w + x0, y * w + x1); return s; };
 export function plainBackdrop(d, w, h, box = [0, 0, w - 1, h - 1]) {
-  const s = boxRing(box, w), bg = [0, 1, 2].map(c => s.reduce((t, p) => t + d[p * 4 + c], 0) / s.length);
+  // the middle value, not the mean: a screenshot's grey status strip along one edge pulled a black backdrop's mean to grey (v6.49)
+  const s = boxRing(box, w), bg = [0, 1, 2].map(c => s.map(p => d[p * 4 + c]).sort((a, b) => a - b)[s.length >> 1]);
   const near = s.filter(p => Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]) < 24).length / s.length;
-  return near >= 0.92 && bg.every(v => v > 200) ? bg : null;
+  // v6.49: black too (a silver chain on a black store backdrop), where the model cut away the dark side of every link
+  // a black frame gets more slack: a phone screenshot of one has a "Find similar" button on it
+  const light = bg.every(v => v > 200), dark = bg.every(v => v < 40);
+  return (light && near >= 0.92) || (dark && near >= 0.85) ? bg : null;
 }
 // The photo's edge first (a piece filling the frame runs into a box drawn around it), then a frame around the piece. { bg, box } or null.
-export const backdropOf = (d, w, h) => { const full = [0, 0, w - 1, h - 1], box = pieceBox(d, w, h);
+export const backdropOf = (d, w, h) => { const i = Math.round(0.015 * Math.max(w, h)), full = [i, i, w - 1 - i, h - 1 - i], box = pieceBox(d, w, h);
   for (const b of [full, box]) { const bg = b && plainBackdrop(d, w, h, b); if (bg) return { bg, box: b }; } return null; };
 // With that backdrop: inside the box, add back what isn't backdrop (flood in from the box's frame; the buckle bar and the ring the model
 // dropped), then clear backdrop-colored pockets that show through (inside a belt's loop, between chain links). Pockets under 0.05% of
@@ -163,7 +167,10 @@ export function keyBackdrop(d, w, h, bg, box = [0, 0, w - 1, h - 1]) {
   const n = w * h, [x0, y0, x1, y1] = box, key = new Uint8ClampedArray(d);
   for (let p = 0; p < n; p++) { const x = p % w, y = (p - x) / w; key[p * 4 + 3] = x >= x0 && x <= x1 && y >= y0 && y <= y1 ? 255 : 0; }
   floodOut(key, w, h, boxRing(box, w));
-  let added = 0; for (let p = 0; p < n; p++) if (key[p * 4 + 3] && d[p * 4 + 3] < 128) { d[p * 4 + 3] = 255; added++; }
+  // v6.49: only what touches the piece comes back, not a button or a caption the model rightly dropped
+  const k = new Uint8Array(n); for (let p = 0; p < n; p++) k[p] = key[p * 4 + 3] > 0;
+  const { lab: kl } = blobs(k, w, h, 1), touch = new Set(); for (let p = 0; p < n; p++) if (kl[p] && d[p * 4 + 3] >= 128) touch.add(kl[p]);
+  let added = 0; for (let p = 0; p < n; p++) if (key[p * 4 + 3] && d[p * 4 + 3] < 128 && touch.has(kl[p])) { d[p * 4 + 3] = 255; added++; }
   const m = new Uint8Array(n); for (let p = 0; p < n; p++) m[p] = d[p * 4 + 3] >= 128 && Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]) < 30;
   const { lab, areas } = blobs(m, w, h, 1); for (let p = 0; p < n; p++) if (lab[p] && areas[lab[p]] >= 0.0005 * n) d[p * 4 + 3] = 0;
   return added / n;
@@ -204,6 +211,38 @@ export function smoothEdges(d, w, h, passes = 2) {
       if (hi - lo > 64) d[p * 4 + 3] = Math.round(s / 9);
     }
   }
+}
+
+// v6.49: jewelry came out jagged with a light rim. The cleanup above keeps or drops each pixel whole, so a 3px chain turned to stair steps.
+// On open pieces (chains, belts, bags) the outline gets back the model's own soft edge (`model`: its alpha before cleanup) and, on a plain
+// backdrop `bg`, the color key's. Edge colors then lose the backdrop mixed into them. Only the 1px band each side of the outline changes.
+export function softEdge(d, w, h, model, bg = null) {
+  const n = w * h, on = new Uint8Array(n); for (let p = 0; p < n; p++) on[p] = d[p * 4 + 3] >= 128;
+  const out = new Uint8ClampedArray(n * 4); out.set(d);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x; let k = 0, all = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; all++; k += on[yy * w + xx]; }
+    if (!k || k === all) continue;
+    const i = p * 4, key = bg ? Math.min(255, Math.max(0, (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) - 12) * 4)) : 0;
+    // a kept pixel never drops below a quarter; a dropped one only comes back as the edge's fade, never solid
+    const v = on[p] ? Math.max(64, model[p], key) : Math.min(160, Math.max(model[p], key));
+    out[i + 3] = v;
+    if (bg && v < 250) { const f = Math.max(v / 255, 0.35); for (let c = 0; c < 3; c++) out[i + c] = (d[i + c] - (1 - f) * bg[c]) / f; }
+  }
+  d.set(out);
+}
+
+// v6.49: light metal on a dark cloth (a silver chain on a black velvet bust). The model keeps the chain's shadow on the cloth as part of it,
+// a dark blob along one side. Nothing as dark as the cloth is silver, so when the piece is clearly lighter, those pixels go.
+// Returns the cloth color (for softEdge), or null when it doesn't apply: a light backdrop, or a dark piece (black leather, onyx).
+export function dropShadow(d, w, h) {
+  const n = w * h, lum = i => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, bg = [0, 0, 0]; let nb = 0, pl = 0, np = 0;
+  for (let p = 0; p < n; p += 3) { const i = p * 4; if (d[i + 3] === 0) { bg[0] += d[i]; bg[1] += d[i + 1]; bg[2] += d[i + 2]; nb++; } else if (d[i + 3] >= 128) { pl += lum(i); np++; } }
+  if (nb < 100 || np < 50) return null;
+  const b = bg.map(v => v / nb), bl = b[0] * 0.3 + b[1] * 0.59 + b[2] * 0.11;
+  if (bl > 70 || pl / np < bl + 60) return null;
+  for (let p = 0; p < n; p++) { const i = p * 4; if (d[i + 3] && lum(i) < bl + 18) d[i + 3] = 0; }
+  return b;
 }
 
 // One photo of a pile laid out flat (a bed of tees, a row of shoes) → a box per piece, in the mask's pixels, reading order.
