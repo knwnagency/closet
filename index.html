@@ -43,10 +43,10 @@ setTimeout(() => { if (window.__appReady) return; const d = document.createEleme
 <script type="module">
 import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TASKS, knows, keepDeck, colorDeck, trainDays } from './progress.js';
 import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, warmth } from './match.js';
-import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow } from './cutout.js';
+import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow, picDiff } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
 import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
-const VERSION = '2026.12.21 · v6.49'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.21 · v6.50'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 // v6.48: in-between colors for accents (taupe flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
 const INBETWEEN = { charcoal: '#3b3b3d', taupe: '#8b7d6b', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
@@ -689,6 +689,15 @@ async function fpOf(blob) {
   return s;
 }
 const fpDist = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) n += a[i] !== b[i]; return n; };
+// v6.50: a near fingerprint gets a closer look before a photo counts as already in. Two chains shot on the same black backdrop
+// (a thin silver U on black) came out a few bits apart and the second one was skipped as a repeat. No picture to compare: as before
+const grey64 = async blob => { const bmp = await createImageBitmap(blob), c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, 64, 64); bmp.close?.(); const d = x.getImageData(0, 0, 64, 64).data, g = new Float32Array(4096);
+  for (let i = 0; i < 4096; i++) g[i] = d[i * 4 + 3] < 128 ? 0 : d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11; return g; };
+async function alreadyIn(blob, fp, key, max, pic) { let mine;
+  for (const i of S.items) { if (!i[key] || fpDist(i[key], fp) > max) continue;
+    try { const theirs = await pic(i); if (!theirs) return true; mine ??= await grey64(blob); if (picDiff(mine, await grey64(theirs)) < 0.2) return true; } catch (e) { console.warn(e); return true; } }
+  return false; }
 const FP_SAME = 6; // tested on 174 real photos: same photo re-saved ≤4 bits, different shots ≥9
 let fpDone;
 // cfp = fingerprint of the cut-out: same garment cut twice ≈ 0 bits apart, different pieces ≥64 (tested on 69 pieces).
@@ -779,9 +788,9 @@ async function addOne(j) {
   try {
     if (j.saved) await putQuiet('queue', { id: j.id, file: j.file, name: j.name, at: j.at, tries: (j.tries ?? 0) + 1 });
     const t0 = Date.now(), small = await shrink(j.file), fp = await fpOf(small);
-    if (S.items.some(i => i.fp && fpDist(i.fp, fp) <= FP_SAME)) { skipped++; return; }
+    if (await alreadyIn(small, fp, 'fp', FP_SAME, origOf)) { skipped++; return; }
     const { img, color, color2, accents, photo, tags, hard, turn, frame } = await ai(() => cutout(small, status)); status('Finishing…'); const cfp = await fpOf(img);
-    if (S.items.some(i => i.cfp && fpDist(i.cfp, cfp) <= CFP_SAME)) { skipped++; return; }
+    if (await alreadyIn(img, cfp, 'cfp', CFP_SAME, imgOf)) { skipped++; return; }
     if (tags && (tags.pattern === 'graphic' || tags.pattern === 'allover') && !accents?.length) Object.assign(tags, { pattern: 'solid', patterned: false }); // no print colors found: a blank tee, not a print
     if (hard) toast('Tricky background. Light clothes cut out best on a dark, plain surface');
     const item = { ...(tags ? { ai: { kind: tags.kind, fit: tags.fit, pattern: tags.pattern, material: tags.material } } : {}), id: j.id, img, photo, frame, fp, cfp, color, ...(color2 ? { color2 } : {}), accents, orientChecked: true, ...(turn ? { turnHint: turn } : {}), ...(tags ?? { cat: 'Tops', name: 'New item', kind: '', vibe: 'casual', patterned: false, fit: 1 }), review: !tags || !!tags.unsure?.length, wears: 0, lastWorn: null, createdAt: Date.now() };

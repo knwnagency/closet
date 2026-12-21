@@ -1,2 +1,2 @@
-2026.12.21 · v6.49
-Jewelry cuts cleaner: chains keep a smooth edge instead of stair steps, a chain on black keeps its dark sides, and a chain on a dark bust loses its shadow.
+2026.12.21 · v6.50
+Two different chains shot on the same black background no longer get skipped as "already in your closet". A near match now gets a closer look first.

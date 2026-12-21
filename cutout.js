@@ -245,6 +245,15 @@ export function dropShadow(d, w, h) {
   return b;
 }
 
+// v6.50: how different two pictures are, from 64×64 greys (0 = transparent): the change between them over how much each strays from
+// its own middle tone, so a mostly black product shot isn't "the same" just for being black. A photo re-saved smaller and blurrier: under 0.08.
+// A cuban and a paper clip chain on the same black backdrop: 0.33 and up.
+export function picDiff(a, b) {
+  const med = g => [...g].sort((x, y) => x - y)[g.length >> 1], ma = med(a), mb = med(b); let num = 0, den = 0;
+  for (let i = 0; i < a.length; i++) { num += Math.abs(a[i] - b[i]); den += Math.abs(a[i] - ma) + Math.abs(b[i] - mb); }
+  return num / Math.max(1, den);
+}
+
 // One photo of a pile laid out flat (a bed of tees, a row of shoes) → a box per piece, in the mask's pixels, reading order.
 // Blobs under `min` of the frame are specks. Blobs closer than `gap` × the long side merge: a pair of shoes is one piece.
 // ponytail: pieces that touch come out as one box; the add sheet asks for a hand's width between them.

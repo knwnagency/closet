@@ -981,6 +981,11 @@ console.log('edges ok');
   assert.ok(e[(30 * w + 29) * 4 + 3] === 180 && e[(30 * w + 30) * 4 + 3] === 90, 'the outline takes the model\'s soft edge');
   assert.ok(e[(30 * w + 10) * 4 + 3] === 255 && e[(30 * w + 40) * 4 + 3] === 0, 'inside and outside stay as they were'); }
 
+// v6.50: two chains on the same black backdrop are not the same photo; the same photo re-saved is
+{ const { picDiff } = await import('./cutout.js'), shot = (x0) => { const g = new Float32Array(4096); for (let y = 8; y < 56; y++) for (let x = x0; x < x0 + 4; x++) g[y * 64 + x + Math.round((y - 32) ** 2 / 60)] = 210; return g; };
+  const a = shot(12), again = a.map((v, i) => Math.max(0, v + (i * 7) % 3 - 1)), other = shot(16);
+  assert.ok(picDiff(a, again) < 0.2, 'a photo re-saved still matches'); assert.ok(picDiff(a, other) >= 0.2, 'another thin chain on black does not'); }
+
 // v6.39 morning outfit: the scheduled nudge (.github/workflows/morning.yml) must sign with the key the app subscribed with,
 // or iPhone drops every push without a word. Also: tryPiece can hand back more than 3 looks (the fitting room shows 6).
 { const fs = await import('node:fs'), yml = fs.readFileSync(new URL('./.github/workflows/morning.yml', import.meta.url), 'utf8'), html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
