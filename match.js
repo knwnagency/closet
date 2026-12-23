@@ -668,14 +668,17 @@ export function bySlot(ps, outerId = null, acc2Id = null) {
 export const isTopish = p => p.cat === 'Tops' || p.cat === 'Layers' && level(p) <= 2;
 export const complete = ps => ps.some(isTopish) && ps.some(p => p.cat === 'Bottoms') && ps.some(p => p.cat === 'Shoes');
 // Builder: try every piece that fits `slot` in the current outfit, best first. score null = breaks every style rule.
-export function rankSwaps(items, outfit, slot, modes = Object.keys(MODES).filter(k => !MODES[k].hidden), { rest = outfit.filter(p => !SLOTS[slot](p)), fits = SLOTS[slot] } = {}) {
-  return items.filter(fits).map(item => {
+export function rankSwaps(items, outfit, slot, modes = Object.keys(MODES).filter(k => !MODES[k].hidden), { rest = outfit.filter(p => !SLOTS[slot](p)), fits = SLOTS[slot], ctx = null } = {}) {
+  // v6.52 ctx: { colls, looks } so the order also follows your collections, how you layer and what you've worn (the score shown stays the style score)
+  const cands = items.filter(fits), sets = ctx && collSets(ctx.colls), coll = sets?.one?.(rest) ? sets : null, v = ctx ? voter(ctx.looks ?? [])(rest, cands) : null;
+  const extra = (ps, item) => !ctx || !rest.length ? 0 : nudges(ps, { coll }) + 2 * (v.get(item) ?? 0) - (coll && !coll.one(ps) ? 2 : 0) - (stackOk(ps) ? 0 : 2);
+  return cands.map(item => {
     const ps = [...rest, item];
     let best = null;
     for (const m of modes) { /* half-built outfits score too: only the rules whose pieces are there count */ const r = scoreOutfit(ps, m); if (r && (!best || r.score > best.score)) best = { ...r, mode: m }; }
     if (!best && !rest.length) return { item, score: -9, mode: null, note: null }; // nothing else picked: nothing to clash with (it just ranks last)
-    return { item, score: best?.score ?? null, mode: best?.mode, note: best?.note ?? (proportion(ps).veto ? proportion(ps).note : null) }; // a clash says why when it's the shape
-  }).sort((a, b) => (b.score ?? -99) - (a.score ?? -99));
+    return { item, rank: best ? best.score + extra(ps, item) : null, score: best?.score ?? null, mode: best?.mode, note: best?.note ?? (proportion(ps).veto ? proportion(ps).note : null) }; // a clash says why when it's the shape
+  }).sort((a, b) => (b.rank ?? b.score ?? -99) - (a.rank ?? a.score ?? -99));
 }
 
 // Best style for a whole outfit (builder header). null = no style rule accepts it.
@@ -829,7 +832,7 @@ export const topLooks = (items, n = 20) => { let pp = 0; const seen = new Set(),
   return varied(collect(items, { rand: seeded() }, VISIBLE(), 40), n + 10, { Tops: 2, Layers: 3, Bottoms: 3, Shoes: 4, Accessories: 4 }, items)
   .sort((a, b) => b.score - a.score).filter(o => (patterns(o.items).length < 2 || !pp++) && !seen.has(sig(o)) && seen.add(sig(o))).slice(0, n); };
 // Builder's "see outfit possibilities": complete looks that keep every piece you've already picked.
-export const possibilities = (items, picked, n = 6) => varied(collect(items, { fixed: picked }).map(o => ({ ...o, anchor: null })), n, { Tops: 2, Layers: 2, Bottoms: 2, Shoes: 2, Accessories: 2 });
+export const possibilities = (items, picked, n = 6, c = {}) => looksFor(items, picked, { ...c, n }).looks;
 
 // ---------- warmth (v5.73) ----------
 // How warm a piece is: tank 0.5, tee 1, shirt or polo 1.5, flannel 2, hoodie or knit 2.5, jacket 3, coat 5. Tops and layers add up.
@@ -910,6 +913,128 @@ export const moodOf = o => ['sporty', 'sharp', 'tonal', 'bold', 'cozy', 'calm'].
 // v5.77: no piece of clothing on two cards in a row (the same jacket back to back). Best effort: a later card moves up.
 const spread = d => { for (let k = 1; k < d.length; k++) { const near = o => o.items.some(p => p.cat !== 'Accessories' && d[k - 1].items.includes(p));
   if (!near(d[k])) continue; const j = d.findIndex((o, i) => i > k && !near(o)); if (j > 0) [d[k], d[j]] = [d[j], d[k]]; } return d; };
+// ---------- v6.52: what goes with this (piece page, builder, Fill the rest) ----------
+// Your collections as a check. homes: the collections that hold all of these pieces (null = none of them is in any, so they fit anywhere).
+// one: true when the pieces fit inside one collection; null when you have no collections.
+export const collSets = colls => { const sets = (colls ?? []).map(ids => new Set(ids)).filter(c => c.size), any = new Set(sets.flatMap(c => [...c]));
+  const homes = ps => { const q = ps.filter(p => any.has(p.id)); return q.length ? sets.filter(c => q.every(p => c.has(p.id))) : null; };
+  return { sets, any, homes, one: sets.length ? ps => homes(ps)?.length !== 0 : null }; };
+// Sporty with dressy (track pants under a blazer): 34% of the piece page's looks did it, 14% of yours. Fine when you've put those two together.
+export const dressClash = ps => pairs(ps.filter(p => CLOTHES.includes(p.cat))).some(([a, b]) => Math.abs(dress(a) - dress(b)) >= 2 && !((TASTE.pair.get([a.id, b.id].sort().join('|')) ?? 0) >= 0.3));
+// What every suggestion weighs besides the style score, so Today, the piece page and the builder agree.
+// A small collection says more than a big one: 43 workwear pieces were picked to go together, 208 streetwear ones weren't.
+export function nudges(ps, { t = null, rain = false, wind = false, occasion = null, occDress = null, coat = false, coll = null } = {}) {
+  const [lo, hi] = warmthFor(t), w = lookWarmth(ps), homes = coll?.homes(ps);
+  return occasionFit(ps, occasion, occDress) + (rain || wind ? Math.min(1, ps.filter(rainy).length * 0.5) : 0) - (rain ? ps.reduce((x, p) => x + wetBad(p), 0) : 0)
+    + (w < lo ? -(lo - w) : w > hi ? -0.7 * (w - hi) : 0) + (coat && ps.some(p => warmth(p) >= 5) ? 0.6 : 0)
+    - (dressClash(ps) ? 1.2 : 0) + (homes?.length ? Math.min(0.5, 20 / Math.min(...homes.map(c => c.size))) : 0);
+}
+// How alike two pieces are, 0 to 1: the job, the color, the fit, the print.
+export const alike = (a, b) => a.id === b.id ? 1 : 0.45 * (roleOf(a) === roleOf(b)) + 0.35 * Math.max(0, 1 - dE(a.color, b.color) / 25) + 0.1 * ((a.fit ?? 1) === (b.fit ?? 1)) + 0.1 * (patternOf(a) === patternOf(b));
+// Half your clothes are in no look yet, so they borrow from the closest piece that is: each look you saved or wore votes for candidates
+// like the piece it used, more when the rest of it is like what you have on. On your own looks this took the top 5 from 43% right to 50%.
+// SIM is kept between calls (the builder asks for every slot); an edited piece gets a new key
+const SIM = new Map(), simKey = p => p.id + p.color + p.kind + p.name + p.fit + p.pattern;
+function voter(looks) { const sim = (a, b) => { const k = simKey(a) + '|' + simKey(b); let v = SIM.get(k); if (v === undefined) { if (SIM.size > 2e5) SIM.clear(); SIM.set(k, v = alike(a, b) ** 4); } return v; };
+  const by = looks.map(ps => ps.filter(p => CLOTHES.includes(p.cat)));
+  return (rest, cands) => { const cat = cands[0]?.cat, on = rest.filter(p => CLOTHES.includes(p.cat)); if (!looks.length || !on.length || !CLOTHES.includes(cat)) return new Map();
+    const near = by.map(o => { const q = o.find(p => p.cat === cat); return q && [q, (on.reduce((t, p) => t + Math.max(0, ...o.filter(x => x.cat === p.cat).map(x => sim(p, x))), 0) / on.length)]; }).filter(x => x && x[1] > 0.05);
+    const v = cands.map(p => near.reduce((t, [q, w]) => t + w * sim(p, q), 0)), top = Math.max(...v, 1e-9); return new Map(cands.map((p, i) => [p, v[i] / top])); }; }
+// Whole looks around the pieces you give it, best first, plus the best partners for each empty slot. No luck involved: the same pieces give
+// the same list, until you shuffle (seed). It ranks partners for the piece first, builds out from the best ones, and picks the cap and chain last.
+// c: n, t, rain, wind, season, occasion, occDress (as on Today) · colls: your collections · looks: saved and worn looks, as pieces ·
+// skip: worn lately (tops and light layers rest) · rest: resting ids · layerShare: how often your looks have a layer · seed: 0 = the best list ·
+// had: looks already shown (as pieces), so "more" adds new ones · only: just the partners
+export function looksFor(items, fixed, c = {}) {
+  const { n = 12, t = null, rain = false, season = null, skip = [], rest = [], looks = [], seed = 0, layerShare = null, alone = false, had = [], only = false } = c;
+  const real = new Map([...items, ...fixed].map(p => [p.id, p])), rand = seeded(seed + 1), on = new Set(fixed.map(p => p.id)), opts = { noDress: !!OCCASIONS[c.occasion] };
+  if (OCCASIONS[c.occasion]?.dress >= 1.5) items = items.map(p => p.rate < 0 ? { ...p, rate: 0 } : p);
+  const pool = forWeather(items, t, rain, season).filter(p => !on.has(p.id) && !rest.includes(p.id) && !(skip.includes(p.id) && (p.cat === 'Tops' || p.cat === 'Layers' && warmth(p) < 3)));
+  // pieces you picked that share no collection: that's your call, so the collection check steps aside
+  const sets = collSets(c.colls), coll = sets.one?.(fixed) ? sets : null, ctx = { ...c, coll, coat: t != null && t < 5 && pool.some(p => warmth(p) >= 5) };
+  const modes = VISIBLE(), vote = voter(looks), noise = seed ? () => rand() * 1.5 : () => 0;
+  const judge = (ps, ms = modes) => { let b = null; for (const m of ms) { const r = scoreOutfit(ps, m, opts); if (r && (!b || r.score > b.score)) b = { score: r.score, note: r.note, warn: r.warn, mode: m }; } return b; };
+  const inOne = ps => !coll || coll.one(ps);
+  // no warmth yet: the layer may still come
+  const early = ps => nudges(ps, { ...ctx, t: null, coat: false });
+  const need = ['Tops', 'Bottoms', 'Layers', 'Shoes'].filter(s => !fixed.some(SLOTS[s])), short = {}, partners = {};
+  for (const s of need) { const cands = pool.filter(p => (s === 'Tops' && alone ? isTopish(p) : SLOTS[s](p)) && inOne([...fixed, p])), v = vote(fixed, cands);
+    const l = cands.map(p => { const ps = [...fixed, p], r = judge(ps); return r && stackOk(ps) && { p, s: r.score + early(ps) + 2 * (v.get(p) ?? 0) }; }).filter(Boolean).sort((a, b) => b.s - a.s);
+    partners[s] = l.slice(0, 5).map(x => real.get(x.p.id));
+    // the best 10, then the best of each kind not in there yet, so every look isn't jeans and a tee. Shuffle deals from further down.
+    const k = seed ? l.map(x => ({ ...x, s: x.s + noise() })).sort((a, b) => b.s - a.s) : l, top = k.slice(0, 10), kinds = new Set(top.map(x => roleOf(x.p)));
+    for (const x of k.slice(10)) if (top.length < 15 && !kinds.has(roleOf(x.p))) { kinds.add(roleOf(x.p)); top.push(x); }
+    for (const x of k.slice(10)) if (top.length < 15 && !top.includes(x)) top.push(x);
+    short[s] = top.map(x => x.p); }
+  if (only) return { looks: [], partners };
+  const cold = t != null && t < 12 && short.Layers?.length;
+  let states = [{ ps: fixed, v: 0, s: 0 }];
+  for (const s of need) { const next = [];
+    for (const st of states) { const v = vote(st.ps, short[s]);
+      for (const p of s === 'Layers' && !cold ? [null, ...short[s]] : short[s]) { if (p && st.ps.includes(p)) continue;
+        const ps = p ? [...st.ps, p] : st.ps, r = inOne(ps) && stackOk(ps) && judge(ps); if (!r) continue;
+        const vv = st.v + (p ? v.get(p) ?? 0 : 0.5); next.push({ ps, v: vv, r, s: r.score + vv + early(ps), p }); } }
+    // a cold day can take three on top, only the way you wear it (a tee, a flannel, a jacket)
+    if (s === 'Layers' && cold) for (const st of [...next].sort((a, b) => b.s - a.s).slice(0, 40)) { const l1 = st.p, base = st.ps.find(p => p.cat === 'Tops'); if (!base || !l1 || notBase(base)) continue;
+      const l2 = pool.filter(p => p.cat === 'Layers' && p !== l1 && (midOk(l1, p) ? outerOk(p) : outerOk(l1) && midOk(p, l1))).slice(0, 12).map(p => { const ps = [...st.ps, p], r = inOne(ps) && stackOk(ps) && judge(ps); return r && { ps, v: st.v, r, s: r.score + st.v + early(ps), p: l1 }; }).filter(Boolean).sort((a, b) => b.s - a.s)[0];
+      if (l2) next.push(l2); }
+    // warmth counts once the layers are on. No piece holds more than a fifth of the places, so one great pair of pants can't crowd out the rest.
+    if (s === 'Layers' || s === 'Shoes') for (const x of next) x.s += nudges(x.ps, ctx) - early(x.ps);
+    const keep = s === need.at(-1) ? Math.max(120, n * 5) + had.length * 8 : 50 + had.length * 2, held = new Map(); next.sort((a, b) => b.s - a.s);
+    const out = []; for (const x of next) { if (out.length >= keep) break; const m = x.ps.filter(p => !on.has(p.id)); if (m.some(p => (held.get(p) ?? 0) >= keep / 5)) continue; m.forEach(p => held.set(p, (held.get(p) ?? 0) + 1)); out.push(x); } states = out; }
+  states = states.filter(x => complete(x.ps)); if (!states.length) return { looks: [], partners };
+  if (!need.length) states = states.map(x => { const r = judge(x.ps); return r && { ...x, r, s: r.score }; }).filter(Boolean);
+  // The first 3 are simply the best. After that, new kinds of looks and other styles get a turn. A piece costs more each time it comes back,
+  // and stops at `cap` looks, so one warm coat or one pair of pants can't be in all of them.
+  const core = ps => ps.filter(p => p.cat !== 'Accessories').map(p => p.id).sort().join(), shown = new Set(had.map(core)), times = new Map(); for (const ps of had) for (const p of ps) times.set(p.id, (times.get(p.id) ?? 0) + 1);
+  if (need.length) states = states.filter(x => !shown.has(core(x.ps)));
+  // every piece is already picked: the looks differ by cap and chain
+  else states = Array.from({ length: n }, () => states[0]).filter(Boolean);
+  for (const x of need.length ? states : []) x.s += noise() - 0.25 * x.ps.reduce((a, p) => a + (on.has(p.id) ? 0 : times.get(p.id) ?? 0), 0);
+  const main = x => x.ps.filter(p => !on.has(p.id)), mix = x => main(x).map(p => roleOf(p)).sort().join(), has = x => x.ps.some(p => p.cat === 'Layers');
+  const pp = x => patterns(x.ps).length >= 2, fixedPP = patterns(fixed).length >= 2, wantBare = !has({ ps: fixed }) && layerShare != null && !(t >= 18);
+  const choose = (list, cap) => { const out = [], left = list.slice(), used = new Map(), mixes = new Map(), lanes = new Map(), uses = p => used.get(p.id) ?? 0; let prints2 = 0, bare = 0;
+    while (out.length < n && left.length) { let bi = -1, bs = -Infinity;
+      for (let i = 0; i < left.length; i++) { const x = left[i], m = main(x);
+        if (pp(x) && !fixedPP && prints2 >= Math.ceil((out.length + 1) / 12) || m.some(p => uses(p) >= (p.rate < 0 ? 1 : cap))) continue;
+        const near = out.some(o => m.filter(p => o.ps.includes(p)).length >= Math.min(2, m.length)) ? 1.5 : 0;
+        const s = x.s - near - m.reduce((a, p) => a + 0.6 * uses(p), 0) - (out.length >= 3 ? 0.4 * (mixes.get(mix(x)) ?? 0) + 0.12 * (lanes.get(x.r.mode) ?? 0) : 0) - (wantBare && !has(x) && bare + 1 > (out.length + 1) * (1 - layerShare) + 0.5 ? 3 : 0);
+        if (s > bs) { bs = s; bi = i; } }
+      if (bi < 0) break;
+      const [x] = left.splice(bi, 1); out.push(x); if (pp(x)) prints2++; if (!has(x)) bare++; mixes.set(mix(x), (mixes.get(mix(x)) ?? 0) + 1); lanes.set(x.r.mode, (lanes.get(x.r.mode) ?? 0) + 1); for (const p of main(x)) used.set(p.id, uses(p) + 1); }
+    return out; };
+  // warm enough first, stepping down (as Today does) until the list fills; then the cap loosens; no limits only when there's hardly anything
+  const [lo] = warmthFor(t), warm = d => lo ? states.filter(x => lookWarmth(x.ps) >= lo - d) : states, cap = Math.max(2, Math.ceil(n / 4)); let out = [];
+  for (const [d, k] of [...(lo ? [0, 0.5, 1.5, 2.5] : [0]).map(d => [d, cap]), [2.5, cap * 2], [99, Infinity]]) { if (out.length >= n || k === Infinity && out.length >= Math.min(6, n)) break; const o = choose(warm(d), k); if (o.length > out.length) out = o; }
+  // the cap and the chain go on last: whatever lifts this look most, resting the ones already used. A second one goes on about half the looks, as in yours.
+  const acc = pool.filter(p => p.cat === 'Accessories'), worn = new Map(), wore = p => worn.get(p.id) ?? 0;
+  const looksOut = out.map((x, i) => { let ps = x.ps, r = x.r;
+    for (const f of [isHat, ...(i % 2 ? [] : [SLOTS.Accessory])]) { if (ps.some(f)) continue;
+      const b = acc.filter(p => f(p) && inOne([...ps, p]) && !(p.rate < 0 && wore(p))).map(p => { const q = judge([...ps, p], [r.mode]); return q && { p, q, s: q.score - 0.35 * wore(p) }; }).filter(Boolean).sort((a, b) => b.s - a.s)[0];
+      if (b && b.q.score > r.score - 0.01) { ps = [...ps, b.p]; r = b.q; worn.set(b.p.id, wore(b.p) + 1); } }
+    return { key: ps.map(p => p.id).sort().join(), items: ps.map(p => real.get(p.id)), mode: r.mode, note: r.note, warn: r.warn, score: r.score }; });
+  return { looks: looksOut.filter((o, i, a) => a.findIndex(x => x.key === o.key) === i), partners };
+}
+// One question worth asking about a piece: how dressy it is, or what it's made of, only when the answer would change what goes with it
+// (2 or more of its top 5 partners in some slot). null = nothing to ask.
+export function askAbout(items, it, c = {}) {
+  if (!CLOTHES.includes(it.cat)) return null;
+  const top = p => looksFor(items.filter(x => x.id !== it.id), [p], { ...c, only: true }).partners, base = top(it);
+  const moves = x => { const now = top({ ...it, ...x }); return Math.max(...Object.keys(base).map(s => base[s].filter(p => !now[s]?.includes(p)).length)); };
+  if (it.dress == null && !it.askNo?.includes('dress') && !DRESS.some(([re]) => re.test(kn(it))) && [0, 1, 2].some(v => v !== dress(it) && moves({ dress: v }) >= 2)) return { field: 'dress' };
+  const mats = !it.material && !isDenim(it) && !it.askNo?.includes('material') ? (matsForKind(kn(it)) ?? []).slice(0, 5) : [];
+  return mats.length > 1 && mats.some(m => moves({ material: m }) >= 2) ? { field: 'material', options: mats } : null;
+}
+// A piece with few looks: the one basic you don't own that adds the most looks by itself. The 2 most used per slot get tried alone,
+// since a coat that only works with shoes you don't have either is no help. { name, n: looks added } or null.
+export function openUp(items, it, c = {}) {
+  const ghosts = Object.entries(BASICS).filter(([, [cat]]) => cat !== it.cat && cat !== 'Accessories').flatMap(([type, [, , , colors]]) => colors.slice(0, 4).map(col => basicPiece(type, col))).filter(g => !items.some(i => sameJob(i, g) && tone(i) === tone(g)));
+  const n = new Map(); for (const o of looksFor([...items, ...ghosts], [it], { ...c, n: 24 }).looks) for (const p of o.items) if (String(p.id).startsWith('buy:')) n.set(p, (n.get(p) ?? 0) + 1);
+  const top = [...n].sort((a, b) => b[1] - a[1]), count = l => looksFor(l, [it], { ...c, n: 12 }).looks.length, now = count(items);
+  const b = ['Tops', 'Bottoms', 'Layers', 'Shoes'].flatMap(cat => top.filter(([p]) => p.cat === cat).slice(0, 2)).map(([p]) => ({ name: p.name, n: count([...items, p]) - now })).sort((a, b) => b.n - a.n)[0];
+  return b?.n > 0 ? b : null;
+}
+
 export function today(items, { t = null, rain = false, season = null, twoShirts = false, patternDay = null, occasion = null, occDress = null, n = 5, rand = Math.random, skip = [], recent = null, like = null, alone = false, wind = false, fresh = null, mood = null, favs = null, pin = null, colls = null, shown = null } = {}) {
   // wind: a windy day leans toward a layer and a shell. fresh: ids you haven't worn in weeks, nudged up so the whole closet gets used
   // skip: what you wore lately (the app sends 4 days). Tops and light layers rest; jackets, coats, pants and shoes can repeat.
@@ -927,8 +1052,7 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
   // built across them mixed worlds (a blazer with camo cargos): only 34% of cards stayed inside one. Now every card comes from one of them,
   // searched one collection at a time (tries scaled to its size, so it costs about what one search of everything did). A piece in no
   // collection fits any. Too few looks inside them (a tiny closet, a pinned piece in none): the old search of everything.
-  const sets = (colls ?? []).map(ids => new Set(ids)).filter(c => c.size), any = new Set(sets.flatMap(c => [...c]));
-  const inOne = sets.length ? ps => { const q = ps.filter(p => any.has(p.id)); return !q.length || sets.some(c => q.every(p => c.has(p.id))); } : null;
+  const coll = collSets(colls), { sets, any, one: inOne } = coll;
   let list = [];
   if (inOne) { const seen = new Set(), loose = pool.filter(p => !any.has(p.id));
     for (const c of sets) { const sub = pool.filter(p => c.has(p.id) || !any.has(p.id) && p !== anchor);
@@ -937,17 +1061,18 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
     if (list.length < n * 2) list = []; }
   if (!list.length) list = collect(pool, { ...gen, anchor }, VISIBLE(), 30).filter(fine);
   // below 5° a coat is a nudge, not a must (v5.76): your one coat was in all 12 cards; tee + hoodie + jacket is warm enough too
-  const temp = o => { const w = lookWarmth(o.items); return (w < lo ? -(lo - w) : w > hi ? -0.7 * (w - hi) : 0) + (coat && o.items.some(p => warmth(p) >= 5) ? 0.6 : 0); };
+  // v6.52: weather, occasion, dressiness and collection size are weighed the same way on the piece page and in the builder
+  const weigh = ps => nudges(ps, { t, rain, wind, occasion, occDress, coat, coll });
   // shown (v5.84): clothes on the decks you shuffled past today. 69% of a shuffled deck was clothes you'd just seen, so Shuffle felt
   // like the same outfits again; each one seen costs a little now, so new pieces come up first.
   const seenPen = o => shown?.size ? Math.min(2.4, o.items.filter(p => p.cat !== 'Accessories' && shown.has(p.id)).length * 0.6) : 0;
   // pattern on pattern: about one day in three, one look that day. Picked before the deck (v5.86): cutting them after left 6 of 12 cards
   // in casual on cold days, where most flannel looks have a second print.
   let twoPrints = (patternDay ?? rand() < 0.35) ? 0 : 1; { const pp = o => patterns(o.items).length >= 2, keep = new Set(list.filter(pp).sort((a, b) => b.score - a.score).slice(0, twoPrints ? 0 : 1)); list = list.filter(o => !pp(o) || keep.has(o)); }
-  const scored = list.map(o => ({ ...o, score: o.score + occasionFit(o.items, occasion, occDress) + likeness(o.items, like) + (rain || wind ? Math.min(1, o.items.filter(rainy).length * 0.5) : 0) - (rain ? o.items.reduce((x, p) => x + wetBad(p), 0) : 0) + temp(o) + moodFit(o, mood) + (fresh ? Math.min(0.6, o.items.filter(p => fresh.has(p.id)).length * 0.3) : 0) + rand() * 0.5 - seenPen(o) }));
+  const scored = list.map(o => ({ ...o, score: o.score + weigh(o.items) + likeness(o.items, like) + moodFit(o, mood) + (fresh ? Math.min(0.6, o.items.filter(p => fresh.has(p.id)).length * 0.3) : 0) + rand() * 0.5 - seenPen(o) }));
   // warm enough (v5.73): below 12° enough warmth stacked up. v5.86: the deck is built at the warmest level that fills it, stepping down toward
   // almost warm enough. Fewer stacks count since v5.84 (no hoodie under a jacket), and in casual at 2° the warm-enough looks were nearly all
-  // one green puffer: it took 10 of 12 cards, or the deck stopped at 6. temp() still ranks the warmer looks first inside a level.
+  // one green puffer: it took 10 of 12 cards, or the deck stopped at 6. weigh() still ranks the warmer looks first inside a level.
   // a new top every card; pants, shoes, a layer, the same cap or chain at most twice each (a layer on at most 2: varied() lifts it when you own few)
   let res = [];
   // never more than 2.5 short of warm enough (a tee and hoodie at -5° is wrong even to fill a deck); no limit only when nothing else exists
@@ -967,7 +1092,7 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
   const proven = [];
   if (!anchor && favs?.length && res.length >= 6) { const ok = new Set(pool.map(p => p.id)), taken = new Set();
     const cand = favs.filter(ps => complete(ps) && ps.every(p => ok.has(p.id)) && !recent?.has(ps.map(p => p.id).sort().join()) && stackOk(ps) && lookWarmth(ps) >= lo - 1.5 && lookWarmth(ps) <= hi + 1 && (!inOne || inOne(ps)) && taste(ps) != null)
-      .map(ps => ({ ps, s: (scoreOutfit(ps, bestMode(ps)?.mode ?? 'classic')?.score ?? 2) + temp({ items: ps }) + moodFit({ items: ps }, mood) + rand() * 1.2 })).sort((a, b) => b.s - a.s);
+      .map(ps => ({ ps, s: (scoreOutfit(ps, bestMode(ps)?.mode ?? 'classic')?.score ?? 2) + weigh(ps) + moodFit({ items: ps }, mood) + rand() * 1.2 })).sort((a, b) => b.s - a.s);
     for (const c of cand) { if (proven.length === 3) break; const top = c.ps.find(p => p.cat === 'Tops'); if (taken.has(top?.id)) continue; taken.add(top?.id); proven.push(c.ps); } }
   if (!anchor && favs?.length && res.length >= 4) { const ok = new Set(pool.map(p => p.id)), upper = ps => ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers'), seen = new Set(res.map(o => o.key)), done = [];
     const cand = favs.map(ps => [rand(), ps]).sort((a, b) => a[0] - b[0]).map(x => x[1]).filter(ps => upper(ps).length && new Set(upper(ps).map(slotOf)).size === upper(ps).length && upper(ps).every(p => ok.has(p.id)) && lookWarmth(upper(ps)) >= lo && lookWarmth(upper(ps)) <= hi + 1 && stackOk(ps));

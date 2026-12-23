@@ -1,2 +1,2 @@
-2026.12.22 · v6.51
-A photo that looks like one you have now waits for you: see both, add it anyway. Cleaner chains, before and after for cutouts, one color picker with taupe, backups you can check.
+2026.12.23 · v6.52
+What goes with a piece got smarter: looks stay in one collection, fit today's weather and layer the way you do. Pick the occasion, tap a piece to swap it, or say not for me.

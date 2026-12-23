@@ -63,7 +63,16 @@ log(!d().querySelector('.bootfail'), 'The app starts (no "couldn\'t load" screen
 // The demo closet boots with real-looking data (v5.73: a boot crash only showed with pieces and logs, an empty closet hid it)
 { const f3 = Object.assign(document.createElement('iframe'), { src: './?db=demo' }); f3.style.cssText = 'width:390px;height:300px'; document.body.append(f3);
   await new Promise(r => f3.onload = r); await wait(4000); const d3 = f3.contentWindow.document;
-  log(!d3.querySelector('.bootfail') && !!d3.querySelector('.dcard'), 'Demo closet starts and Today shows looks'); f3.remove(); await wait(300); }
+  log(!d3.querySelector('.bootfail') && !!d3.querySelector('.dcard'), 'Demo closet starts and Today shows looks');
+  // v6.52: the looks around a piece arrive, fit the screen, hold still, and "12 more" adds without changing the first ones
+  const w3 = f3.contentWindow; w3.addEventListener('error', e => errors.push(e.message)); w3.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+  const q = s => [...d3.querySelectorAll(s)], keys = () => q('#made .dcard [data-buildkey]').map(b => b.dataset.buildkey), until = async f => { for (let i = 0; i < 50 && !f(); i++) await wait(200); }, same = (a, b) => a.every((k, i) => b[i] === k);
+  q('nav [data-go="closet"]')[0]?.click(); await until(() => q('.item[data-open]').length); const look = async () => { q('.item[data-open]')[0].click(); await until(() => q('#sheet [data-made]').length); q('#sheet [data-made]')[0].click(); await wait(100); await until(() => !q('.madewait').length); };
+  await look(); const a = keys(); log(a.length > 0, `A piece shows looks (${a.length})`); log(d3.getElementById('sheet').scrollWidth <= 390, 'Looks around a piece fit the screen');
+  q('#made [data-mademore]')[0]?.click(); await wait(100); await until(() => !q('[data-mademore]').some(b => b.disabled)); const b = keys(); log(b.length > a.length && same(a, b), `12 more keeps the first ${a.length} and adds ${b.length - a.length}`);
+  d3.getElementById('sheet').close(); await wait(300); await look(); log(same(b, keys()) && keys().length === b.length, 'Opening the piece again shows the same looks');
+  q('#made [data-mswap]')[0]?.click(); await wait(200); log(keys()[0] !== b[0], 'Tapping a piece in a look swaps it');
+  f3.remove(); await wait(300); }
 // Restore / sync on a throwaway closet (?db=selftest): a backup from "another device" lands, and your real closet is never touched
 { const f2 = Object.assign(document.createElement('iframe'), { src: './?db=selftest' }); f2.style.cssText = 'width:390px;height:300px'; document.body.append(f2);
   await new Promise(r => f2.onload = r); await wait(1800); const w2 = f2.contentWindow, d2 = w2.document;

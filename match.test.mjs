@@ -1141,3 +1141,39 @@ console.log('edges ok');
   assert.equal(m.seasonFit(m.WADA_PALS[121], { good: ['brown', 'olive'], avoid: ['pink'] }).good >= 1, true);
   console.log('wada palettes v6.47 ok');
 }
+
+// v6.52: what goes with a piece
+{
+  const m = await import('./match.js'); m.setTaste({});
+  const cols = ['#f4f4f4', '#151515', '#1c2541', '#5d5f3d', '#c8b18b', '#6b4a32'], mk = (id, cat, kind, i, x = {}) => it(id, cat, cols[i % cols.length], { kind, name: `${kind} ${id}`, ...x });
+  const C = [...cols.map((_, i) => mk('t' + i, 'Tops', 'Tee', i)), ...cols.map((_, i) => mk('b' + i, 'Bottoms', i % 2 ? 'Jeans' : 'Chinos', i + 1)), ...cols.map((_, i) => mk('l' + i, 'Layers', i % 2 ? 'Work jacket' : 'Hoodie', i + 2)),
+    ...cols.map((_, i) => mk('s' + i, 'Shoes', i % 2 ? 'Boots' : 'Sneakers', i + 1)), mk('cap1', 'Accessories', 'Cap', 1), mk('cap2', 'Accessories', 'Cap', 2), mk('chain', 'Accessories', 'Chain', 0)];
+  const by = new Map(C.map(p => [p.id, p])), half = n => C.filter(p => p.cat === 'Accessories' || +p.id[1] % 2 === n).map(p => p.id), colls = [half(0), half(1)], t0 = by.get('t0');
+  const go = (fixed, x = {}) => m.looksFor(C, fixed, { n: 6, colls, ...x }), ids = l => l.map(o => o.key).join('|'), one = go([t0]).looks;
+  assert.ok(one.length >= 3 && one.every(o => o.items.includes(t0) && m.complete(o.items)), 'whole looks, always with the piece');
+  assert.ok(one.every(o => m.collSets(colls).one(o.items)), 'every look stays in one collection');
+  assert.equal(ids(go([t0]).looks), ids(one), 'the same piece gives the same list');
+  assert.notEqual(ids(go([t0], { seed: 1 }).looks), ids(one), 'shuffle gives another list');
+  const core = o => o.items.filter(p => p.cat !== 'Accessories').map(p => p.id).sort().join(), had = one.map(o => o.items), more = go([t0], { had }).looks;
+  assert.ok(more.length && more.every(o => !one.some(x => core(x) === core(o))), '12 more only adds new looks');
+  assert.ok(go([t0], { t: 3 }).looks.every(o => o.items.some(p => p.cat === 'Layers')), 'a layer when it is cold');
+  assert.ok(go([t0], { rest: ['b2'] }).looks.every(o => !o.items.includes(by.get('b2'))), 'resting pieces stay out');
+  assert.ok(go([by.get('b0')], { skip: ['t0'] }).looks.every(o => !o.items.includes(t0)), 'a top worn lately stays out');
+  assert.ok(go([t0, by.get('b1')]).looks.length, 'two pieces from different collections still get looks: that is your call');
+  assert.ok(Object.values(go([t0]).partners).every(l => l.length && l.length <= 5), 'the best partners, 5 at most');
+  // saved looks pull similar pieces up: brown boots under navy chinos, borrowed from the closest pair you saved
+  const voted = m.looksFor(C, [by.get('b0')], { only: true, looks: Array.from({ length: 4 }, () => [by.get('t2'), by.get('b0'), by.get('s3')]) }).partners.Shoes;
+  assert.equal(voted[0].id, 's3', 'the shoes you wear with it come first');
+  // dressiness: track pants with a blazer costs, unless you put them together
+  const blazer = it('bl', 'Layers', '#151515', { kind: 'Blazer' }), track = it('tr', 'Bottoms', '#151515', { kind: 'Track pants' });
+  assert.equal(m.dressClash([blazer, track]), true); m.setTaste({ liked: [{ ids: ['bl', 'tr'], w: 1 }] }); assert.equal(m.dressClash([blazer, track]), false, 'saved together, so it is fine'); m.setTaste({});
+  assert.ok(m.nudges([t0, by.get('b2'), by.get('s2')], { coll: m.collSets([['t0', 'b2', 's2', 'l0']]) }) > m.nudges([t0, by.get('b2'), by.get('s2')], { coll: m.collSets([C.map(p => p.id)]) }) - 1e-9, 'a small collection counts at least as much as a big one');
+  // the question: never asked twice, and only about clothes
+  assert.equal(m.askAbout(C, by.get('cap1'), {}), null); assert.equal(m.askAbout(C, { ...t0, dress: 1, material: 'Cotton' }, {}), null, 'nothing left to ask');
+  assert.equal(m.askAbout(C, { ...t0, askNo: ['dress', 'material'] }, {}), null, 'not sure means not again');
+  const bare = C.filter(p => p.cat !== 'Shoes'), open = m.openUp(bare, t0, {}); assert.ok(open && open.n > 0 && Object.values(m.BASICS).some(([cat, kind]) => cat === 'Shoes' && m.openUp(bare, t0, { t: 3, season: 'cold' }).name.toLowerCase().includes(kind.toLowerCase())), 'with no shoes, a basic pair is what would help, cold day or not');
+  // swaps: the context changes the order, never the score shown
+  const o = one[0].items, plain = m.rankSwaps(C, o, 'Shoes'), ctx = m.rankSwaps(C, o, 'Shoes', undefined, { ctx: { colls, looks: [] } }), sc = l => Object.fromEntries(l.map(x => [x.item.id, x.score]));
+  assert.deepEqual(sc(ctx), sc(plain));
+  console.log('what goes with this v6.52 ok');
+}

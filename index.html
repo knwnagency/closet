@@ -42,11 +42,11 @@ setTimeout(() => { if (window.__appReady) return; const d = document.createEleme
 </script>
 <script type="module">
 import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TASKS, knows, keepDeck, colorDeck, trainDays } from './progress.js';
-import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, warmth, JEWEL } from './match.js';
+import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, stackOk, warmth, JEWEL, nudges as lookNudge, alike } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow, samePic, growOnBlack, clearBlack, fadeTop, pictureBand, pieceBox, edgeSharp } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
 import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
-const VERSION = '2026.12.22 · v6.51'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.23 · v6.52'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 // v6.48: in-between colors (stone flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
 const INBETWEEN = { charcoal: '#3b3b3d', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
@@ -361,7 +361,9 @@ const canS = sl => ACC_SLOTS.includes(sl) ? (mine => p => SLOTS.Accessory(p) && 
 const swapSlot = (sl, p) => sl === 'Layers' && p?.cat === 'Tops' && !openShirt(p) ? 'Over' : sl; // a shirt goes under a jacket, never over it // what can go in a slot (a button-up only once a tee is on)
 // Ranked options for a slot. With two layers, the other layer stays out of the list (and out of the scoring, which knows one layer).
 const swapsFor = (slot, outfit) => { const other = slot === 'Outer' ? outfit.find(inS('Layers')) : slot === 'Layers' ? outfit.find(inS('Outer')) : null;
-  const cur = outfit.filter(inS(slot)); return rankSwaps(buildItems().filter(p => p !== other), outfit.filter(p => p !== other), slot === 'Outer' ? 'Layers' : slot === 'Over' ? 'Tops' : slot, undefined, { rest: outfit.filter(p => p !== other && !cur.includes(p)), fits: canS(slot) }); };
+  const cur = outfit.filter(inS(slot)); return rankSwaps(buildItems().filter(p => p !== other), outfit.filter(p => p !== other), slot === 'Outer' ? 'Layers' : slot === 'Over' ? 'Tops' : slot, undefined, { rest: outfit.filter(p => p !== other && !cur.includes(p)), fits: canS(slot), ctx: buildCtx() }); };
+// v6.52: the builder ranks by your collections and looks too, like the piece page
+const buildCtx = () => { const k = `${S.coll}|${S.saved.length}|${S.log.length}|${S.items.length}`; if (buildCtx.k !== k) { buildCtx.k = k; buildCtx.v = lookIds().map(ids => ids.map(byId).filter(Boolean)); } return { colls: collLists(), looks: buildCtx.v }; };
 const SLOT_LABEL = { Tops: 'Top', Layers: 'Layer', Over: 'Layer on top', Outer: 'Outer layer', Bottoms: 'Bottoms', Shoes: 'Shoes', Hat: 'Hat', Belt: 'Belt', Accessory: 'Accessory', Extra: 'Another accessory', Extra2: 'Another accessory', Extra3: 'Another accessory', Extra4: 'Another accessory' };
 // v6.30: clothing sizes first (what a gift needs), body measurements after. Share sends the sizes, never height or weight.
 const MEASURE = [['top', 'Shirt size', 'L'], ['bottom', 'Pants (waist x length)', '32x32'], ['jacket', 'Jacket size', 'L'], ['dress', 'Dress shirt (neck/sleeve)', '15.5/33'], ['shoe', 'Shoe size', '10.5'],
@@ -431,7 +433,7 @@ const seasonSwap = () => { const sn = seasonNow(); if (!sn) return null; const k
 function seasonNow() { const o = S.profile?.season; if (o === 'off') return null; if (o === 'cold' || o === 'warm') return o; const m = (new Date().getMonth() + ((S.profile?.wx?.lat ?? 1) < 0 ? 6 : 0)) % 12; return m >= 10 || m <= 2 ? 'cold' : m >= 4 && m <= 8 ? 'warm' : null; }
 const dayHash = d => [...d].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7); // pattern on pattern: a set day in three, so Shuffle doesn't re-roll it
 // What Work means for you (Me › Settings): casual 1, smart 1.5 (default), dressy 2
-const occLevel = () => S.occ === 'work' ? ({ casual: 1, smart: 1.5, dressy: 2 })[S.profile?.workDress ?? 'smart'] : null;
+const occLevel = (occ = S.occ) => occ === 'work' ? ({ casual: 1, smart: 1.5, dressy: 2 })[S.profile?.workDress ?? 'smart'] : null;
 // The last few days of logs: tops rest 4 days, a whole look waits 2 weeks
 const loggedSince = n => { const from = dayKey(new Date(Date.now() - n * 864e5)), to = dayKey(); return S.log.filter(l => l.day.slice(0, 10) >= from && l.day.slice(0, 10) < to); };
 // colls (v5.83): on all clothes, every card comes from one of your collections (inside one, the pieces already are).
@@ -1305,13 +1307,15 @@ const OFF = [['piece', "I don't wear these", 'Which ones?'], ['pair', "These don
 const restingIds = () => new Set((S.profile?.rest ?? []).filter(r => r.until > dayKey()).map(r => r.id));
 const restFor = (ids, days) => { const until = dayKey(Date.now() + days * 864e5); S.profile = { k: 'me', ...S.profile, rest: [...(S.profile?.rest ?? []).filter(r => r.until > dayKey() && !ids.includes(r.id)), ...ids.map(id => ({ id, until }))] }; };
 const OFF_MIN = { piece: 1, pair: 2, colors: 2 };
+// a look on Today, or one around a piece (v6.52)
+const offLook = key => S.deck?.looks.find(l => l.key === key) ?? (o => o && { key, ids: o.items.map(p => p.id) })(S.made?.find(o => o.key === key));
 function openOff(key) {
-  const look = S.deck?.looks.find(l => l.key === key); if (!look) return;
+  const look = offLook(key); if (!look) return;
   const ps = look.ids.map(byId).filter(Boolean), note = S.offPick?.key === key ? sheet.querySelector('[name=offnote]')?.value ?? S.offPick.note ?? '' : ''; // a note typed for another look stays with it
   const st = S.offPick = S.offPick?.key === key ? { ...S.offPick, note } : { key, why: [], piece: [], pair: [], colors: [], note };
   const choices = kind => kind === 'colors' ? [...new Set(ps.filter(p => p.cat !== 'Accessories').map(p => colorName(p.color)))].map(n => [n, `<i class="dot" style="background:${ps.find(p => colorName(p.color) === n).color}"></i>${n}`])
     : ps.map(p => [p.id, `<img src="${src(p)}" alt="">${esc(p.name)}`]);
-  const ready = st.why.length && st.why.every(k => !OFF_MIN[k] || st[k].length >= OFF_MIN[k]), y = sheet.open ? sheet.scrollTop : 0; // each tap redraws: stay where you were
+  const ready = st.why.length && st.why.every(k => !OFF_MIN[k] || st[k].length >= OFF_MIN[k]), y = sheet.open && sheet.querySelector('.offsheet') ? sheet.scrollTop : 0; // each tap redraws: stay where you were
   showSheet(`<div class="pad offsheet"><div class="pickhead"><div><div class="eyebrow">Not for me</div><h2>What's off?</h2></div>${closeBtn}</div>
     <div class="offlook">${flat(ps)}</div><p class="sub">Tap everything that fits.</p>
     <div class="offs">${OFF.map(([k, l]) => `<button class="tag ${st.why.includes(k) ? '' : 'o'}" data-offwhy="${key}|${k}" aria-pressed="${st.why.includes(k)}">${l}</button>`).join('')}</div>
@@ -1321,7 +1325,7 @@ function openOff(key) {
 }
 const pairsOf = xs => xs.flatMap((a, i) => xs.slice(i + 1).map(b => [a, b])); // 3 pieces that don't go = 3 pairs that never meet again
 async function applyOff(key) {
-  const look = S.deck?.looks.find(l => l.key === key), st = S.offPick; if (!look || !st) return;
+  const look = offLook(key), st = S.offPick; if (!look || !st) return;
   const ps = look.ids.map(byId).filter(Boolean), p0 = S.profile ?? { k: 'me' }, note = (sheet.querySelector('[name=offnote]')?.value ?? st.note ?? '').trim(), msg = [], why = st.why;
   if (why.includes('piece')) { for (const id of st.piece) { const it = byId(id); it.rate = -1; it.rateAsked = true; await put('items', it); } msg.push(`${st.piece.length > 1 ? `${st.piece.length} pieces` : byId(st.piece[0])?.name} saved for special occasions`); }
   if (why.includes('pair')) { p0.never = [...(p0.never ?? []), ...pairsOf(st.pair)]; msg.push(st.pair.length > 2 ? `those ${st.pair.length} won't be paired again` : `${st.pair.map(id => byId(id)?.name).join(' + ')} won't be paired again`); }
@@ -1336,9 +1340,12 @@ async function applyOff(key) {
   if (note) p0.notes = [...(p0.notes ?? []), { at: dayKey(), why: why.join(', '), look: ps.map(p => p.name).join(' + '), text: note.slice(0, 300) }].slice(-50); // your words, for Claude
   if (why.some(k => k !== 'today')) { S.nope = [...S.nope, look.ids].slice(-200); await put('profile', { k: 'nope', list: S.nope }); } // this exact look never comes back
   S.profile = p0; await put('profile', S.profile); syncTaste(); S.offPick = null;
-  S.deck.looks = S.deck.looks.filter(l => l.key !== key); S.deck.at = Math.min(S.deck.at, Math.max(0, S.deck.looks.length - 1)); put('profile', S.deck);
+  if (S.deck) { S.deck.looks = S.deck.looks.filter(l => l.key !== key); S.deck.at = Math.min(S.deck.at, Math.max(0, S.deck.looks.length - 1)); put('profile', S.deck); }
   if (why.some(k => ['busy', 'dressy', 'sporty', 'cold', 'warm', 'layers', 'again'].includes(k))) S.deck = null; // a new feel for the whole set
-  sheet.close(); render(); const t = msg.join(' · '); if (t) toast(t[0].toUpperCase() + t.slice(1));
+  const t = msg.join(' · '), back = byId(S.offBack); S.offBack = null;
+  // from a piece: back to its looks, without this one and any other your answer rules out
+  if (back && madeLists.size) { madeLists.forEach((p, k) => madeLists.set(k, p.then(r => ({ ...r, looks: r.looks.filter(o => o.key !== key && (o.own || bestMode(o.items)?.score != null && stackOk(o.items))) })))); openSheet(back.id); await showMade(back); }
+  else { sheet.close(); render(); } if (t) toast(t[0].toUpperCase() + t.slice(1));
 }
 // The line under a Today title says something the title and chip don't: fit, layering, a print echo. Never the color combo again.
 // v5.79: how often you've worn two pieces together (from your log), for the card's why line. Cached until the log changes.
@@ -3233,6 +3240,8 @@ async function guessKinds(it) {
 function openSheet(id) {
   const again = sheet.open && openItem === id ? { y: sheet.scrollTop, open: sheet.querySelector('details.more')?.open } : null;
   const it = byId(id), left = S.items.filter(i => i.review).length; S.dropping = null; if (S.mainPick !== it.id) S.mainPick = null; if (S.mainTry?.id !== it.id) S.mainTry = null; setTimeout(() => fillAngles(it));
+  // v6.52: start on its looks in the background, so they're there when you tap
+  if (!it.review) setTimeout(() => { if (sheet.open && openItem === id) madeFor(it).catch(() => {}); }, 500);
   const n = S.items.filter(i => i.review).indexOf(it) + 1;
   showSheet(`<div class="hero spot"><i class="grab" aria-hidden="true"></i><button type="button" class="zoomer" data-zoom="${it.id}" aria-label="See the photo full screen"><img data-full="${it.id}" src="${srcFull(it)}" alt=""></button>${closeBtn}</div>
   ${anglesHtml(it)}<form>
@@ -3778,6 +3787,7 @@ function outfitByKey(k) {
 }
 // Builder from a piece: just that piece, the rest blank (each slot then lists best matches first). From the tab: blank.
 function buildWith(it) { sheet.close(); startBuild([it]); }
+function startBoth(ids) { sheet.close(); startBuild(ids.map(byId).filter(Boolean)); }
 function startBuild(items = [], ref = null) { S.view = 'build'; setBuild(items.slice()); S.buildRef = ref; scrollTo(0, 0); }
 // v6.22: the inspo a favorite was built off: a pic on your Inspo board (inspo: id) and/or a link (link: Pinterest, any web page).
 // It lives on the favorite; while you build it rides along in S.buildRef, so saving the look (or a tweak of it) keeps it.
@@ -3834,13 +3844,27 @@ function openRefEdit() { const ref = curRef();
     <p class="pickh">A link (Pinterest, Instagram, any page)</p><p class="sub">A pinterest.com/pin/ link shows the pin's picture. In the Pinterest app, Share › Copy link gives a short pin.it link: open it in Safari and copy the address from there, or add a screenshot.</p>
     <form class="reflink" data-form="reflink"><input type="text" name="reflink" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="pinterest.com/pin/… shows the picture" value="${esc(ref?.link ?? '')}" aria-label="Inspo link"><button class="btn ghost">Save link</button></form>
     ${ref ? `<button class="btn ghost wide" data-action="refclear">Remove the inspo from this look</button>` : ''}</div>`); }
-// "Fill the rest": the best pick for each missing slot, one at a time, so each pick sees the ones before it.
-function fillBuild() {
+// ---------- v6.52: what goes with this (the piece page, the builder's Fill the rest and possibilities) ----------
+// What the engine needs besides the pieces: your collections, your looks, today's weather and what's resting. now: false = planning for any day.
+const lookIds = () => [...S.saved, ...wornLooks()].map(r => r.ids);
+const layerShare = () => { const ls = lookIds().map(ids => ids.map(byId).filter(Boolean)).filter(completeLook); return ls.length < 5 ? null : ls.filter(ps => ps.some(p => p.cat === 'Layers')).length / ls.length; };
+const collLists = () => S.coll ? null : S.colls.map(c => c.ids ?? []);
+// The temperature in steps, so a degree up or down doesn't reshuffle a piece's list
+const tStep = t => t == null ? null : t < 0 ? -3 : t < 5 ? 3 : t < 12 ? 8 : t < 18 ? 15 : t < 24 ? 21 : 27;
+const aroundOpts = ({ now = true, occ = null, n = 12, seed = 0 } = {}) => ({ n, seed, colls: collLists(), layerShare: layerShare(), alone: !!S.profile?.hoodieAlone, occasion: occ, occDress: occLevel(occ),
+  ...(now ? { t: tStep(dressTemp(weatherNow()?.t)), rain: wetToday(), wind: windy(), season: seasonNow(), rest: [...restingIds()], skip: loggedSince(4).flatMap(l => l.ids) } : {}) });
+const aroundJob = async (fixed, okItems, opts, more = {}) => { const r = await runJob('around', { items: S.items, okIds: okItems.map(p => p.id), fixed: fixed.map(p => p.id), looks: lookIds(), opts, ...more });
+  return { ...r, looks: r.looks.map(o => ({ ...o, items: o.ids.map(byId).filter(Boolean) })) }; };
+// The builder plans for today's weather, unless what you picked says otherwise (shorts in December)
+const buildOpts = n => aroundOpts({ n, occ: S.occ, now: forWeather(S.build, dressTemp(weatherNow()?.t), wetToday(), seasonNow()).length === S.build.length });
+// "Fill the rest": the best whole look around what you picked, layer and cap included. Nothing found: the best piece for each empty slot.
+async function fillBuild() {
+  const was = keyOf(S.build), r = await aroundJob(S.build, buildItems(), buildOpts(1)); if (keyOf(S.build) !== was) return;
+  if (r.looks[0]) return setBuild(r.looks[0].items);
   const next = S.build.slice();
-  for (const s of ['Bottoms', 'Tops', 'Shoes']) if (!next.some(SLOTS[s])) { const r = rankSwaps(buildItems(), next, s); const best = r.find(x => x.score != null) ?? r[0]; if (best) { next.push(best.item); S.dropped = s; } }
+  for (const s of ['Bottoms', 'Tops', 'Shoes']) if (!next.some(SLOTS[s])) { const o = rankSwaps(buildItems(), next, s), best = o.find(x => x.score != null) ?? o[0]; if (best) { next.push(best.item); S.dropped = s; } }
   setBuild(next);
 }
-// "See what you can make": the 5 best outfits around this piece, across every style, shown right in its sheet.
 // On a piece: the color combos it can complete and the style rules its looks follow (Inspo › Combos and Rules, from this piece).
 function partOf(it) {
   const cs = comboCards().filter(x => x.have === x.c.slots.length && x.per.some(k => k.ps.includes(it))).sort((a, b) => hue(b) - hue(a)).slice(0, 6);
@@ -3849,23 +3873,64 @@ function partOf(it) {
   return cs.length || rs.length ? `<div class="partof">${cs.length ? `<span class="mono">Combos it completes</span><div class="tags">${cs.map(x => `<button class="tag o" data-combo="${esc(x.c.text)}">${esc(x.c.text)}</button>`).join('')}</div>` : ''}
     ${rs.length ? `<span class="mono">Rules its looks follow</span><div class="tags">${rs.map(([id, t]) => `<button class="tag o" data-rule="${id}">${t}</button>`).join('')}</div>` : ''}</div>` : '';
 }
-function showMade(it) {
-  const box = sheet.querySelector('#made'); if (!box) return;
-  // v6.15: 12 to start and 12 more a tap; in a capsule you can widen to the whole closet
-  if (S.madeIt !== it.id) { S.madeIt = it.id; S.madeN = 12; S.madeAll = false; }
-  const was = S.made?.length ?? 0, more = was && S.madeN > 12, cap = S.coll && !S.madeAll && capName();
-  // a look with a warning never leads
-  S.made = madeWith([...new Set([...(S.madeAll ? S.items.filter(i => !i.dirty && !i.stored) : pool()), it])], it, S.madeN).sort((a, b) => !!a.warn - !!b.warn);
-  box.innerHTML = S.made.length ? `<div class="decide"><div class="looks-h"><span>${S.made.length} ways to wear it</span><span>${S.coll ? `<button type="button" class="tag o" data-madeall="${it.id}">${S.madeAll ? 'just this capsule' : 'use whole closet'}</button>` : 'mixed styles · slide'}</span></div>
-      ${cap ? `<p class="mono madeall">From ${esc(cap.toLowerCase())}</p>` : ''}<div class="deck made">${(used => S.made.map((o, k) => { const [t] = vibeOf(o, used);
-      return `<article class="dcard slide"><div class="dtop"><span class="mono">${pad2(k + 1)} / ${pad2(S.made.length)} · ${esc((MODES[o.mode]?.label ?? o.mode ?? '').toLowerCase())}</span></div><h2 class="display dtitle">${esc(t)}</h2>
-        <button class="flatwrap" data-buildkey="${o.key}" aria-label="Open in the builder">${flat(o.items)}</button><p class="madewhy">${esc([colorsLine(o.items), o.warn ? '' : o.note].filter(Boolean).join(' · '))}</p>
-        <div class="row"><button class="btn ghost" data-save="${o.key}">${heart} ${isFav(o.key) ? 'Saved' : 'Save'}</button><button class="btn" data-wear="${o.key}">Wear today</button></div></article>`; }).join(''))(new Set())}</div>
-      ${S.made.length >= S.madeN ? `<button class="btn ghost wide" data-mademore="${it.id}">More ways to wear it · 12 more</button>` : `<p class="mono madeall">That's every look that passes your rules</p>`}</div>`
-    : `<p class="sub">Nothing complete yet. Add more tops, bottoms or shoes, or try Build with it.</p>`;
-  if (more) { const dk = box.querySelector('.deck'), c = dk?.children[Math.min(was, dk.children.length - 1)]; if (c) dk.scrollLeft = c.offsetLeft - dk.firstElementChild.offsetLeft; return; } // land on the first new look
-  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// The looks around a piece. S.mk: whose list it is and how it's set (occasion, any weather, shuffles). The list holds still: "more" adds to it,
+// and coming back shows the same one until you shuffle, change the settings or edit your closet.
+const MADE_OCC = [['', 'any occasion'], ['errands', 'everyday'], ['work', 'work'], ['date', 'date'], ['club', 'going out']], madeLists = new Map();
+const madePool = it => [...new Set([...(S.madeAll ? S.items.filter(i => !i.dirty && !i.stored) : pool()), it])];
+const madeSet = it => { if (S.mk?.id !== it.id) { S.mk = { id: it.id, occ: '', any: false, seed: 0 }; S.madeAll = false; } return S.mk; };
+const madeKey = it => [it.id, it.updatedAt, S.mk.occ, S.mk.any, S.mk.seed, S.madeAll, S.coll, dayKey(), hashStr(closetSig()), [...restingIds()].join()].join('|');
+// a saved look with this piece you could wear, for the front of the list
+function madeSaved(it, o) { const ok = new Set(forWeather(madePool(it), o.t ?? null, o.rain, o.season).map(p => p.id)), week = new Set(loggedSince(14).map(l => l.key));
+  return S.saved.filter(r => r.ids.includes(it.id)).map(r => ({ key: r.key, items: r.ids.map(byId).filter(Boolean) })).filter(r => completeLook(r.items) && !week.has(r.key) && r.items.every(p => p === it || ok.has(p.id) && !o.rest?.includes(p.id)) && lookNudge(r.items, o) > -1)
+    .map(r => ({ ...bestMode(r.items), ...r, own: true })).filter(r => r.score != null).sort((a, b) => b.score - a.score)[0]; }
+function madeFor(it, more = false) { madeSet(it); const k = madeKey(it), have = madeLists.get(k); if (have && !more) return have;
+  const p = (async () => { const old = more ? await have : null, opts = aroundOpts({ now: !S.mk.any, occ: S.mk.occ || null, seed: S.mk.seed }), own = !old && !S.mk.seed ? madeSaved(it, opts) : null;
+    const had = [...(old?.looks ?? []).map(o => o.items), ...(own ? [own.items] : []), ...(S.mk.had ?? [])];
+    const r = await aroundJob([it], madePool(it), opts, { had: had.map(ps => ps.map(p => p.id)), extras: !old });
+    return { ...(old ?? r), looks: [...(old?.looks ?? []), ...(own ? [own] : []), ...r.looks], done: r.looks.length < opts.n }; })();
+  madeLists.set(k, p); if (madeLists.size > 20) madeLists.delete(madeLists.keys().next().value); return p; }
+// Why this look, from what you did before: two pieces you wore or saved together, or one of them with something like the other.
+// Falls back to the colors and the style rule. said: reasons already used in this list, so 12 cards don't all say the same thing.
+function madeWhy(o, it, said) { if (o.own) return 'You saved this look';
+  const cl = o.items.filter(p => p.cat !== 'Accessories'), low = p => p.name.toLowerCase(), th = p => p === it ? 'this' : `the ${low(p)}`, kind = p => (p.kind || p.cat).toLowerCase(), like = p => /s$/.test(kind(p)) ? `${kind(p)} like these` : `${/^[aeiou]/.test(kind(p)) ? 'an' : 'a'} ${kind(p)} like this`, out = [];
+  for (const [verb, rs] of [['wore', S.log], ['saved', S.saved]]) for (const r of rs) { const ps = r.ids.map(byId).filter(p => p && p.cat !== 'Accessories');
+    for (const p of cl) { if (!ps.includes(p)) continue;
+      for (const q of cl) { if (q === p) continue;
+        if (ps.includes(q)) out.push([(verb === 'wore' ? 4 : 3) + (p === it || q === it ? 1 : 0), p === it || q !== it ? `You ${verb} ${th(p)} with ${th(q)}` : `You ${verb} this with ${th(p)}`]);
+        else if (ps.some(x => x.cat === q.cat && alike(x, q) >= 0.8)) out.push([(verb === 'wore' ? 2 : 1) + (p === it || q === it ? 1 : 0), q === it ? `You ${verb} ${th(p)} with ${like(q)}` : `You ${verb} ${th(p)} with something like the ${low(q)}`]); } } }
+  const b = out.sort((x, y) => y[0] - x[0]).find(([, l]) => !said.has(l)); if (b) { said.add(b[1]); return b[1]; }
+  return [colorsLine(o.items), o.warn || / \+ /.test(o.note) ? '' : o.note].filter(Boolean).join(' · '); }
+const madeCard = (o, k, n, it, used, said) => `<article class="dcard slide" data-mk="${k}"><div class="dtop"><span class="mono">${pad2(k + 1)} / ${pad2(n)} · ${o.own ? 'you saved this' : esc((MODES[o.mode]?.label ?? o.mode ?? '').toLowerCase())}</span></div><h2 class="display dtitle">${esc(vibeOf(o, used)[0])}</h2>
+  <button class="flatwrap" data-buildkey="${o.key}" aria-label="Open in the builder">${flat(o.items)}</button><p class="madewhy">${esc(o.why ??= madeWhy(o, it, said))}</p>
+  <span class="mono">tap a piece to swap it, the rest stays</span><div class="strip mswap">${o.items.map(p => p === it ? `<button type="button" class="on" disabled aria-label="${esc(p.name)} stays"><img src="${src(p)}" alt=""></button>` : `<button type="button" data-mswap="${k}|${p.id}" aria-label="Swap ${esc(p.name)}"><img src="${src(p)}" alt=""></button>`).join('')}</div>
+  <div class="row madeacts"><button class="btn ghost" data-save="${o.key}">${heart} ${isFav(o.key) ? 'Saved' : 'Save'}</button><button class="btn" data-wear="${o.key}">Wear today</button><button class="icon" data-offmade="${o.key}" aria-label="Not for me">${svg('M7 14V4M7 14l4 6c1.2 0 2-1 1.7-2.2L12 14h5.5a2 2 0 0 0 2-2.3l-1-6A2 2 0 0 0 16.5 4H7M7 14H4V4h3')}</button></div></article>`;
+async function showMade(it, { more = false, stay = false } = {}) {
+  const box = sheet.querySelector('#made'); if (!box || !it) return; madeSet(it);
+  const w = weatherNow(), was = more ? S.made?.length ?? 0 : 0, cap = S.coll && !S.madeAll && capName(), pills = `<div class="occ madeocc">${MADE_OCC.map(([k, l]) => `<button type="button" class="pill ${S.mk.occ === k ? 'on' : ''}" aria-pressed="${S.mk.occ === k}" data-mocc="${k}">${l}</button>`).join('')}</div>
+    <div class="occ madeocc">${[[false, w ? `today, ${tempText(dressTemp(w.t))}` : 'this season'], [true, 'any weather']].map(([v, l]) => `<button type="button" class="pill ${S.mk.any === v ? 'on' : ''}" aria-pressed="${S.mk.any === v}" data-mwx="${v ? 1 : ''}">${l}</button>`).join('')}${S.coll ? `<button type="button" class="pill" data-madeall="${it.id}">${S.madeAll ? 'just this capsule' : 'use whole closet'}</button>` : ''}</div>`;
+  if (!more && !stay) { box.innerHTML = `<div class="decide"><div class="looks-h"><span>ways to wear it</span></div>${pills}<p class="sub madewait" role="status">Finding looks…</p></div>`; box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  // the last check: you moved on while it searched
+  const key = madeKey(it), r = await madeFor(it, more); if (!box.isConnected || openItem !== it.id || madeKey(it) !== key) return;
+  S.made = r.looks; const used = new Set(), said = new Set(r.looks.map(o => o.why)), n = r.looks.length, lab = { Tops: 'tops', Bottoms: 'bottoms', Layers: 'layers', Shoes: 'shoes' };
+  box.innerHTML = `<div class="decide"><div class="looks-h"><span>${n ? `${n} way${n === 1 ? '' : 's'} to wear it` : 'ways to wear it'}</span>${n > 3 ? `<button type="button" class="tag o" data-mshuf="${it.id}">${ic('shuffle')} shuffle</button>` : ''}</div>${pills}
+      ${cap ? `<p class="mono madeall">From ${esc(cap.toLowerCase())}</p>` : ''}
+      ${n ? `<div class="deck made">${r.looks.map((o, k) => madeCard(o, k, n, it, used, said)).join('')}</div>
+      ${r.done ? `<p class="mono madeall">That's every look that passes your rules</p>` : `<button class="btn ghost wide" data-mademore="${it.id}">More ways to wear it · 12 more</button>`}` : `<p class="sub">Nothing complete for ${S.mk.occ ? MADE_OCC.find(([k]) => k === S.mk.occ)[1] : S.mk.any ? 'this piece' : "today's weather"} yet. Try ${S.mk.occ ? 'any occasion' : S.mk.any ? 'the whole closet, or Build with it' : 'any weather'}.</p>`}
+      ${r.open ? `<p class="sub madeopen">What would help most: <b>${esc(r.open.name.toLowerCase())}</b>.</p>` : ''}
+      ${r.ask ? `<div class="issue madeask"><span>${r.ask.field === 'dress' ? 'How dressy is it?' : 'What is it made of?'} Your answer changes what goes with it.</span><span class="row">${(r.ask.field === 'dress' ? [[0, 'sporty'], [1, 'everyday'], [2, 'dressy']] : r.ask.options.map(m => [m, m])).map(([v, l]) => `<button type="button" class="btn ghost" data-mask="${it.id}|${r.ask.field}|${v}">${l}</button>`).join('')}<button type="button" class="btn ghost" data-mask="${it.id}|${r.ask.field}|">not sure</button></span></div>` : ''}
+      ${Object.entries(r.partners ?? {}).filter(([, ids]) => ids.length).map(([s, ids]) => `<div class="looks-h"><span>best ${lab[s]} with it</span><span>tap to build with both</span></div><div class="strip">${ids.map(byId).filter(Boolean).map(p => `<button type="button" data-both="${it.id}|${p.id}" aria-label="Build with ${esc(p.name)}"><img src="${src(p)}" alt=""></button>`).join('')}</div>`).join('')}</div>`;
+  // land on the first new look
+  if (more) { const dk = box.querySelector('.deck'), c = dk?.children[Math.min(was, dk.children.length - 1)]; if (c) dk.scrollLeft = c.offsetLeft - dk.firstElementChild.offsetLeft; }
 }
+// Tap a piece in a look: the next best one for that spot that works with everything else you kept. Around and back to the first.
+function swapMade(k, pid) { const o = S.made?.[k], it = byId(S.mk?.id), p = byId(pid); if (!o || !it || !p) return;
+  const rest = o.items.filter(x => x !== p), sl = slotOf(p), cy = o.cy?.sl === sl && o.cy.ids[o.cy.at] === pid ? o.cy : (() => { const a = aroundOpts({ now: !S.mk.any, occ: S.mk.occ || null });
+    const ids = rankSwaps(forWeather(madePool(it), a.t ?? null, a.rain, a.season).filter(x => !rest.includes(x) && !a.rest?.includes(x.id)), o.items, sl, undefined, { rest, ctx: buildCtx() }).filter(x => x.score != null && x.item !== p).slice(0, 12).map(x => x.item.id); return { sl, ids: [pid, ...ids], at: 0 }; })();
+  if (cy.ids.length < 2) return toast('Nothing else goes there with the rest');
+  cy.at = (cy.at + 1) % cy.ids.length; const items = o.items.map(x => x === p ? byId(cy.ids[cy.at]) : x), b = bestMode(items);
+  // a new object, so the look you had in Saved or on the calendar isn't touched
+  S.made[k] = { key: keyOf(items), items, mode: b?.mode ?? o.mode, note: b?.note ?? o.note, warn: b?.warn, score: b?.score ?? o.score, cy };
+  const card = sheet.querySelector(`#made [data-mk="${k}"]`); if (card) card.outerHTML = madeCard(S.made[k], k, S.made.length, it, new Set(), new Set()); }
 
 // Wheel drag: angle from 12 o'clock = hue, distance from center = saturation (same as the CSS conic gradient).
 function wheelAt(e) {
@@ -4097,8 +4162,15 @@ document.addEventListener('click', async e => {
   else if (ds.action === 'buygo' || ds.action === 'buyall') runBuy(ds.action === 'buyall');
   else if (ds.buywish) { const r = S.buy?.res?.[+ds.buywish]; if (!r || onList(r.ghost.id)) return; const g = r.ghost;
     const w = { id: g.id, name: g.name, cat: g.cat, color: g.color, fit: 1, kind: g.kind, got: false, at: Date.now(), note: r.why }; await put('wish', w); S.wish.push(w); toast('Added to your wishlist'); render(); }
-  else if (ds.mademore) { const it = byId(ds.mademore); if (!it) return; t.textContent = 'Finding more…'; t.disabled = true; S.madeN = (S.madeN ?? 12) + 12; setTimeout(() => showMade(it), 30); }
-  else if (ds.madeall) { const it = byId(ds.madeall); if (!it) return; S.madeAll = !S.madeAll; S.made = null; S.madeN = 12; showMade(it); }
+  else if (ds.mademore) { const it = byId(ds.mademore); if (!it) return; t.textContent = 'Finding more…'; t.disabled = true; await showMade(it, { more: true }); }
+  else if (ds.madeall) { const it = byId(ds.madeall); if (!it) return; S.madeAll = !S.madeAll; await showMade(it, { stay: true }); }
+  else if ('mocc' in ds) { S.mk.occ = ds.mocc; S.mk.seed = 0; S.mk.had = null; await showMade(byId(S.mk.id), { stay: true }); }
+  else if ('mwx' in ds) { S.mk.any = !!ds.mwx; S.mk.seed = 0; S.mk.had = null; await showMade(byId(S.mk.id), { stay: true }); }
+  else if (ds.mshuf) { S.mk.had = (S.made ?? []).map(o => o.items); S.mk.seed++; await showMade(byId(ds.mshuf), { stay: true }); }
+  else if (ds.mswap) { const [k, id] = ds.mswap.split('|'); swapMade(+k, id); }
+  else if (ds.offmade) { S.offBack = S.mk?.id; openOff(ds.offmade); }
+  else if (ds.both) startBoth(ds.both.split('|'));
+  else if (ds.mask) { const [id, f, v] = ds.mask.split('|'), it = byId(id); if (!it) return; if (v === '') it.askNo = [...(it.askNo ?? []), f]; else it[f] = f === 'dress' ? +v : v; await put('items', it); S.ideas = null; S.deck = null; await showMade(it, { stay: true }); if (v !== '') toast(`Got it. The looks use it now`); }
   else if (ds.staplecmp) { const t = ds.staplecmp, next = (S.basics?.list ?? []).filter(r => r.ghost.id.startsWith(`buy:${t}:`)).slice(0, 3).map(r => r.cname);
     S.buy = { type: t, colors: next, res: null }; S.listTab = 'buy'; scrollTo(0, 0); runBuy(false); }
   else if (ds.basicwish) { if (onList(ds.basicwish)) return; const r = S.basics?.list?.find(x => x.ghost.id === ds.basicwish); if (!r) return; const g = r.ghost;
@@ -4228,7 +4300,7 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
     const keep = d.looks.filter(l => l.key !== ds.reroll), w = weatherNow(), fresh = todayPicks(pool(), w?.t).find(o => !keep.some(l => l.key === o.key || l.ids.filter(id => o.items.some(p => p.id === id && p.cat !== 'Accessories')).length >= 2));
     if (!fresh) return toast('No other look fits right now');
     d.looks[at] = { key: fresh.key, ids: fresh.items.map(p => p.id), mode: fresh.mode ?? S.mode, note: fresh.note }; put('profile', d); render(); toast('Swapped that look'); }
-  else if (ds.off) openOff(ds.off);
+  else if (ds.off) { S.offBack = null; openOff(ds.off); }
   else if (ds.offwhy) { const [key, k] = ds.offwhy.split('|'); openOff(key); const st = S.offPick; const opp = { cold: 'warm', warm: 'cold' }[k]; st.why = st.why.includes(k) ? st.why.filter(x => x !== k) : [...st.why.filter(x => x !== opp), k]; openOff(key); }
   else if (ds.offpick) { const [key, k, v] = ds.offpick.split('|'); openOff(key); const st = S.offPick; st[k] = st[k].includes(v) ? st[k].filter(x => x !== v) : [...st[k], v]; openOff(key); }
   else if (ds.offsave) await applyOff(ds.offsave);
@@ -4314,9 +4386,11 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.action === 'patreview') patReview();
   else if (ds.patset) { const [id, v] = ds.patset.split('|'), it = byId(id); it.pattern = v; it.patterned = v === 'graphic' || v === 'allover'; await put('items', it); S.ideas = null; S.deck = null; patReview(); }
   else if (ds.action === 'recolor') recolor();
-  else if (ds.action === 'possible') { const outer = S.build.find(inS('Outer')); S.made = possibilities(buildItems(), S.build.filter(p => p !== outer), 6).map(o => outer ? { ...o, items: [...o.items, outer], key: [...o.items, outer].map(p => p.id).sort().join() } : o);
-    showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">Keeps your ${S.build.length} piece${S.build.length > 1 ? 's' : ''}</div><h2>Outfit possibilities</h2></div>${closeBtn}</div>
-      ${S.made.length ? `<div class="picklooks big">${S.made.map(m => `<button data-buildkey="${m.key}" aria-label="Use this look">${flat(m.items)}<span class="sub">${esc(m.note.replace(/ · .*/, ''))}</span></button>`).join('')}</div>` : '<p class="sub">Nothing complete works with those pieces yet. Swap one, or add more clothes.</p>'}</div>`); }
+  else if (ds.action === 'possible') { const was = keyOf(S.build), head = `<div class="pickhead"><div><div class="eyebrow">Keeps your ${S.build.length} piece${S.build.length > 1 ? 's' : ''}</div><h2>Outfit possibilities</h2></div>${closeBtn}</div>`;
+    showSheet(`<div class="pad" id="poss">${head}<p class="sub" role="status">Finding looks…</p></div>`);
+    const r = await aroundJob(S.build, buildItems(), buildOpts(6), { had: [S.build.map(p => p.id)] }), box = sheet.querySelector('#poss'); if (!box || keyOf(S.build) !== was) return; S.made = r.looks;
+    box.innerHTML = `${head}
+      ${S.made.length ? `<div class="picklooks big">${S.made.map(m => `<button data-buildkey="${m.key}" aria-label="Use this look">${flat(m.items)}<span class="sub">${esc(m.note.replace(/ · .*/, ''))}</span></button>`).join('')}</div>` : '<p class="sub">Nothing complete works with those pieces yet. Swap one, or add more clothes.</p>'}`; }
   else if (ds.action === 'sharelook') shareLook(S.build);
   else if (ds.action === 'selmode') { S.sel = S.sel ? null : new Set(); render(); }
   else if (ds.selitem) { S.sel.has(ds.selitem) ? S.sel.delete(ds.selitem) : S.sel.add(ds.selitem); render(); }
@@ -4350,7 +4424,7 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.action === 'selllist') { const sell = S.items.filter(i => i.letGo || !i.stored && Date.now() - Math.max(i.lastWorn ?? 0, i.createdAt ?? 0) > 180 * 864e5);
     const text = sell.map(i => `${i.brand ? i.brand + ' ' : ''}${i.name} · ${colorName(i.color)} ${i.kind || i.cat}${i.fit != null && i.cat !== 'Accessories' ? ` · ${(FITS[i.cat] ?? FITS.default)[i.fit ?? 1].toLowerCase()} fit` : ''}${i.price ? ` · paid ${money(i.price)}` : ''}`).join('\n');
     try { await navigator.clipboard.writeText(text); toast(`Copied ${sell.length} listings`); } catch { showSheet(`<div class="pad"><div class="pickhead"><h2>Copy this</h2>${closeBtn}</div><textarea class="copybox" readonly>${esc(text)}</textarea></div>`); } }
-  else if (ds.action === 'fillbuild') fillBuild();
+  else if (ds.action === 'fillbuild') { t.disabled = true; t.textContent = 'Filling…'; await fillBuild(); }
   else if (ds.action === 'weather') askWeather();
   else if (ds.made) showMade(byId(ds.made));
   else if (ds.jump) document.getElementById('sec-' + ds.jump)?.scrollIntoView({ behavior: 'smooth' });

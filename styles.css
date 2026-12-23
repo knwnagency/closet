@@ -1148,3 +1148,6 @@ body:has(.demobar) .chipbar { top: calc(18px + env(safe-area-inset-top)); } body
 .sortic:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tbar.ctrl .capbtn { flex: 0 1 auto; min-width: 0; }
 #toast.low { top: auto; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translate(-50%, calc(100% + 120px)); } #toast.low.show { transform: translate(-50%, 0); }
+.madeocc { margin: 0 -18px 10px; } .madeocc .pill { min-height: 44px; } .decide .looks-h { align-items: center; } .decide .looks-h .tag svg { width: 14px; height: 14px; margin-right: 4px; }
+.mswap { margin: 6px 0 12px; padding: 0 0 2px; } .mswap button { width: 60px; height: 72px; padding: 5px; } .madeacts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; align-items: center; }
+.madewait { min-height: 40vh; } .madeask { margin: 16px 0 0; } .madeask .row { flex-wrap: wrap; } .madeopen { margin-top: 14px; }
