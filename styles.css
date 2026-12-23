@@ -1134,3 +1134,17 @@ body:has(.demobar) .chipbar { top: calc(18px + env(safe-area-inset-top)); } body
 .accpanel .btn.wide + .accgrid { margin-top: 16px; }
 .droptip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; padding: 10px 16px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
 .dropmark { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgb(0 0 0 / .35); pointer-events: none; }
+
+/* v6.51: skipped photos, before and after, the color families, the magnifier, the closet buttons on one row */
+.cutpair { padding: 14px 0; border-bottom: 1px solid var(--hair); } .cutpair > b { display: block; margin-bottom: 8px; } .cutpair .row { margin-top: 10px; } .cutpair .btn.wide { margin-top: 10px; }
+.cut2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .cut2 figure { margin: 0; min-width: 0; } .cut2 figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.cut2 img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--tile); border-radius: 14px; padding: 10px; }
+.cuts.ondark .cut2 img, .sheet .hero.ondark { background: #1b1a19; } .cuts > .btn.wide { margin-top: 14px; }
+.swfam { display: block; margin: 14px 0 4px; }
+.accpanel[hidden] { display: none; } #mainbox .cell .tag { flex: none; }
+.hero.dropping .zoomer { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.loupe { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 6px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .3), 0 6px 20px rgb(0 0 0 / .25); pointer-events: none; z-index: 2; }
+.tbar .sortic { position: relative; min-height: 44px; min-width: 44px; justify-content: center; } .sortic select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+.sortic:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tbar.ctrl .capbtn { flex: 0 1 auto; min-width: 0; }
+#toast.low { top: auto; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translate(-50%, calc(100% + 120px)); } #toast.low.show { transform: translate(-50%, 0); }

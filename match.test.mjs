@@ -986,6 +986,58 @@ console.log('edges ok');
   const a = shot(12), again = a.map((v, i) => Math.max(0, v + (i * 7) % 3 - 1)), other = shot(16);
   assert.ok(picDiff(a, again) < 0.2, 'a photo re-saved still matches'); assert.ok(picDiff(a, other) >= 0.2, 'another thin chain on black does not'); }
 
+// v6.51 jewelry cutouts, step by step on drawn shapes: bright shine stays, dark link sides come back, a stone keeps its black, a cropped
+// necklace fades out at the top, screenshot bars are found, blur is told from sharp
+{ const c = await import('./cutout.js'), w = 100, h = 100, n = w * h;
+  const draw = (fn, W = w, H = h) => { const d = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [v, a] = fn(x, y), i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = a; } return d; };
+  const A = (d, x, y, W = w) => d[(y * W + x) * 4 + 3], full = [0, 0, w - 1, h - 1];
+  // a polished bar on white: pure white shine that fades in, next to a hard-edged hole of the same size
+  const bar = draw((x, y) => { const inn = x >= 20 && x < 80 && y >= 30 && y < 70; if (!inn) return [255, 0]; const s = Math.max(Math.abs(x - 35) - 3, Math.abs(y - 50) - 3, 0), hole = Math.abs(x - 65) < 5 && Math.abs(y - 50) < 5; return [hole ? 255 : Math.max(120, 255 - s * 8), 255]; });
+  c.keyBackdrop(bar, w, h, [255, 255, 255], full);
+  assert.equal(A(bar, 35, 50), 255, 'white shine on metal stays'); assert.equal(A(bar, 65, 50), 0, 'a real hole is still cleared');
+  // a link on black: bright middle kept by the model, its dark side (40) dropped, pure black beside it
+  const link = draw((x) => x >= 40 && x < 44 ? [210, 255] : x === 44 ? [40, 0] : [0, 0]); c.growOnBlack(link, w, h, [0, 0, 0]);
+  assert.equal(A(link, 44, 50), 255, 'the dark side of a link comes back'); assert.equal(A(link, 45, 50), 0, 'the black next to it does not');
+  // the model kept the whole black inside of a necklace; a small black stone on it stays
+  const neck = draw((x, y) => x > 20 && x < 80 && y < 70 ? [x < 26 || x > 74 || y > 64 ? 210 : 0, 255] : Math.hypot(x - 50, y - 80) < 10 ? [Math.hypot(x - 50, y - 80) < 4 ? 0 : 210, 255] : [0, 0]); c.clearBlack(neck, w, h, [0, 0, 0]);
+  assert.ok(A(neck, 50, 30) === 0 && A(neck, 22, 30) === 255 && A(neck, 50, 80) === 255, 'the black inside a necklace goes, a black stone stays');
+  // black stone set in silver, on dark cloth: only the shadow that touches the outside goes
+  const ring = draw((x, y) => { const r = Math.hypot(x - 50, y - 50); return r < 8 ? [8, 255] : r < 20 ? [220, 255] : x >= 70 && x < 74 && y > 45 && y < 55 ? [8, 255] : [30, 0]; }); assert.ok(c.dropShadow(ring, w, h));
+  assert.equal(A(ring, 50, 50), 255, 'a black stone with metal round it stays'); assert.equal(A(ring, 72, 50), 0, 'the shadow outside goes');
+  // the dark line round a chain cut from black: the darker the edge, the more see-through
+  const rim = draw((x) => x >= 40 && x < 50 ? [x === 40 || x === 49 ? 40 : 220, 255] : [0, 0]); c.softEdge(rim, w, h, new Uint8Array(n), [0, 0, 0]);
+  assert.ok(A(rim, 40, 50) < 90 && A(rim, 45, 50) === 255, 'no dark line round the chain');
+  const crop = draw((x, y) => [200, x >= 48 && x < 52 && y < 80 ? 255 : 0]), whole = draw((x, y) => [200, x >= 48 && x < 52 && y >= 10 && y < 80 ? 255 : 0]);
+  assert.ok(c.fadeTop(crop, w, h) && A(crop, 50, 0) < 30 && A(crop, 50, 40) === 255, 'a necklace cropped at the top fades in'); assert.ok(!c.fadeTop(whole, w, h) && A(whole, 50, 10) === 255, 'a whole one is left alone');
+  // a phone screenshot: white bar with a clock, a black photo with a chain, then a tall white page with text and a full-width button
+  const H = 220, sh = draw((x, y) => y >= 16 && y < 110 ? [Math.abs(x - 50) > 20 && Math.abs(x - 50) < 26 ? 210 : 0, 255] : y > 4 && y < 10 && x < 20 || y > 120 && y < 126 && x < 60 && x % 3 || y > 180 && y < 200 && x > 5 && x < 95 ? [30, 255] : [255, 255], w, H);
+  assert.deepEqual(c.pictureBand(sh, w, H), { top: 18, bottom: 108 }, 'the picture inside a screenshot is found, not the longer page below it');
+  assert.equal(c.pictureBand(draw((x, y) => [y < 120 ? 180 + (x * 7 + y * 3) % 40 : 60 + (x * 5 + y) % 50, 255], w, H), w, H), null, 'a tall photo of a wall and a floor is left whole');
+  const crisp = new Float32Array(n), soft = new Float32Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { crisp[y * w + x] = x % 40 < 20 ? 40 : 200; const k = x % 40; soft[y * w + x] = 40 + 160 * (k < 20 ? k / 20 : 1 - (k - 20) / 20); }
+  assert.ok(c.edgeSharp(crisp, w, h) > 0.5 && c.edgeSharp(soft.map(v => v), w, h) < 0.3, 'blurry is told from sharp'); }
+
+// v6.51 look-alikes: the photo check must let these in (all drawn at 64×64 in color, as the app compares them). The four chains are the shapes
+// of the real photos that went missing in v6.49: thick flat, thick links, thin links, thin studded, same curve, same black backdrop.
+{ const m = await import('./match.js'), { picDiff, samePic } = await import('./cutout.js'), pic = fn => { const g = new Float32Array(64 * 64 * 3); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const c = fn(x, y) ?? [0, 0, 0]; for (let k = 0; k < 3; k++) g[(y * 64 + x) * 3 + k] = c[k]; } return g; };
+  const curve = (wd, on, wide = 20) => pic((x, y) => { const m = 56 - ((x - 32) / wide) ** 2 * 50; return y < 58 && Math.abs(y - m) < wd * (1 + Math.abs(x - 32) / 8) && on(x, y) ? [205, 205, 208] : null; });
+  const chains = { herringbone: curve(1.6, () => true), cuban: curve(2, (x, y) => (x + y) % 3), paperclip: curve(1, (x, y) => (x + y) % 5 < 3, 21), iced: curve(1, (x, y) => (x * 3 + y) % 4 < 2, 19) };
+  const tee = (half, len, neck) => pic((x, y) => y > 8 && y < len && (Math.abs(x - 32) < half || y < 22 && Math.abs(x - 32) < half + 12 - (y - 8) / 2) && !(y < 8 + neck && Math.abs(x - 32) < 6) ? [28, 27, 26] : [239, 236, 229]);
+  const shoe = (top, sole) => pic((x, y) => x > 6 && x < 58 && y > 30 - (x < 26 ? 12 : 0) + x / 8 && y < 48 ? y > 43 ? sole : top : null);
+  const cap = (r, brim) => pic((x, y) => Math.hypot(x - 28, (y - 40) * 1.2) < r && y < 40 || y >= 38 && y < 42 && x > 28 && x < 28 + r + brim ? [30, 30, 32] : [239, 236, 229]);
+  const sets = [['chains', Object.values(chains)], ['black tees', [tee(14, 52, 3), tee(17, 50, 3), tee(14, 60, 9)]], ['sneakers', [shoe([240, 240, 238], [240, 240, 238]), shoe([240, 240, 238], [120, 80, 50]), shoe([30, 80, 170], [240, 240, 238]), shoe([225, 110, 40], [240, 240, 238])]], ['plain caps', [cap(18, 10), cap(21, 6)]]];
+  // the app's two steps: fingerprint within 6 bits (a 17×16 dHash), then the picture check. Chains must pass the picture check alone: Safari's
+  // rough shrinking makes their fingerprints equal
+  const hash = g => { const v = []; for (let y = 0; y < 16; y++) for (let k = 0; k < 17; k++) { let s = 0, c = 0; for (let yy = y * 4; yy < y * 4 + 4; yy++) for (let xx = Math.floor(k * 64 / 17); xx < Math.ceil((k + 1) * 64 / 17); xx++) { const i = (yy * 64 + xx) * 3; s += g[i] * .3 + g[i + 1] * .59 + g[i + 2] * .11; c++; } v.push(Math.round(s / c)); }
+    let s = ''; for (let y = 0; y < 16; y++) for (let k = 0; k < 16; k++) s += v[y * 17 + k] > v[y * 17 + k + 1] ? 1 : 0; return s; };
+  const bits = (a, b) => { const x = hash(a), y = hash(b); let n = 0; for (let i = 0; i < 256; i++) n += x[i] !== y[i]; return n; };
+  for (const [name, l] of sets) for (let i = 0; i < l.length; i++) { assert.ok(samePic(l[i], l[i].map((v, k) => Math.max(0, v + (k * 7) % 5 - 2))), `${name} ${i}: the same photo saved again is caught`);
+    for (let j = i + 1; j < l.length; j++) { const p = picDiff(l[i], l[j], 3), n = bits(l[i], l[j]); assert.ok(!samePic(l[i], l[j]) || name !== 'chains' && n > 6, `${name} ${i} and ${j} are two pieces (picture ${p.toFixed(3)}, fingerprint ${n})`); } }
+  // jewelry has no print, and taupe is its own neutral between grey, beige and brown
+  assert.equal(m.patternOf({ cat: 'Accessories', kind: 'chain necklace', name: 'Cuban chain', pattern: 'logo' }), 'solid'); assert.equal(m.patternOf({ cat: 'Accessories', kind: 'baseball cap', name: 'Cap', pattern: 'logo' }), 'logo'); assert.equal(m.patternOf({ cat: 'Tops', kind: 'tee', name: 'Chain tee', pattern: 'logo' }), 'logo');
+  assert.equal(m.colorName(m.SWATCHES.taupe), 'taupe'); assert.ok(m.isNeutral(m.SWATCHES.taupe), 'taupe is a neutral');
+  for (const [h, n] of [['#7a6656', 'brown'], ['#8b7663', 'brown'], ['#5a4a40', 'brown'], ['#736a53', 'olive'], ['#73726e', 'grey'], ['#7d7b78', 'grey'], ['#b7b3a8', 'beige']]) assert.equal(m.colorName(h), n, `${h} stays ${n}`);
+  console.log('jewelry, look-alikes, taupe v6.51 ok'); }
+
 // v6.39 morning outfit: the scheduled nudge (.github/workflows/morning.yml) must sign with the key the app subscribed with,
 // or iPhone drops every push without a word. Also: tryPiece can hand back more than 3 looks (the fitting room shows 6).
 { const fs = await import('node:fs'), yml = fs.readFileSync(new URL('./.github/workflows/morning.yml', import.meta.url), 'utf8'), html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');

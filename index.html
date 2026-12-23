@@ -42,17 +42,22 @@ setTimeout(() => { if (window.__appReady) return; const d = document.createEleme
 </script>
 <script type="module">
 import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TASKS, knows, keepDeck, colorDeck, trainDays } from './progress.js';
-import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, warmth } from './match.js';
-import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow, picDiff } from './cutout.js';
+import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, warmth, JEWEL } from './match.js';
+import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow, samePic, growOnBlack, clearBlack, fadeTop, pictureBand, pieceBox, edgeSharp } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
 import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
-const VERSION = '2026.12.21 · v6.50'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.22 · v6.51'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
-// v6.48: in-between colors for accents (taupe flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
-const INBETWEEN = { charcoal: '#3b3b3d', taupe: '#8b7d6b', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
+// v6.48: in-between colors (stone flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
+const INBETWEEN = { charcoal: '#3b3b3d', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
 // 7 shades of one color, darkest to lightest, so a color between two swatches is one tap away
 const shadesOf = h => { const { h: hu, s, l } = hexToHsl(h); return [-.24, -.16, -.08, 0, .08, .16, .24].map(d => d ? hslToHex(hu, s, Math.min(.94, Math.max(.06, l + d))) : h); };
 // the closest named color, in-betweens included, for a color picked off the photo
+// v6.51: swatches in families, so a color is where you'd look for it. Jeans get their washes first
+const FAMILIES = [['washes', Object.keys(WASHES)], ['neutrals', ['black', 'charcoal', 'grey', 'light grey', 'white', 'cream', 'navy', 'denim']], ['earth tones', ['brown', 'taupe', 'camel', 'tan', 'khaki', 'stone', 'beige', 'olive', 'sage', 'forest', 'rust', 'burgundy']], ['brights', null]];
+const swGroups = (list, sw) => { const left = new Map(list), take = n => { const h = left.get(n); left.delete(n); return [n, h]; };
+  return FAMILIES.map(([f, names]) => [f, (names ?? [...left.keys()]).filter(n => left.has(n)).map(take)]).filter(([, l]) => l.length).map(([f, l]) => swRow(f, l, sw)).join(''); };
+const swRow = (label, l, sw) => l.length ? `<span class="mono swfam">${label}</span><div class="accgrid">${l.map(([n, h]) => sw(n, h)).join('')}</div>` : '';
 const nearName = h => Object.entries({ ...SWATCHES, ...INBETWEEN }).sort((a, b) => colorDist(a[1], h) - colorDist(b[1], h))[0][0];
 const JEAN_SW = { ...WASHES, ...Object.fromEntries(Object.entries(SWATCHES).filter(([n]) => n !== 'denim')) };
 // v5.79: lock a whole half before you roll
@@ -218,6 +223,7 @@ const complete = completeLook; // match.js: a hoodie with no tee still counts as
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 // randomUUID only exists on https/localhost; the fallback keeps uploads working on a phone over plain http.
 const uid = () => crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
+const dateOf = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const ago = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d < 30 ? `${d}d ago` : `${Math.floor(d / 30)}mo ago`; };
 // Closet filter facets: what a piece is, read off its tags. null = doesn't apply (no fit for a chain, no print question for shoes).
 const PAT_LABEL = { solid: 'plain', logo: 'small logo', graphic: 'big graphic', allover: 'all-over print' };
@@ -238,7 +244,7 @@ const NAME_COLORS = [[/\b(black|onyx|jet)\b/, 'black', ['black']], [/\boff[- ]?w
   [/\b(gr[ae]y|charcoal|heather)\b/, 'grey', ['grey', 'light grey', 'black']], [/\bnavy\b/, 'navy', ['navy', 'denim', 'blue', 'black']], [/\b(powder|sky|baby|light) blue\b/, 'light blue', ['light blue', 'denim', 'blue']],
   [/\b(blue|royal|cobalt)\b/, 'blue', ['blue', 'navy', 'denim', 'light blue', 'teal']], [/\b(red|scarlet)\b/, 'red', ['red', 'burgundy']], [/\b(burgundy|maroon|wine|oxblood)\b/, 'burgundy', ['burgundy', 'red', 'brown']],
   [/\b(green|kelly)\b/, 'green', ['green', 'forest', 'olive', 'sage', 'teal']], [/\b(olive|army)\b/, 'olive', ['olive', 'forest', 'sage', 'green', 'brown']], [/\bsage\b/, 'sage', ['sage', 'olive', 'green', 'grey']],
-  [/\b(forest|hunter)\b/, 'forest', ['forest', 'green', 'olive']], [/\b(brown|chocolate|mocha|coffee)\b/, 'brown', ['brown', 'rust', 'camel', 'black']], [/\b(tan|khaki|beige|sand|wheat|stone)\b/, 'beige', ['beige', 'cream', 'camel', 'light grey', 'white']],
+  [/\b(forest|hunter)\b/, 'forest', ['forest', 'green', 'olive']], [/\b(brown|chocolate|mocha|coffee)\b/, 'brown', ['brown', 'rust', 'camel', 'black', 'taupe']], [/\btaupe\b/, 'taupe', ['taupe', 'beige', 'brown', 'grey', 'light grey', 'camel', 'olive']], [/\b(tan|khaki|beige|sand|wheat|stone)\b/, 'beige', ['beige', 'cream', 'camel', 'light grey', 'white', 'taupe']],
   [/\bcamel\b/, 'camel', ['camel', 'beige', 'brown']], [/\borange\b/, 'orange', ['orange', 'rust']], [/\b(rust|terracotta)\b/, 'rust', ['rust', 'orange', 'brown', 'red']], [/\b(yellow|mustard)\b/, 'yellow', ['yellow', 'camel', 'orange']],
   [/\b(pink|rose)\b/, 'pink', ['pink', 'magenta', 'red']], [/\b(purple|lavender|lilac|violet)\b/, 'purple', ['purple', 'pink', 'magenta']], [/\bteal\b/, 'teal', ['teal', 'green', 'blue']]];
 const nameColor = it => { const n = ` ${it.name ?? ''} `.toLowerCase().replace(/old navy/g, ' '), hits = NAME_COLORS.filter(([re]) => re.test(n)); if (!hits.length || !it.color) return null;
@@ -305,12 +311,13 @@ const lum = hex => { const n = parseInt(hex.slice(1), 16); return [16, 8, 0].map
 const inkOn = hex => (lum(hex) + .05) / .057 > 1.05 / (lum(hex) + .05) ? '#141414' : '#fff';
 const money = v => '$' + Math.round(v).toLocaleString();
 // toast(msg) or toast(msg, { label: 'Undo', fn }): an action stays up 5s instead of 2.4s.
-const toast = (msg, act) => { const t = document.getElementById('toast'); t.textContent = msg;
+// v6.51: on the Closet it sits above the tabs, so it doesn't cover the piece count and the title
+const toast = (msg, act) => { const t = document.getElementById('toast'); t.textContent = msg; t.classList.toggle('low', S.view === 'closet' && !document.getElementById('sheet')?.open);
   if (act) { const b = document.createElement('button'); b.textContent = act.label; b.onclick = () => { t.classList.remove('show'); act.fn(); }; t.append(b); }
   t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), act ? 5000 : 2400); };
 const svg = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 // one line-icon set (no emoji): lock, swap, rotate, close, filter, shuffle, sun, check, arrow
-const IC = { star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z', lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z', unlock: 'M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5z', swap: 'M4 8h13l-3-3M20 16H7l3 3', rotate: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
+const IC = { sort: 'M7 5v14M4 16l3 3 3-3M13 6h8M13 12h6M13 18h4', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', rows: 'M4 5h16v5H4zM4 14h16v5H4z', star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z', lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z', unlock: 'M7 11V8a5 5 0 0 1 9.6-2M5 11h14v10H5z', swap: 'M4 8h13l-3-3M20 16H7l3 3', rotate: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
   x: 'M6 6l12 12M18 6 6 18', filter: 'M4 6h16M7 12h10M10 18h4', shuffle: 'M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3', check: 'M5 12l5 5 9-10', arrow: 'M5 12h14M13 6l6 6-6 6', plus: 'M12 5v14M5 12h14',
   camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', copy: 'M8 8h12v12H8zM4 16V4h12', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', down: 'M6 9l6 6 6-6', hanger: 'M12 7a2 2 0 1 1 2-2c0 1-2 1.5-2 3m0 0L3 15a1.3 1.3 0 0 0 .8 2.4h16.4A1.3 1.3 0 0 0 21 15z', share: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8' };
 const ic = k => svg(IC[k]);
@@ -528,7 +535,8 @@ async function tag(dataUrl) {
   const vibe = vs[1].score > vs[0].score * 0.6 ? [vk(vs[0].label), vk(vs[1].label)] : vk(vs[0].label); // close call: both, you untick the wrong one
   const PAT = { 'plain solid-color clothing with no print': 'solid', 'plain clothing with a small chest logo': 'logo', 'clothing with a large graphic print on it': 'graphic', 'clothing with an all-over pattern like stripes, camo or plaid': 'allover' };
   // v6.13: the AI reads buttons, pockets and the neck label as a chest logo. Call it a logo only when it clearly beats plain.
-  const pr = await c(dataUrl, Object.keys(PAT), { hypothesis_template: 'a photo of {}' }), psc = v => pr.find(x => PAT[x.label] === v)?.score ?? 0;
+  // v6.51: jewelry isn't asked, it's always plain
+  const pr = JEWEL.test(kind) ? [{ label: Object.keys(PAT)[0], score: 1 }] : await c(dataUrl, Object.keys(PAT), { hypothesis_template: 'a photo of {}' }), psc = v => pr.find(x => PAT[x.label] === v)?.score ?? 0;
   let pat = PAT[pr[0].label]; if (pat === 'logo' && psc('solid') > psc('logo') * 0.4) pat = 'solid';
   if (pr[1]?.score > pr[0].score * 0.6) unsure.push('pattern');
   const person = (await top(['a product photo of clothing on its own', 'a photo of a person wearing clothes'], '{}')).includes('person'); // store photo on a model: the legs and shoes come along
@@ -571,6 +579,7 @@ async function castGains(photo, d, w, h) {
   const m = s.map(v => v / n), hi = Math.max(...m), lo = Math.min(...m), l = (hi + lo) / 510, sat = hi === lo ? 0 : (hi - lo) / 255 / (1 - Math.abs(2 * l - 1)), avg = (m[0] + m[1] + m[2]) / 3;
   return sat < 0.2 && l > 0.45 ? m.map(v => Math.min(1.35, Math.max(0.75, avg / Math.max(1, v)))) : [1, 1, 1];
 }
+const isChain = t => t?.cat === 'Accessories' && /chain|necklace|bracelet|pendant|choker/i.test(`${t.kind ?? ''} ${t.name ?? ''}`);
 async function prep(blob, raw = false, tags = null, photo = null) {
   const bmp = await createImageBitmap(blob);
   // v5.94: a small photo is cut at up to 2.5x (1000px on the long side). The AI's soft outline is smoothed in between, so the edge
@@ -618,12 +627,16 @@ async function prep(blob, raw = false, tags = null, photo = null) {
     // half a chain's ring) and keeps the white inside a belt's loop. On white the color key is exact, so it fills in and clears out.
     // Not glasses: their lenses show the backdrop and must stay.
     const bd = open && !specs && !hard && photo ? backdropOf(d, w, h) : null;
+    // v6.51: the shadow, dark-link and top-fade steps are for chains only: on a watch or a ring the dark part can be the piece itself
+    const chain = isChain(tags);
     // v6.49: not on black. There the model already clears the gaps between links, and adding back filled them with black
+    if (bd && bd.bg[0] < 128 && chain) { if (clearBlack(d, w, h, bd.bg)) kept = cleanAlpha(d, w, h, { ...opts, keep: 0.02, trim: 0 }); growOnBlack(d, w, h, bd.bg); }
     if (bd && bd.bg[0] > 128) { keyBackdrop(d, w, h, bd.bg, bd.box); kept = cleanAlpha(d, w, h, { ...opts, keep: 0.02, trim: 0 }); }
     // v6.49: a silver chain on a dark cloth loses its shadow, then every open piece gets a soft, clean edge instead of stair steps
-    const shade = model && !hard && !bd ? dropShadow(d, w, h) : null;
+    const shade = model && !hard && !bd && chain ? dropShadow(d, w, h) : null;
     if (shade) kept = cleanAlpha(d, w, h, { ...opts, keep: 0.02, trim: 0 });
     if (model && !hard) softEdge(d, w, h, model, bd?.bg ?? shade);
+    if (chain && photo) fadeTop(d, w, h);
     if (kept < min) return null;
     turn = orient(d, w, h, tags?.cat); // a hint only ("may be lying sideways"): shape can't be sure, so you confirm the turn
     ctx.putImageData(im, 0, 0);
@@ -667,16 +680,45 @@ async function shrink(file, max = 1500) {
 
 const segment = async url => { const out = await (await loadSeg())(url); return (Array.isArray(out) ? out[0] : out).toBlob('image/png'); };
 
+// v6.51: only the picture of a phone screenshot goes to the AI, not the bars and the text. { blob, top }: top = rows cut off above it
+async function pictureOf(photo) {
+  const b = await createImageBitmap(photo), mk = h => Object.assign(document.createElement('canvas'), { width: b.width, height: h }), c = mk(b.height), x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(b, 0, 0); const at = pictureBand(x.getImageData(0, 0, b.width, b.height).data, b.width, b.height); if (!at) return { blob: photo, top: 0 };
+  const o = mk(at.bottom - at.top); o.getContext('2d').drawImage(b, 0, -at.top); b.close?.(); return { blob: await new Promise(r => o.toBlob(r, 'image/jpeg', 0.92)), top: at.top };
+}
+// v6.51: a second look, zoomed in. A chain that's small in the photo is cut again from just around it, so the model sees its links bigger. Same size and place as the first cut, so Restore still lines up. Unsure = the first cut.
+async function refine(photo, cut, tags) {
+  if (!isChain(tags)) return cut;
+  const pb = await createImageBitmap(photo), cb = await createImageBitmap(cut), w = pb.width, h = pb.height, mk = (W, H) => Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const c0 = mk(w, h), x0 = c0.getContext('2d', { willReadFrequently: true }); x0.drawImage(cb, 0, 0, w, h);
+  const cd = x0.getImageData(0, 0, w, h).data, area = d => { let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] >= 128; return n; }, box = pieceBox(cd, w, h, 0.06); if (!box) return cut;
+  const [bx, by, x1, y1] = box, bw = x1 - bx + 1, bh = y1 - by + 1; if (bw * bh >= 0.6 * w * h || bw < 60 || bh < 60) return cut;
+  const c = mk(bw, bh); c.getContext('2d').drawImage(pb, -bx, -by); pb.close?.();
+  const again = await createImageBitmap(await segment(c.toDataURL('image/jpeg', 0.92))), out = mk(w, h), ox = out.getContext('2d'); ox.drawImage(again, bx, by, bw, bh);
+  // the zoomed cut lost the piece: keep the first one
+  return area(ox.getImageData(0, 0, w, h).data) < area(cd) * 0.6 ? cut : new Promise(r => out.toBlob(r, 'image/png'));
+}
+// v6.51: is this photo good enough to cut out well? 'small', 'blurry' or null
+async function photoIssue(blob) {
+  const b = await createImageBitmap(blob), long = Math.max(b.width, b.height); if (long < 320) { b.close?.(); return 'small'; }
+  const k = Math.min(1, 640 / long), w = Math.round(b.width * k), h = Math.round(b.height * k), c = Object.assign(document.createElement('canvas'), { width: w, height: h }), x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, w, h); b.close?.(); const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+  for (let i = 0; i < g.length; i++) g[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
+  return edgeSharp(g, w, h) < 0.3 ? 'blurry' : null;
+}
 // photo → { img (cutout), color, photo (kept for Re-cut), tags }. Used by uploads, Replace photo and Re-cut.
 // Tags first, from the original photo (93% right vs ~43% on the cutout), so the cleanup knows a shoe pair from a cap + its bag.
 async function cutout(file, status = () => {}, known = null) {
-  const photo = await shrink(file), url = await toDataUrl(photo);
+  const whole = await shrink(file), shot = await pictureOf(whole).catch(() => ({ blob: whole, top: 0 })), photo = shot.blob, url = await toDataUrl(photo);
   // a cached model still reports "100%" as it loads: put the real step back so the bar doesn't sit on a finished download
   let tags = known, cut = photo, step = 'Tagging…'; onDownload = pct => status(pct < 100 ? `Downloading AI ${Math.round(pct)}%` : step);
   if (!tags) { status(step); try { tags = await tag(url); } catch (e) { console.warn(e); toast("Couldn't tag it. Set the tags yourself"); } }
-  try { status(step = 'Removing background…'); cut = await segment(url); }
+  try { status(step = 'Removing background…'); cut = await segment(url); cut = await refine(photo, cut, tags).catch(e => { console.warn(e); return cut; }); }
   catch (e) { console.warn(e); toast('Background removal failed. Kept the photo'); }
-  return { ...((await prep(cut, false, tags, photo)) ?? (await prep(photo, true))), photo, tags };
+  const done = (await prep(cut, false, tags, photo)) ?? (await prep(photo, true));
+  // Restore works on the whole photo, so the frame moves back down by what was cut off above
+  if (done?.frame && shot.top) done.frame.y += shot.top;
+  return { ...done, photo: whole, tags };
 }
 
 // Photo fingerprint (16×16 dHash, 256 bits): picking the same album again skips what's already in.
@@ -691,13 +733,16 @@ async function fpOf(blob) {
 const fpDist = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) n += a[i] !== b[i]; return n; };
 // v6.50: a near fingerprint gets a closer look before a photo counts as already in. Two chains shot on the same black backdrop
 // (a thin silver U on black) came out a few bits apart and the second one was skipped as a repeat. No picture to compare: as before
-const grey64 = async blob => { const bmp = await createImageBitmap(blob), c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d', { willReadFrequently: true });
-  x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, 64, 64); bmp.close?.(); const d = x.getImageData(0, 0, 64, 64).data, g = new Float32Array(4096);
-  for (let i = 0; i < 4096; i++) g[i] = d[i * 4 + 3] < 128 ? 0 : d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11; return g; };
+const px64 = async blob => { const bmp = await createImageBitmap(blob), c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, 64, 64); bmp.close?.(); const d = x.getImageData(0, 0, 64, 64).data, g = new Float32Array(12288);
+  for (let i = 0; i < 4096; i++) if (d[i * 4 + 3] >= 128) for (let k = 0; k < 3; k++) g[i * 3 + k] = d[i * 4 + k]; return g; };
+// v6.51: hands back the piece it matched, so you can see both and add yours anyway. Safari shrinks a photo so roughly that thin chains
+// vanish from the fingerprint (4 different chains came out 5 to 7 bits apart), so without a picture to compare only an exact match counts
 async function alreadyIn(blob, fp, key, max, pic) { let mine;
-  for (const i of S.items) { if (!i[key] || fpDist(i[key], fp) > max) continue;
-    try { const theirs = await pic(i); if (!theirs) return true; mine ??= await grey64(blob); if (picDiff(mine, await grey64(theirs)) < 0.2) return true; } catch (e) { console.warn(e); return true; } }
-  return false; }
+  for (const i of S.items) { const n = i[key] ? fpDist(i[key], fp) : 999; if (n > max) continue;
+    const theirs = await Promise.resolve(pic(i)).catch(() => null); if (!theirs) { if (n <= 2) return i; continue; }
+    try { mine ??= await px64(blob); if (samePic(mine, await px64(theirs))) return i; } catch (e) { console.warn(e); if (n <= 2) return i; } }
+  return null; }
 const FP_SAME = 6; // tested on 174 real photos: same photo re-saved ≤4 bits, different shots ≥9
 let fpDone;
 // cfp = fingerprint of the cut-out: same garment cut twice ≈ 0 bits apart, different pieces ≥64 (tested on 69 pieces).
@@ -769,31 +814,58 @@ let soon = null; const renderSoon = () => { soon ??= setTimeout(() => { soon = n
 // Every picked photo is saved (shrunk) to the queue store first, so a crash, a call or a locked phone never loses the batch:
 // the next open picks up where it stopped. A photo that was mid-way through twice in a row is dropped, so it can't crash the app forever.
 async function addFiles(files, left = []) {
+  // a copy: the picker empties its own list as soon as this returns, so files.length was 0 further down
+  files = [...files];
   const jobs = [...left, ...[...files].map(f => ({ id: uid(), file: f, name: f.name, url: URL.createObjectURL(f), status: 'Saving…', at: Date.now(), coll: S.coll }))]; // coll: the capsule open when you picked them
   if (!S.pending.length) S.upDone = S.upMs = S.upShown = null; // a new batch: start the "done" list, the timing and the bar over
   // more photos mid-batch: the bar steps back once to the true share instead of freezing
   const was = S.pending.length ? S.upTotal ?? 0 : 0; S.upTotal = was + jobs.length; if (S.upShown) S.upShown *= was / S.upTotal; S.pending.push(...jobs); const moved = S.view !== 'closet'; S.view = 'closet'; render(); if (moved || files.length) { scrollTo(0, 0); setTimeout(settle, 120); } // after the photo picker, iOS can leave the page shifted
   for (const j of jobs) if (!j.saved) try { const small = await shrink(j.file); await putQuiet('queue', { id: j.id, file: small, name: j.name, at: j.at, tries: 0 }); Object.assign(j, { file: small, saved: true }); if (!S.pending.includes(j)) await del('queue', j.id); }
     catch (e) { console.warn(e); } finally { if (j.status === 'Saving…') j.status = 'Waiting…'; document.querySelector(`[data-pending="${j.id}"] span`)?.replaceChildren(j.status); }
+  // v6.51: small or blurry photos cut out rough, so ask before they go in
+  const weak = []; for (const j of jobs) if (files.length && !left.includes(j)) { const w = await photoIssue(j.file).catch(() => null); if (w) weak.push([j, w]); }
+  if (weak.length) { const n = weak.length, kinds = [...new Set(weak.map(w => w[1]))].join(' or ');
+    if (!confirm(`${n === 1 ? 'One photo looks' : `${n} photos look`} ${kinds}, so the cutout may come out rough. Add ${n === 1 ? 'it' : 'them'} anyway?`)) { const out = new Set(weak.map(w => w[0]));
+      for (const j of out) { await del('queue', j.id).catch(() => {}); URL.revokeObjectURL(j.url); } S.pending = S.pending.filter(p => !out.has(p)); S.upTotal -= n; render(); if (!S.pending.length) return; } }
   if (running) return; // one queue: two models at once would eat a phone's memory
   running = true; skipped = added = 0;
   try { await backfillFp(); while (S.pending.length && !S.full) await addOne(S.pending[0]); }
-  finally { running = false; if (S.full) { S.full = false; S.pending = []; render(); return; } const msg = `Added ${added}${skipped ? ` · ${skipped} ${skipped === 1 ? 'was' : 'were'} already in your closet` : ''}`;
-    if (added >= 20) toast(`${msg}. Save a backup now?`, { label: 'Back up', fn: exportBackup }); // a big haul lives only on this phone until backed up
+  finally { running = false; if (S.full) { S.full = false; S.pending = []; render(); return; } const msg = `Added ${added}${skipped ? ` · ${skipped} ${skipped === 1 ? 'looks' : 'look'} like one you have` : ''}`;
+    if (skipped) toast(msg, { label: 'Check', fn: openHeld });
+    else if (added >= 20) toast(`${msg}. Save a backup now?`, { label: 'Back up', fn: exportBackup }); // a big haul lives only on this phone until backed up
     else toast(`${msg} ✓`); } // always say it's done: the bar alone just vanishes
 }
 
+// Photos that look like a piece you have. Kept in the upload queue's store (marked held), newest 30.
+S.held = [];
+async function holdPhoto(j, file, fp, match) {
+  skipped++; j.keep = true;
+  const h = { id: j.id, file, name: j.name, at: Date.now(), fp, held: match.id }, out = S.held.filter(x => x.held === h.held && x.fp && fpDist(x.fp, fp) <= 1);
+  S.held = [h, ...S.held.filter(x => !out.includes(x))]; out.push(...S.held.splice(30));
+  await putQuiet('queue', h); for (const x of out) await del('queue', x.id);
+}
+const heldUrl = h => h.url ??= URL.createObjectURL(h.file);
+function openHeld() {
+  if (!S.held.length) return toast('Nothing to check');
+  showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">${S.held.length} not added</div><h2>Same piece?</h2></div>${closeBtn}</div>
+    <p class="sub">These look like something you already have. If one is a different piece, add it.</p>
+    ${S.held.map(h => { const it = byId(h.held); return `<div class="cutpair"><div class="cut2"><figure><img src="${heldUrl(h)}" alt=""><figcaption>your photo</figcaption></figure>${it ? `<figure><img src="${src(it)}" alt=""><figcaption>in your closet: ${esc(it.name)}</figcaption></figure>` : '<figure><figcaption>that piece is gone now</figcaption></figure>'}</div>
+      <div class="row"><button class="btn ghost" data-heldadd="${h.id}">Add it anyway</button><button class="btn ghost" data-heldskip="${h.id}">Same piece, skip</button></div></div>`; }).join('')}
+    ${S.held.length > 1 ? '<button class="btn ghost wide" data-heldskip="all">Skip all</button>' : ''}</div>`);
+}
+async function dropHeld(ids) { for (const h of S.held.filter(x => ids.includes(x.id))) { if (h.url) URL.revokeObjectURL(h.url); await del('queue', h.id); } S.held = S.held.filter(x => !ids.includes(x.id)); }
 async function addOne(j) {
   const status = s => { j.status = s; document.querySelector(`[data-pending="${j.id}"] span`)?.replaceChildren(s); };
   try {
-    if (j.saved) await putQuiet('queue', { id: j.id, file: j.file, name: j.name, at: j.at, tries: (j.tries ?? 0) + 1 });
+    if (j.saved) await putQuiet('queue', { id: j.id, file: j.file, name: j.name, at: j.at, tries: (j.tries ?? 0) + 1, ...(j.force ? { force: true } : {}) });
     const t0 = Date.now(), small = await shrink(j.file), fp = await fpOf(small);
-    if (await alreadyIn(small, fp, 'fp', FP_SAME, origOf)) { skipped++; return; }
+    // v6.51: not dropped any more. It waits in a short list with the piece it matched, and you can add it anyway
+    const same = j.force ? null : await alreadyIn(small, fp, 'fp', FP_SAME, origOf); if (same) return await holdPhoto(j, small, fp, same);
     const { img, color, color2, accents, photo, tags, hard, turn, frame } = await ai(() => cutout(small, status)); status('Finishing…'); const cfp = await fpOf(img);
-    if (await alreadyIn(img, cfp, 'cfp', CFP_SAME, imgOf)) { skipped++; return; }
+    const twin = j.force ? null : await alreadyIn(img, cfp, 'cfp', CFP_SAME, imgOf); if (twin) return await holdPhoto(j, small, fp, twin);
     if (tags && (tags.pattern === 'graphic' || tags.pattern === 'allover') && !accents?.length) Object.assign(tags, { pattern: 'solid', patterned: false }); // no print colors found: a blank tee, not a print
     if (hard) toast('Tricky background. Light clothes cut out best on a dark, plain surface');
-    const item = { ...(tags ? { ai: { kind: tags.kind, fit: tags.fit, pattern: tags.pattern, material: tags.material } } : {}), id: j.id, img, photo, frame, fp, cfp, color, ...(color2 ? { color2 } : {}), accents, orientChecked: true, ...(turn ? { turnHint: turn } : {}), ...(tags ?? { cat: 'Tops', name: 'New item', kind: '', vibe: 'casual', patterned: false, fit: 1 }), review: !tags || !!tags.unsure?.length, wears: 0, lastWorn: null, createdAt: Date.now() };
+    const item = { ...(tags ? { ai: { kind: tags.kind, fit: tags.fit, pattern: tags.pattern, material: tags.material } } : {}), id: j.id, img, photo, frame, fp, cfp, color, ...(color2 ? { color2 } : {}), accents, orientChecked: true, cutV: 3, ...(j.force ? { dupOk: true } : {}), ...(turn ? { turnHint: turn } : {}), ...(tags ?? { cat: 'Tops', name: 'New item', kind: '', vibe: 'casual', patterned: false, fit: 1 }), review: !tags || !!tags.unsure?.length, wears: 0, lastWorn: null, createdAt: Date.now() };
     try { item.thumb = await thumbOf(img); } catch (e) { console.warn(e); } // small preview now: full-size cut-outs in the grid eat the memory the AI needs
     await put('items', item); S.items.push(item); S.ideas = null; added++; (S.upDone ??= []).push(item.id); (S.upMs ??= []).push(Date.now() - t0);
     { const cid = 'coll' in j ? j.coll : S.coll, c = cid && collById(cid); if (c && !c.smart) { c.ids.push(item.id); await put('colls', c); toast(`Added to ${c.name}`); } } // adding while inside one of your collections files it there too (not an automatic one or a combination)
@@ -816,13 +888,13 @@ let turning = Promise.resolve();
 const rotate = it => turning = turning.then(async () => { it.img = await turnBlob(await imgOf(it), 1); it.turns = ((it.turns ?? 0) + 1) % 4; resetSrc(it); await put('items', it); });
 
 // ---------- inspo: pull the outfit's colors (person only, background masked out) ----------
-async function paletteOf(blob) {
+async function paletteOf(blob, min = 0.05) {
   const bmp = await createImageBitmap(blob), k = Math.min(1, 160 / Math.max(bmp.width, bmp.height));
   const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) }), x = c.getContext('2d');
   x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
   const d = x.getImageData(0, 0, c.width, c.height).data, px = [];
   for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) px.push([d[i], d[i + 1], d[i + 2]]);
-  return extractPalette(px, 6, 0.05).map(c => c.hex);
+  return extractPalette(px, 6, min).map(c => c.hex);
 }
 // ponytail: hue/sat/light box for skin and hair-free faces; tan or camel clothes land here too — one tap turns them back on.
 const isSkin = hex => { const { h, s, l } = hexToHsl(hex); return h >= 5 && h <= 40 && s >= 0.2 && s <= 0.65 && l >= 0.35 && l <= 0.82; };
@@ -1019,7 +1091,8 @@ function outfitCard(o) {
 const addWays = () => `<div class="ways">
   <button class="way" data-action="addpile"><b>Pile, one photo</b><span>Lay 4 to 12 pieces flat on the bed or floor, a hand's width apart, and shoot once from above. Each piece gets split out.</span></button>
   <button class="way" data-action="addfiles"><b>Camera roll</b><span>Pick as many photos as you want at once. Screenshots of the product pages or order history you bought from work too.</span></button>
-  <button class="way" data-action="quickadd"><b>Quick add, photos later</b><span>Tap the basics you own (black tee, blue jeans, white sneakers). Outfits work right away; swap in photos whenever.</span></button></div>`;
+  <button class="way" data-action="quickadd"><b>Quick add, photos later</b><span>Tap the basics you own (black tee, blue jeans, white sneakers). Outfits work right away; swap in photos whenever.</span></button></div>
+  <details class="more"><summary><span>Photo tips for jewelry</span></summary><p class="sub">Lay it on one plain color: silver on black, gold or dark pieces on white.</p><p class="sub">Use soft light from a window and no flash, so the shine doesn't blow out.</p><p class="sub">Fill the frame with the whole piece in it, clasp and all, and tap it to focus.</p></details>`;
 function closetView() {
   if (!S.items.length && !S.pending.length) return head('0 pieces', 'Closet') + `
     <div class="empty onboard"><h2>Get your closet in</h2><p>Three ways, mix them. Every photo gets cut out, tagged and color-matched on this phone.</p>
@@ -1036,8 +1109,11 @@ function closetView() {
   const dirty = S.items.filter(i => i.dirty).length, issues = S.items.filter(issueOf).length;
   const toReview = S.items.filter(i => i.review).length;
   const best = !c && !toReview && !S.pending.length && S.items.length >= 3 && getBasics()?.[0]; // a basic you don't own yet, base colors first
-  return head(`${S.items.length} pieces`, 'Closet') + `
-    ${[!S.profile?.lastBackup && S.items.length >= 20 && `<button class="nudge glass" data-action="export"><div><span class="mono">Never backed up</span><b>${S.items.length} pieces live only on this phone</b></div><span class="plus">Back up →</span></button>`,
+  const lb = S.profile?.lastBackup, sinceB = lb ? S.items.filter(i => (i.updatedAt ?? i.createdAt ?? 0) > lb).length : 0;
+  return head(`${S.items.length} pieces${S.items.length >= 5 ? ` · ${lb ? `backed up ${ago(lb)}` : 'not backed up'}` : ''}`, 'Closet') + `
+    ${[S.held.length && !S.pending.length && `<button class="nudge glass" data-action="held"><div><span class="mono">Not added: looks like one you have</span><b>Check ${S.held.length} photo${S.held.length > 1 ? 's' : ''}</b></div><span class="plus">Check →</span></button>`,
+    !lb && S.items.length >= 20 && `<button class="nudge glass" data-action="export"><div><span class="mono">Never backed up</span><b>${S.items.length} pieces live only on this phone</b></div><span class="plus">Back up →</span></button>`,
+    lb && sinceB && Date.now() - lb > 14 * 864e5 && `<button class="nudge glass" data-action="export"><div><span class="mono">Last backup ${dateOf(lb)}</span><b>${sinceB} piece${sinceB > 1 ? 's' : ''} changed since then</b></div><span class="plus">Back up →</span></button>`,
     S.items.some(nameFix) && `<button class="nudge glass" data-action="fixnames"><div><span class="mono">Type doesn't match the name</span><b>Fix ${S.items.filter(nameFix).length} piece${S.items.filter(nameFix).length > 1 ? 's' : ''} in one tap</b></div><span class="plus">Fix all →</span></button>`,
     S.items.some(dupOf) && `<button class="nudge glass" data-action="doubles"><div><span class="mono">Same photo added twice</span><b>Merge ${S.items.filter(dupOf).length} double${S.items.filter(dupOf).length > 1 ? 's' : ''}</b></div><span class="plus">Review →</span></button>`,
     toReview >= 6 && `<button class="nudge glass" data-action="quickreview"><div><span class="mono">Fastest way through ${toReview} new pieces</span><b>Check just the types, 20 at a time</b></div><span class="plus">Go →</span></button>`,
@@ -1049,7 +1125,7 @@ function closetView() {
     seasonSwap() && `<div class="nudge glass"><div><span class="mono">${seasonSwap().back ? 'Season changed' : seasonNow() === 'cold' ? 'Cold season' : 'Warm season'}</span><b>${seasonSwap().text}</b></div><button class="tag" data-action="seasonswap">${seasonSwap().back ? 'Bring back' : 'Store'}</button><button class="tag o" data-action="seasonlater">Not now</button></div>`,
     issues && `<button class="nudge glass" data-action="fixtags"><div><span class="mono">Tags that don't add up</span><b>Check ${issues} piece${issues > 1 ? 's' : ''}</b></div><span class="plus">Fix →</span></button>`,
     best && `<button class="nudge glass" data-go="list" data-listtab="ideas">${ghostEl(best.ghost)}<div><span class="mono">Next basic to add</span><b>${esc(best.ghost.name)}</b></div><span class="plus">See why →</span></button>`].find(Boolean) || '' /* one banner at a time, so the clothes stay up top */}
-    <div class="tbar ctrl">${capBtn()}${c && !c.smart ? `<button class="tag o" data-action="collpick">${ic('plus')} Pieces</button><button class="tag o" data-action="pack">Pack</button>` : ''}<button class="tag o" data-action="closetfilter" aria-label="Filter">${ic('filter')}${(n => n ? ` Filter · ${n}` : ' Filter')(Object.values(S.cf ?? {}).filter(Boolean).length + (S.vibeF ? 1 : 0))}</button><select class="sortsel" data-sort aria-label="Sort">${[['type', 'sort: by type'], ['new', 'sort: newest'], ['old', 'sort: oldest'], ['stale', "sort: haven't worn lately"], ['worn', 'sort: most worn'], ['color', 'sort: by color']].map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="tag o" data-action="selmode">${S.sel ? 'Done' : 'Select'}</button><button class="tag o" data-action="closetview">${shelf ? 'Grid' : 'Shelves'}</button></div>
+    <div class="tbar ctrl">${capBtn()}${c && !c.smart ? `<button class="tag o" data-action="collpick">${ic('plus')} Pieces</button><button class="tag o" data-action="pack">Pack</button>` : ''}<button class="tag o" data-action="closetfilter" aria-label="Filter">${ic('filter')}${(n => n || '')(Object.values(S.cf ?? {}).filter(Boolean).length + (S.vibeF ? 1 : 0))}</button><label class="tag o sortic">${ic('sort')}<select data-sort aria-label="Sort">${[['type', 'sort: by type'], ['new', 'sort: newest'], ['old', 'sort: oldest'], ['stale', "sort: haven't worn lately"], ['worn', 'sort: most worn'], ['color', 'sort: by color']].map(([k, l]) => `<option value="${k}" ${S.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><button class="tag o" data-action="selmode">${S.sel ? 'Done' : 'Select'}</button><button class="tag o" data-action="closetview" aria-label="${shelf ? 'Show as a grid' : 'Show as shelves'}">${ic(shelf ? 'grid' : 'rows')}</button></div>
     ${capBar()}
     <div class="ctools solo"><input type="search" data-q placeholder="search: black tee, baggy, streetwear" value="${esc(S.q)}" aria-label="Search your closet"></div>
     ${dirty ? `<div class="laundry"><span>${dirty} in the laundry · left out of outfits</span><button class="btn ghost sm" data-action="allclean">All clean</button></div>` : ''}
@@ -1565,7 +1641,7 @@ function stage(o, items) {
       : `<button class="sp add" data-swap="${sl}" style="${st}" ${items.some(canS(sl)) ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="${SIL[sl]}"/></svg><span>+ ${SLOT_LABEL[sl].toLowerCase()}</span></button>`; }).join('')}</div>`;
 }
 // v6.41: neutrals grouped by name (all blacks, then greys... then navy), dark to light inside a group, then the color wheel. By lightness alone black and navy mixed.
-const NEUTRAL_ORDER = ['black', 'grey', 'light grey', 'white', 'cream', 'beige', 'camel', 'brown', 'navy', 'denim'];
+const NEUTRAL_ORDER = ['black', 'grey', 'light grey', 'white', 'cream', 'beige', 'taupe', 'camel', 'brown', 'navy', 'denim'];
 const hueKey = p => { const h = hexToHsl(p.color), i = [tone(p), colorName(p.color)].map(n => NEUTRAL_ORDER.indexOf(n)).find(x => x >= 0) ?? -1; return isNeutral(p.color) ? (i < 0 ? NEUTRAL_ORDER.length : i) * 0.15 + h.l * 0.1 : 2 + h.h / 360; }; // Closet sort and the picker
 const matchPct = score => Math.max(5, Math.min(99, Math.round(100 * (1 - Math.exp(-Math.max(0, score) / 5))))); // Build's match ring, Favorites and Best all use this
 // Your colors: a color season (by skin, hair and eyes), its best colors and the ones to wear less, an on/off switch, and a collection made from it.
@@ -1620,7 +1696,7 @@ function openRule(id) {
       : `<p class="sub">None of your looks hit this one yet. ${id === 'pat' ? 'It needs two all-over patterns (camo, stripes, plaid…) that share a color.' : id === 'denim' ? 'It needs a denim top or jacket plus jeans.' : 'Add a piece that fits it, or check a few tags.'}</p>`}</div>`);
 }
 const hexOf = n => SWATCHES[n] ?? SEASON_DOT[n] ?? '#888';
-const comboCards = () => { const items = pool().filter(p => p.cat !== 'Accessories'), s = mySeason(), okColor = n => s && (s.good.includes(n) || ['black', 'white', 'cream', 'grey', 'light grey', 'navy', 'denim', 'beige', 'camel', 'brown', 'olive'].includes(n) && !s.avoid.includes(n));
+const comboCards = () => { const items = pool().filter(p => p.cat !== 'Accessories'), s = mySeason(), okColor = n => s && (s.good.includes(n) || ['black', 'white', 'cream', 'grey', 'light grey', 'navy', 'denim', 'beige', 'camel', 'brown', 'olive', 'taupe'].includes(n) && !s.avoid.includes(n));
   return comboBook().map(c => { const shown = []; const per = c.slots.map(sl => { const ps = items.filter(p => sl.includes(colorName(p.color))), owned = sl.filter(n => ps.some(p => colorName(p.color) === n));
       const show = owned.find(n => !shown.includes(n)) ?? sl.find(n => !shown.includes(n)) ?? sl[0]; shown.push(show); return { sl, ps, show }; }); // each swatch a different color when the combo allows it
     return { c, per, have: per.filter(x => x.ps.length).length, n: per.reduce((t, x) => t + x.ps.length, 0), mine: !!s && c.slots.every(sl => sl.some(okColor)) && c.slots.some(sl => sl.some(n => s.good.includes(n))) }; }); }; // in your colors: at least one best color, nothing you wear less
@@ -2451,7 +2527,7 @@ function openWear(kind) {
 // v5.79: tags that look off, each with a one-tap fix. A wrong type or color is behind most odd picks (a flannel saved as a tee, navy saved as black).
 // "It's right" remembers the piece (profile.tagOk), so it never asks again.
 // "green" covers forest, sage and olive; "blue" covers navy and denim: only a different family counts as a mix-up
-const CFAM = { green: ['green', 'forest', 'sage', 'olive', 'teal', 'lime'], blue: ['blue', 'navy', 'denim', 'light blue', 'teal'], brown: ['brown', 'camel', 'beige', 'rust'], cream: ['cream', 'white', 'beige'], white: ['white', 'cream', 'light grey'],
+const CFAM = { green: ['green', 'forest', 'sage', 'olive', 'teal', 'lime'], blue: ['blue', 'navy', 'denim', 'light blue', 'teal'], brown: ['brown', 'camel', 'beige', 'rust', 'taupe'], cream: ['cream', 'white', 'beige'], white: ['white', 'cream', 'light grey'],
   yellow: ['yellow', 'orange'], orange: ['orange', 'rust', 'yellow'], red: ['red', 'burgundy', 'pink', 'rust', 'magenta'], pink: ['pink', 'red', 'magenta'], purple: ['purple', 'magenta'], grey: ['grey', 'light grey'] };
 const COLOR_WORDS = Object.keys(SWATCHES).filter(n => n !== 'denim').sort((a, b) => b.length - a.length);
 function tagIssues() { const ok = new Set(S.profile?.tagOk ?? []), out = [];
@@ -2559,6 +2635,7 @@ function meView() {
     </details>
     <details class="sgroup" data-sg="backup" ${S.sopen?.backup || !p.lastBackup ? 'open' : ''}><summary><span>Backup and sync</span><span class="mono">${p.lastBackup ? `last ${ago(p.lastBackup)}` : 'never'}</span></summary>
     <p class="sub">${kept ? 'This browser has agreed to keep your closet.' : 'Your closet lives only on this phone. Save a backup now and then.'}${used ? ` Photos and data use ${used}.` : ''}</p>
+    <p class="sub"><b>${p.lastBackup ? `Last backup: ${dateOf(p.lastBackup)} (${ago(p.lastBackup)})` : 'Not backed up yet'}</b></p>
     <div class="row"><button class="btn ghost sm" data-action="export">Save backup</button><button class="btn ghost sm" data-action="import">Restore or sync</button></div>
     <label class="cell"><span>Remind me</span><select data-bkevery aria-label="Backup reminder">${[[1, 'Every day'], [3, 'Every 3 days'], [7, 'Every week'], [0, 'Only after big changes']].map(([v, l]) => `<option value="${v}" ${(p.backupEvery ?? 7) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="chk"><input type="checkbox" data-action="fullbackup" ${p.fullBackup ? 'checked' : ''}> Include original photos once a month (bigger file, keeps Remove background working)${p.lastFull ? `<small> · last ${ago(p.lastFull)}</small>` : ''}</label>
@@ -2578,6 +2655,7 @@ function meView() {
     <div class="row"><button class="btn ghost sm" data-askclaude="">Ask Claude</button><button class="btn ghost sm" data-action="copyclaude">Copy closet as text</button></div>
     </details>
     <button class="btn ghost wide" data-action="fixpatches">Fix black patches</button><p class="help">Re-cuts pieces from before v5.82 that show black where they should be see-through. Takes a few seconds a piece.</p>
+    <button class="btn ghost wide" data-action="redojewelry">Redo jewelry cutouts</button><p class="help">Cuts every chain, ring, bracelet and watch again with the newest steps. You see before and after, and can go back.</p>
     <button class="btn ghost wide" data-action="shrinkpics">Shrink photos${S.storage ? ` · ${S.storage}` : ''}</button>
     <p class="mono version">Version ${VERSION}${Object.keys(perf).length ? ` · checks ${Object.entries(perf).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)}s`).join(', ')}` : ''}</p>
     ${p.news?.length ? `<details class="more news"><summary><span>What's new</span><span class="mono">${p.news.length} update${p.news.length > 1 ? 's' : ''}</span></summary>${p.news.map(n => `<p class="sub"><b>${esc(n.v.split('·').pop().trim())}</b> · ${esc(n.notes)}</p>`).join('')}</details>` : ''}
@@ -3039,22 +3117,57 @@ const looksWith = it => {
 let openItem = null;
 const vibes = it => [].concat(it.vibe ?? []);
 const showColor = it => { sheet.querySelector('#cname').textContent = toneName(it) + (isNeutral(it.color) ? ' · neutral' : '');
-  sheet.querySelector('#cdot').style.background = it.color;
-  sheet.querySelectorAll('[data-setcolor]').forEach(b => b.classList.toggle('on', b.getAttribute('aria-label') === tone(it))); };
+  sheet.querySelector('#cdot').style.background = it.color; };
 // Vibe: one tap picks the main vibe (replaces it). "Also works as" adds extras, so changing it never takes two taps.
 const vibeHtml = it => { const [main, ...also] = vibes(it), cap = v => v[0].toUpperCase() + v.slice(1);
   return `<span class="mono">Vibe</span><div class="vibes">${Object.keys(VIBES).map(v => `<button type="button" class="pill ${v === main ? 'on' : ''}" data-vibemain="${it.id}|${v}">${cap(v)}</button>`).join('')}</div>
     <span class="mono">Also works as · optional</span><div>${Object.keys(VIBES).filter(v => v !== main).map(v => `<button type="button" class="pill ${also.includes(v) ? 'on' : ''}" data-vibe="${it.id}|${v}">${also.includes(v) ? '✓ ' : '+ '}${cap(v)}</button>`).join('')}</div><p class="sub">The main vibe decides which looks it can be in. These only add more.</p>`; };
+// v6.51: the AI can't tell these apart (it got 1 of 4 right), so one tap names it
+const CHAINS = ['Herringbone chain', 'Cuban chain', 'Paper clip chain', 'Iced chain', 'Rope chain'];
 const accHtml = it => { const acc = (it.accents ?? []).filter(a => keepAcc(it, a));
   return `<div class="cell"><span>Accent colors</span><span class="accs">${acc.map(h => `<button type="button" data-accdel="${it.id}|${h}" aria-label="Remove ${colorName(h)}"><i style="background:${h}"></i><b>×</b></button>`).join('')}<button type="button" class="accadd" data-accadd="${it.id}" aria-label="Add an accent color">+</button></span></div>
     ${S.accPick === it.id ? accPanel(it, acc) : ''}`; };
-// v6.48: every swatch has its name; tapping one (or the photo) shows it big with lighter and darker shades, and nothing is added until you tap Add
-const accPanel = (it, acc) => { const t = S.accTry?.id === it.id ? S.accTry : null, sw = (n, h) => `<button type="button" class="${t?.hex === h ? 'on' : ''}" data-acctry="${it.id}|${h}|${n}"><i style="background:${h}"></i><span>${n}</span></button>`;
-  const try_ = t ? `<div class="acctry"><i style="background:${t.hex}"></i><div><b>${esc(t.name)}</b><span class="sub">${t.photo ? 'From your photo. ' : ''}Tap a shade to go lighter or darker</span></div></div>
-    <div class="accshades">${shadesOf(t.base).map((h, i) => `<button type="button" class="${t.hex === h ? 'on' : ''}" data-acctry="${it.id}|${h}|${i === 3 ? t.baseName : `${t.baseName}, ${i < 3 ? 'darker' : 'lighter'}`}|shade" aria-label="${i < 3 ? 'darker' : i > 3 ? 'lighter' : t.baseName}"><i style="background:${h}"></i></button>`).join('')}</div>
-    <button type="button" class="btn wide go" data-accset="${it.id}|${t.hex}|${esc(t.name)}">Add ${esc(t.name)}</button>` : '';
-  return `<div class="accpanel">${try_}<div class="accgrid">${Object.entries(SWATCHES).filter(([, h]) => !acc.includes(h) && colorName(h) !== colorName(it.color)).map(([n, h]) => sw(n, h)).join('')}${Object.entries(INBETWEEN).filter(([, h]) => !acc.includes(h) && colorDist(h, it.color) > 30).map(([n, h]) => sw(n, h)).join('')}</div>
-    <button type="button" class="btn wide ghost" data-accdrop="${it.id}">${t?.photo ? 'Try another spot on the photo' : 'Pick it from the photo'}</button></div>`; };
+// v6.48: every swatch has its name; tapping one (or the photo) shows it big with lighter and darker shades, and nothing changes until you tap
+// the button. v6.51: the main color works the same way (key: 'acc' or 'main'), with the families, the photo's own colors and your last ones
+const tryOf = (it, key) => S[`${key}Try`]?.id === it.id ? S[`${key}Try`] : null;
+const swBtn = (it, key) => (n, h) => `<button type="button" class="${tryOf(it, key)?.hex === h ? 'on' : ''}" data-${key}try="${it.id}|${h}|${n}"><i style="background:${h}"></i><span>${n}</span></button>`;
+const tryHtml = (it, key) => { const t = tryOf(it, key); return t ? `<div class="acctry"><i style="background:${t.hex}"></i><div><b>${esc(t.name)}</b><span class="sub">${t.photo ? 'From your photo. ' : ''}Tap a shade to go lighter or darker</span></div></div>
+    <div class="accshades">${shadesOf(t.base).map((h, i) => `<button type="button" class="${t.hex === h ? 'on' : ''}" data-${key}try="${it.id}|${h}|${i === 3 ? t.baseName : `${t.baseName}, ${i < 3 ? 'darker' : 'lighter'}`}|shade" aria-label="${i < 3 ? 'darker' : i > 3 ? 'lighter' : t.baseName}"><i style="background:${h}"></i></button>`).join('')}</div>
+    <button type="button" class="btn wide go" data-${key}set="${it.id}|${t.hex}|${esc(t.name)}">${key === 'acc' ? 'Add' : 'Use'} ${esc(t.name)}</button>` : ''; };
+const dropBtn = (it, key) => `<button type="button" class="btn wide ghost" data-${key === 'acc' ? 'accdrop' : 'colordrop'}="${it.id}">${tryOf(it, key)?.photo ? 'Try another spot on the photo' : 'Pick it from the photo'}</button>`;
+const lastAccents = () => [...new Set(S.items.filter(i => i.accPicked?.length).sort((a, b) => (b.accOk ?? 0) - (a.accOk ?? 0)).flatMap(i => [...i.accPicked].reverse()))];
+const accPanel = (it, acc) => { const sw = swBtn(it, 'acc'), free = h => !acc.includes(h), named = l => l.map(h => [nearName(h), h]);
+  return `<div class="accpanel">${tryHtml(it, 'acc')}${dropBtn(it, 'acc')}
+    ${swRow('in the photo', named((S.accSug?.id === it.id ? S.accSug.list : []).filter(free)), sw)}${swRow('you used lately', named(lastAccents().filter(free).slice(0, 5)), sw)}
+    ${swGroups([...Object.entries(SWATCHES).filter(([, h]) => free(h) && colorName(h) !== colorName(it.color)), ...Object.entries(INBETWEEN).filter(([, h]) => free(h) && colorDist(h, it.color) > 30)], sw)}</div>`; };
+const mainHtml = it => `<div class="cell"><span>Main color</span><span class="cname" id="cname">${toneName(it)}${isNeutral(it.color) ? ' · neutral' : ''}</span><i class="cdot" id="cdot" style="background:${it.color}"></i><button type="button" class="tag o" data-mainopen="${it.id}">${S.mainPick === it.id ? 'Close' : 'Change'}</button></div>
+  <div class="accpanel" ${S.mainPick === it.id ? '' : 'hidden'}>${tryHtml(it, 'main')}${dropBtn(it, 'main')}${swGroups([...Object.entries(isDenim(it) ? JEAN_SW : SWATCHES), ...(isDenim(it) ? [] : Object.entries(INBETWEEN))], swBtn(it, 'main'))}
+  <label class="cell"><span>Any other color</span><input type="color" name="color" value="${it.color}"></label></div>`;
+const redraw = (it, key) => { const b = sheet.querySelector(key === 'acc' ? '#accbox' : '#mainbox'); if (b) b.innerHTML = key === 'acc' ? accHtml(it) : mainHtml(it); };
+// The colors in the photo that aren't the piece's own, as ready swatches
+async function suggestAcc(it) { if (S.accSug?.id === it.id) return; const l = await paletteOf(await imgOf(it), 0.02).catch(() => []), seen = new Set();
+  S.accSug = { id: it.id, list: l.filter(h => colorDist(h, it.color) > 60 && keepAcc(it, h) && !seen.has(nearName(h)) && seen.add(nearName(h))) }; if (S.accSug.list.length && S.accPick === it.id) redraw(it, 'acc'); }
+// v6.51: hold and slide on the photo: a magnifier shows the spot above your finger, letting go picks it
+let loupeImg = null;
+const dropHit = e => S.dropping ? e.target.closest?.('.hero.dropping .zoomer')?.querySelector('img') : null;
+function loupeAt(img, e) { const hero = sheet.querySelector('.hero'), H = hero.getBoundingClientRect(), r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+  const c = hero.querySelector('.loupe') ?? hero.appendChild(Object.assign(document.createElement('canvas'), { className: 'loupe', width: 240, height: 240 })), x = c.getContext('2d'), s = 120 / (k * 4);
+  const px = (e.clientX - r.left - (r.width - img.naturalWidth * k) / 2) / k, py = (e.clientY - r.top - (r.height - img.naturalHeight * k) / 2) / k;
+  x.fillStyle = '#efece5'; x.fillRect(0, 0, 240, 240); x.drawImage(img, px - s / 2, py - s / 2, s, s, 0, 0, 240, 240);
+  x.lineWidth = 5; x.strokeStyle = '#fff'; x.strokeRect(108, 108, 24, 24); x.lineWidth = 2; x.strokeStyle = '#000'; x.strokeRect(108, 108, 24, 24);
+  const up = e.clientY - H.top > 150; c.style.left = `${Math.min(H.width - 64, Math.max(64, e.clientX - H.left))}px`; c.style.top = `${e.clientY - H.top + (up ? -90 : 90)}px`; c.style.borderColor = colorAt(img, e) ?? '#fff'; }
+const loupeOff = () => { loupeImg = null; sheet.querySelector('.loupe')?.remove(); };
+document.addEventListener('pointerdown', e => { const img = dropHit(e); if (!img) return; e.preventDefault(); loupeImg = img; loupeAt(img, e); });
+document.addEventListener('pointermove', e => { if (loupeImg) loupeAt(loupeImg, e); });
+document.addEventListener('pointercancel', loupeOff);
+document.addEventListener('pointerup', e => { if (!loupeImg) return; const img = loupeImg; loupeOff(); S.dropped = Date.now(); dropPick(img, e); });
+function dropPick(img, e) { const it = byId(S.dropping), h = colorAt(img, e); if (!it) return; if (!h) return toast('Slide onto the piece itself');
+  const key = S.dropMain ? 'main' : 'acc', hero = sheet.querySelector('.hero'), r = hero.getBoundingClientRect(), n = nearName(h); S.dropping = null; S.dropMain = false;
+  hero.classList.remove('dropping'); hero.querySelector('.droptip')?.remove(); hero.querySelector('.dropmark')?.remove();
+  hero.insertAdjacentHTML('beforeend', `<span class="dropmark" style="left:${e.clientX - r.left}px;top:${e.clientY - r.top}px;background:${h}"></span>`);
+  S[`${key}Try`] = { id: it.id, hex: h, name: `${n}-ish`, base: h, baseName: `${n}-ish`, photo: true }; redraw(it, key); sheet.querySelector(key === 'acc' ? '#accbox' : '#mainbox').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function startDrop(id, main) { S.dropping = id; S.dropMain = main; const hero = sheet.querySelector('.hero'); hero?.classList.add('dropping'); hero?.querySelector('.dropmark')?.remove(); hero?.querySelector('.droptip')?.remove();
+  hero?.insertAdjacentHTML('beforeend', '<span class="droptip">Hold and slide, let go on the color</span>'); sheet.scrollTo({ top: 0, behavior: 'smooth' }); }
 // Eyedropper: the color under your finger on the piece photo (a 9×9 average, see-through pixels skipped). null = tapped off the piece.
 function colorAt(img, e) {
   const r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight), ox = r.left + (r.width - img.naturalWidth * k) / 2, oy = r.top + (r.height - img.naturalHeight * k) / 2;
@@ -3068,7 +3181,7 @@ function colorAt(img, e) {
 // color2 (a two-tone's second color) only stays while it's still one of the piece's accents
 const tidyColor2 = it => { if (it.color2 && !(it.accents ?? []).includes(it.color2)) delete it.color2; };
 async function setMainColor(it, h) { it.color = h; if (it.cname) { delete it.cname; syncTaste(); } if (it.accents) it.accents = it.accents.filter(a => it.accPicked?.includes(a) || colorDist(a, h) > 90 && keepAcc(it, a, h)); tidyColor2(it);
-  const f = sheet.querySelector('[name=color]'); if (f) { f.value = h; showColor(it); } const box = sheet.querySelector('#accbox'); if (box) box.innerHTML = accHtml(it); S.ideas = null; S.deck = null; await put('items', it); }
+  redraw(it, 'main'); const box = sheet.querySelector('#accbox'); if (box) box.innerHTML = accHtml(it); S.ideas = null; S.deck = null; await put('items', it); }
 async function addAccent(it, h, label) { S.accTry = null; it.accents = [...(it.accents ?? []).filter(x => x !== h), h].slice(-6); it.accPicked = [...new Set([...(it.accPicked ?? []), h])]; it.accOk = Date.now(); S.accPick = null; await put('items', it); S.ideas = null; S.deck = null;
   const box = sheet.querySelector('#accbox'); if (box) box.innerHTML = accHtml(it); toast(`Added ${label || colorName(h)}`); }
 // Rename many at once: plain names first ("T-shirt", "Jacket"), each with one-tap ideas (brand it spotted, color + type). 20 per page.
@@ -3119,7 +3232,7 @@ async function guessKinds(it) {
 }
 function openSheet(id) {
   const again = sheet.open && openItem === id ? { y: sheet.scrollTop, open: sheet.querySelector('details.more')?.open } : null;
-  const it = byId(id), left = S.items.filter(i => i.review).length; S.dropping = null; setTimeout(() => fillAngles(it));
+  const it = byId(id), left = S.items.filter(i => i.review).length; S.dropping = null; if (S.mainPick !== it.id) S.mainPick = null; if (S.mainTry?.id !== it.id) S.mainTry = null; setTimeout(() => fillAngles(it));
   const n = S.items.filter(i => i.review).indexOf(it) + 1;
   showSheet(`<div class="hero spot"><i class="grab" aria-hidden="true"></i><button type="button" class="zoomer" data-zoom="${it.id}" aria-label="See the photo full screen"><img data-full="${it.id}" src="${srcFull(it)}" alt=""></button>${closeBtn}</div>
   ${anglesHtml(it)}<form>
@@ -3142,7 +3255,8 @@ function openSheet(id) {
     ${looksWith(it)}
     ${partOf(it)}
     <details class="more" ${it.review ? 'open' : ''}><summary><span>Details &amp; tags</span><span class="mono">photo, type, fit, color, vibe</span></summary>
-    <div class="tools"><button type="button" data-rotate="${it.id}" class="${it.review && ['Tops', 'Layers', 'Bottoms'].includes(it.cat) ? 'hl' : ''}">${ic('rotate')} Rotate</button><button type="button" data-edit="${it.id}">Crop &amp; adjust</button></div>
+    <div class="tools"><button type="button" data-rotate="${it.id}" class="${it.review && ['Tops', 'Layers', 'Bottoms'].includes(it.cat) ? 'hl' : ''}">${ic('rotate')} Rotate</button><button type="button" data-edit="${it.id}">Crop &amp; adjust</button><button type="button" data-herodark="1">See on dark</button></div>
+    ${/necklace|^chain$/i.test(it.kind ?? '') ? `<div class="photofix"><span class="mono">Which chain is it?</span>${CHAINS.map(n => `<button type="button" class="tag o ${it.name === n ? 'on' : ''}" data-chainstyle="${it.id}|${n}">${n.replace(' chain', '')}</button>`).join('')}</div>` : ''}
     <div class="group">
       <label class="cell"><span>Name</span><input name="name" value="${esc(it.name)}"></label>
       <label class="cell"><span>Brand</span><input name="brand" value="${esc(it.brand ?? '')}" placeholder="Add brand" autocomplete="off"></label>
@@ -3157,9 +3271,8 @@ function openSheet(id) {
     </div>
     <div class="incoll" id="vibebox">${vibeHtml(it)}</div>
     <div class="group">
-      <div class="cell"><span>Main color</span><span class="cname" id="cname">${toneName(it)}${isNeutral(it.color) ? ' · neutral' : ''}</span><i class="cdot" id="cdot" style="background:${it.color}"></i></div>
+      <div id="mainbox">${mainHtml(it)}</div>
       ${materialsFor(it).includes('silver') ? `<p class="help">Jewelry and chains: pick the metal. Silver and gold go with every color, so they never clash.</p><div class="cpick metals">${METALS.map(m => `<button type="button" class="${isMetal(it) && metalOf(it) === m ? 'on' : ''}" data-setmetal="${it.id}|${m}" aria-label="${m}"><i style="background:${METAL_HEX[m]}"></i><span>${m}</span></button>`).join('')}</div>` : ''}
-      <div class="cpick" id="cpick">${Object.entries(isDenim(it) ? JEAN_SW : SWATCHES).map(([n, h]) => `<button type="button" class="${tone(it) === n ? 'on' : ''}" data-setcolor="${it.id}|${h}" aria-label="${n}"><i style="background:${h}"></i></button>`).join('')}<label aria-label="Pick any color"><i></i><input type="color" name="color" value="${it.color}"></label><button type="button" class="tag o drop" data-colordrop="${it.id}">Pick from photo</button></div>
       ${isDenim(it) ? '' : `<label class="cell"><span>Call it</span><select name="cname" aria-label="Color name"><option value="">${esc(it.cname ? 'auto' : `${colorName(it.color)} (auto)`)}</option>${Object.keys(SWATCHES).map(n => `<option ${it.cname === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`}
       <div id="accbox">${accHtml(it)}</div>
       <label class="cell"><span>Pattern</span><select name="pattern">${[['solid', 'Solid (plain)'], ['logo', 'Small logo'], ['graphic', 'Big graphic'], ['allover', 'All-over pattern']].map(([v, l]) => `<option value="${v}" ${patternOf(it) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -3181,7 +3294,6 @@ function openSheet(id) {
   if (again) { sheet.scrollTop = again.y; const d = sheet.querySelector('details.more'); if (d && again.open) d.open = true; } // a refresh after an edit keeps your place
   openItem = id; // after showSheet, which clears it
   guessKinds(it);
-  const cp = sheet.querySelector('#cpick'), on = cp.querySelector('.on'); if (on) cp.scrollLeft = on.offsetLeft - (cp.clientWidth - on.offsetWidth) / 2; // chosen color in view
   sheet.querySelector('form').oninput = async e => {
     const f = e.currentTarget.elements, price = parseFloat(f.price.value.replace(/[^0-9.]/g, ''));
     if (f.kind.value === '__other') { sheet.querySelector('#kindother').hidden = false; if (e.target.name === 'kind') { f.kindOther.focus(); return; } }
@@ -3360,9 +3472,22 @@ async function recode(blob, max, type, q) { const bmp = await createImageBitmap(
   if (type === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); } x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
   return { blob: await new Promise(r => c.toBlob(r, type, q)), big: k < 1 }; }
 // Remove background again from the original photo (imported pieces have none: start from the picture as it is, already turned).
-async function recutOne(it) {
+// v6.51: hands back the old cutout, so you can compare and go back to it.
+async function recutOne(it) { const old = { img: await imgOf(it), accents: it.accents, frame: it.frame, cutV: it.cutV, turns: it.turns };
   it.photo = await origOf(it); if (!it.photo) Object.assign(it, { photo: await imgOf(it), turns: 0 });
-  const { img, accents, frame } = await cutout(it.photo, undefined, it); Object.assign(it, { img: await turnBlob(img, it.turns ?? 0), accents, frame, cutV: 2 }); resetSrc(it); await put('items', it); }
+  const { img, accents, frame } = await cutout(it.photo, undefined, it); Object.assign(it, { img: await turnBlob(img, it.turns ?? 0), accents, frame, cutV: 3 }); resetSrc(it); await put('items', it); return { id: it.id, old }; }
+const showCuts = (cuts, from = null) => { S.cuts = cuts; S.cutFrom = from; const n = cuts.length;
+  showSheet(`<div class="pad cuts"><div class="pickhead"><div><div class="eyebrow">${n === 1 ? 'new cutout saved' : `${n} new cutouts saved`}</div><h2>Before and after</h2></div>${closeBtn}</div>
+    <button class="btn ghost wide" data-action="cutdark">See on dark</button>
+    ${cuts.map((c, i) => { const it = byId(c.id); return it ? `<div class="cutpair"><b>${esc(it.name)}</b><div class="cut2"><figure><img src="${c.url ??= URL.createObjectURL(c.old.img)}" alt=""><figcaption>before</figcaption></figure><figure><img src="${srcFull(it)}" alt=""><figcaption>after</figcaption></figure></div>
+      <button class="btn ghost wide" data-cutback="${i}">Go back to the old one</button></div>` : ''; }).join('')}
+    <button class="btn wide" data-action="cutsdone">Keep the new ${n === 1 ? 'one' : 'ones'}</button></div>`);
+  sheet.onclose = () => { for (const c of cuts) if (c.url) { URL.revokeObjectURL(c.url); c.url = null; } render(); }; };
+// Settings: every chain, ring, bracelet and watch cut again with the newest steps, from its original photo
+async function redoJewelry(btn) { const label = btn.textContent, all = S.items.filter(i => i.cat === 'Accessories' && !i.noPhoto && JEWEL.test(`${i.kind ?? ''} ${i.name ?? ''}`)), cuts = []; let none = 0;
+  for (const [i, it] of all.entries()) { btn.textContent = `Cutting ${i + 1} of ${all.length}…`; try { if (await origOf(it)) cuts.push(await ai(() => recutOne(it))); else none++; } catch (e) { console.warn(e); } }
+  btn.textContent = label; S.ideas = null; S.deck = null; if (cuts.length) showCuts(cuts);
+  toast(!all.length ? 'No jewelry in your closet yet' : `Redid ${cuts.length}${none ? ` · ${none} without an original photo stayed as is` : ''}`); }
 // v5.87: pieces cut before v5.82 can show black where the cleanup filled a gap (the AI keeps no color there). Settings › Fix black
 // patches finds them (a lot of near-black in a piece that isn't black) and re-cuts them in one go. A black print can trip it: a re-cut is harmless.
 async function blackPatched(it) {
@@ -3406,15 +3531,24 @@ async function packBackup() {
   // iPhone: the share sheet's "Save to Files" puts it straight in iCloud Drive (where Claude's closet connector looks). It needs a fresh tap, so ask.
   if (navigator.canShare?.({ files: [S.backupFile] })) return showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">${items.length} pieces ready</div><h2>Save backup</h2></div>${closeBtn}</div>
     <p class="sub">Tap Save, then pick <b>Save to Files › iCloud Drive</b>. It's safe there if this phone loses the app, and Claude can read it.</p>
+    <p class="sub">${S.profile?.lastBackup ? `Last backup: ${dateOf(S.profile.lastBackup)}.` : 'This is your first backup.'}</p>
     <button class="btn wide" data-action="sharebackup">Save</button></div>`);
   download(S.backupFile); await backedUp();
 }
 const download = f => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-async function backedUp() { const now = Date.now(), full = !S.backupFile?.name.includes('-changes'); S.profile = { k: 'me', ...S.profile, lastBackup: now, ...(full ? { lastFull: now } : {}) }; await put('profile', S.profile); toast('Backup saved'); render(); }
+async function backedUp() { const now = Date.now(), f = S.backupFile, full = !f?.name.includes('-changes'); S.profile = { k: 'me', ...S.profile, lastBackup: now, ...(full ? { lastFull: now } : {}) }; await put('profile', S.profile); render(); document.getElementById('toast').classList.remove('show');
+  // v6.51: says what was saved, and can open the file again to prove it's really there
+  showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">${dateOf(now)} · ${Math.max(1, Math.round((f?.size ?? 0) / 1e6))} MB</div><h2>Backup saved</h2></div>${closeBtn}</div>
+    <p class="sub">${esc(f?.name ?? '')}</p><p class="sub">Want to be sure? Pick the file you just saved and the app reads it back.</p>
+    <button class="btn wide" data-action="close">Done</button><button class="btn ghost wide" data-action="checkbackup">Check the file</button></div>`); }
+const checkBackup = () => picker('.json,application/json', false, async ([f]) => { toast('Reading the file…');
+  try { const b = JSON.parse(await f.text()), n = b.items?.length, pics = b.items?.filter(i => i.img).length; if (b.app !== 'closet' || !n) throw new Error('not a backup');
+    toast(pics === n ? `It's good: ${n} pieces, all with photos` : `It opens: ${n} pieces, ${n - pics} without a photo`); }
+  catch (e) { console.warn(e); toast("That file isn't a full backup. Save it again"); } }).click();
 // No share title: iPhone saves a title as its own little text file next to the backup.
 async function shareBackup() {
   try { await navigator.share({ files: [S.backupFile] }); sheet.close(); await backedUp(); }
-  catch (e) { if (e.name !== 'AbortError') { download(S.backupFile); sheet.close(); await backedUp(); } }
+  catch (e) { if (e.name === 'AbortError') toast('Not saved yet. Tap Save to try again'); else { download(S.backupFile); sheet.close(); await backedUp(); } }
 }
 // Copy the closet + your style rules as text, to paste into Claude on any device (the phone app included).
 // The closet as text for Claude: pieces, collections, saved looks, notes, wishlist and style rules. ids: each piece gets a short code
@@ -3995,6 +4129,17 @@ document.addEventListener('click', async e => {
   else if (ds.action === 'rareall') openRareAll();
   else if (ds.action === 'wrapped') openWrapped();
   else if (ds.action === 'fixpatches') { t.disabled = true; await fixPatches(t); t.disabled = false; }
+  else if (ds.action === 'redojewelry') { t.disabled = true; await redoJewelry(t); t.disabled = false; }
+  else if (ds.action === 'held') openHeld();
+  else if (ds.heldadd) { const h = S.held.find(x => x.id === ds.heldadd); if (h) { S.held = S.held.filter(x => x !== h); if (S.held.length) openHeld(); else sheet.close(); if (h.url) URL.revokeObjectURL(h.url);
+      const { held, url, ...q } = h; await putQuiet('queue', { ...q, tries: 0, force: true }); addFiles([], [{ ...q, saved: true, force: true, url: URL.createObjectURL(q.file), status: 'Waiting…' }]); } }
+  else if (ds.heldskip) { await dropHeld(ds.heldskip === 'all' ? S.held.map(h => h.id) : [ds.heldskip]); if (S.held.length) openHeld(); else { sheet.close(); toast('Skipped'); } }
+  else if (ds.action === 'checkbackup') checkBackup();
+  else if (ds.action === 'cutdark') { const on = sheet.querySelector('.cuts').classList.toggle('ondark'); t.textContent = on ? 'See on light' : 'See on dark'; }
+  else if (ds.cutback) { const c = S.cuts[+ds.cutback], it = byId(c?.id); if (it) { onDisk.delete(c.old.img); Object.assign(it, c.old); resetSrc(it); await put('items', it); S.ideas = null; S.deck = null; t.disabled = true; t.textContent = 'Old one is back ✓'; if (S.cuts.length === 1) { openSheet(it.id); toast('Old cutout is back'); } } }
+  else if (ds.action === 'cutsdone') { const id = S.cutFrom; sheet.close(); if (id && byId(id)) openSheet(id); }
+  else if (ds.herodark) { const on = sheet.querySelector('.hero').classList.toggle('ondark'); t.textContent = on ? 'See on light' : 'See on dark'; }
+  else if (ds.chainstyle) { const [id, n] = ds.chainstyle.split('|'), it = byId(id); it.name = n; await put('items', it); openSheet(id); toast(`Named ${n}`); }
   else if (ds.action === 'shrinkpics') { t.disabled = true; await shrinkPics(t); t.disabled = false; }
   else if (ds.action === 'wearall') openWear(ds.wearlist);
   else if (ds.yworn) { const yl = S.profile.yLooks, day = yl?.day; S.profile = { ...S.profile, yAsked: day }; await put('profile', S.profile);
@@ -4091,7 +4236,7 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.deck) deckAct(ds.deck === 'next' ? 'next' : ds.deck);
   else if (ds.action === 'unanchor') { S.anchor = null; S.ideas = null; render(); }
   else if (ds.action === 'close') sheet.close();
-  else if (ds.field) { const d = sheet.querySelector('details.more'); d.open = true; const el = ds.field === 'color' ? sheet.querySelector('#cpick') : sheet.querySelector(`[name=${ds.field}]`); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => el?.focus?.(), 350); }
+  else if (ds.field) { const d = sheet.querySelector('details.more'); d.open = true; const el = ds.field === 'color' ? sheet.querySelector('#mainbox') : sheet.querySelector(`[name=${ds.field}]`); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => el?.focus?.(), 350); }
   else if (ds.setkind) { const [id, k] = ds.setkind.split('|'), it = byId(id), generic = KINDS[it.name.toLowerCase()] || it.name.toLowerCase() === (it.kind ?? '').toLowerCase();
     it.kind = k; it.cat = KINDS[k]; if (generic) it.name = k[0].toUpperCase() + k.slice(1); it.tagOk = false; await put('items', it); S.ideas = null; S.deck = null; S.cs = {}; openSheet(id); toast(`Set to ${k}`); }
   else if (ds.action === 'fixnames') { const fix = S.items.filter(nameFix); for (const it of fix) { const [k, v] = issueOf(it).fix.split(':'); if (k === 'kind') { it.kind = v; it.cat = KINDS[v] ?? it.cat; } else it.cat = v; await put('items', it); }
@@ -4126,10 +4271,12 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
     if (k === 'turn') { for (let i = 0; i < +v; i++) await rotate(it); delete it.turnHint; } else { it[k] = k === 'fit' ? +v : v; if (k === 'color') { delete it.cname; tidyColor2(it); } } await put('items', it); S.ideas = null; S.cs = {}; if (k === 'color') S.deck = null; toast('Fixed'); const n = S.items.find(issueOf); if (n) openSheet(n.id); else { sheet.close(); } }
   else if (ds.tagok) { const it = byId(ds.tagok); it.tagOk = true; it.dupOk = true; delete it.turnHint; await put('items', it); const n = S.items.find(issueOf); if (n) openSheet(n.id); else openSheet(it.id); }
   else if ('favs' in ds) { if (sheet.open) { sheet.onclose = null; sheet.close(); } S.view = 'outfits'; S.tab = 'saved'; render(); scrollTo(0, 0); }
-  else if (ds.accadd) { S.accTry = null; S.accPick = S.accPick === ds.accadd ? null : ds.accadd; sheet.querySelector('#accbox').innerHTML = accHtml(byId(ds.accadd)); }
+  else if (ds.accadd) { S.accTry = null; S.accPick = S.accPick === ds.accadd ? null : ds.accadd; redraw(byId(ds.accadd), 'acc'); if (S.accPick) suggestAcc(byId(ds.accadd)); }
   else if (ds.accset) { const [id, h, n] = ds.accset.split('|'); sheet.querySelector('.dropmark')?.remove(); await addAccent(byId(id), h, n); }
-  else if (ds.acctry) { const [id, h, n, shade] = ds.acctry.split('|'), was = S.accTry; S.accTry = shade && was ? { ...was, hex: h, name: n } : { id, hex: h, name: n, base: h, baseName: n }; sheet.querySelector('#accbox').innerHTML = accHtml(byId(id)); }
-  else if (ds.accdrop) { S.dropping = ds.accdrop; const hero = sheet.querySelector('.hero'); hero?.classList.add('dropping'); hero?.querySelector('.dropmark')?.remove(); hero?.insertAdjacentHTML('beforeend', '<span class="droptip">Tap the color you want</span>'); sheet.scrollTo({ top: 0, behavior: 'smooth' }); }
+  else if (ds.acctry || ds.maintry) { const key = ds.maintry ? 'main' : 'acc', [id, h, n, shade] = (ds.maintry ?? ds.acctry).split('|'), was = S[`${key}Try`]; S[`${key}Try`] = shade && was ? { ...was, hex: h, name: n } : { id, hex: h, name: n, base: h, baseName: n }; redraw(byId(id), key); }
+  else if (ds.mainopen) { S.mainTry = null; S.mainPick = S.mainPick === ds.mainopen ? null : ds.mainopen; redraw(byId(ds.mainopen), 'main'); }
+  else if (ds.mainset) { const [id, h, n] = ds.mainset.split('|'); S.mainTry = null; S.mainPick = null; sheet.querySelector('.dropmark')?.remove(); await setMainColor(byId(id), h); toast(`Color set to ${n}`); }
+  else if (ds.accdrop) startDrop(ds.accdrop, false);
   else if (ds.calday) openDay(ds.calday);
   else if (ds.selfie) { const i = selfieIn(); i.day = ds.selfie; i.click(); }
   else if (ds.hair) { S.profile = { k: 'me', ...S.profile, hair: S.profile?.hair === ds.hair ? null : ds.hair }; await put('profile', S.profile); syncTaste(); S.deck = null; render(); }
@@ -4196,11 +4343,9 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.anglezoom) { const lb = document.createElement('dialog'); lb.className = 'lightbox'; lb.innerHTML = `<img src="${t.querySelector('img').src}" alt="">`; document.body.append(lb); lb.onclick = () => { lb.close(); lb.remove(); }; lb.showModal(); }
   else if (ds.angledel) { if (!t.classList.contains('armed')) { t.classList.add('armed'); t.textContent = 'Remove?'; return; }
     const [id, k] = ds.angledel.split('|'), it = byId(id); it.more = it.more.filter(x => x !== k); if (!it.more.length) delete it.more; await put('items', it); await del('orig', k); openSheet(id); toast('Photo removed'); }
-  else if (ds.zoom && S.dropping === ds.zoom) { const h = colorAt(t.querySelector('img'), e); S.dropping = null; sheet.querySelector('.hero')?.classList.remove('dropping'); const main = S.dropMain; S.dropMain = false;
-    sheet.querySelector('.droptip')?.remove();
-    if (!h) toast('Tap on the piece itself'); else if (!main) { const hero = sheet.querySelector('.hero'), r = hero.getBoundingClientRect(), n = nearName(h); hero.insertAdjacentHTML('beforeend', `<span class="dropmark" style="left:${e.clientX - r.left}px;top:${e.clientY - r.top}px;background:${h}"></span>`);
-      S.accTry = { id: ds.zoom, hex: h, name: `${n}-ish`, base: h, baseName: `${n}-ish`, photo: true }; const box = sheet.querySelector('#accbox'); box.innerHTML = accHtml(byId(ds.zoom)); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-    else if (main) { await setMainColor(byId(ds.zoom), h); toast(`Color set to ${colorName(h)}`); } }
+  // the tap that ends a slide isn't a tap on the photo
+  else if (ds.zoom && Date.now() - (S.dropped ?? 0) < 600) S.dropped = 0;
+  else if (ds.zoom && S.dropping === ds.zoom) dropPick(t.querySelector('img'), e);
   else if (ds.zoom) { const lb = document.createElement('dialog'); lb.className = 'lightbox'; lb.innerHTML = `<img data-full="${ds.zoom}" src="${srcFull(byId(ds.zoom))}" alt="">`; document.body.append(lb); lb.onclick = () => { lb.close(); lb.remove(); }; lb.showModal(); }
   else if (ds.action === 'selllist') { const sell = S.items.filter(i => i.letGo || !i.stored && Date.now() - Math.max(i.lastWorn ?? 0, i.createdAt ?? 0) > 180 * 864e5);
     const text = sell.map(i => `${i.brand ? i.brand + ' ' : ''}${i.name} · ${colorName(i.color)} ${i.kind || i.cat}${i.fit != null && i.cat !== 'Accessories' ? ` · ${(FITS[i.cat] ?? FITS.default)[i.fit ?? 1].toLowerCase()} fit` : ''}${i.price ? ` · paid ${money(i.price)}` : ''}`).join('\n');
@@ -4240,10 +4385,9 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if ('src' in ds && t.matches('[data-src]')) { S.src = ds.src || null; S.deck = null; if (sheet.querySelector('.filters')) openFilters(); else { if (sheet.open) { sheet.onclose = null; sheet.close(); } render(); } }
   else if (ds.mode) { S.mode = ds.mode; S.ideas = null; render(); S.profile = { k: 'me', ...S.profile, mode: ds.mode }; put('profile', S.profile); if (sheet.querySelector('.filters')) openFilters(); }
   else if (ds.open) openSheet(ds.open);
-  else if (ds.setcolor) { const [id, h] = ds.setcolor.split('|'); await setMainColor(byId(id), h); }
   // v5.87: a metal sets the material and a metal color together (a gold chain was saved as yellow and clashed with outfits)
   else if (ds.setmetal) { const [id, m] = ds.setmetal.split('|'), it = byId(id); it.material = m; await setMainColor(it, METAL_HEX[m]); openSheet(it.id); toast(`Set to ${m}`); }
-  else if (ds.colordrop) { S.dropping = ds.colordrop; S.dropMain = true; sheet.querySelector('.hero')?.classList.add('dropping'); sheet.scrollTo({ top: 0, behavior: 'smooth' }); toast('Tap the main color on the photo'); }
+  else if (ds.colordrop) startDrop(ds.colordrop, true);
   else if (ds.vibemain || ds.vibe) { const [id, v] = (ds.vibemain || ds.vibe).split('|'), it = byId(id), [main, ...also] = vibes(it);
     const next = ds.vibemain ? [v, ...also.filter(x => x !== v)] : [main, ...(also.includes(v) ? also.filter(x => x !== v) : [...also, v])];
     it.vibe = next.length === 1 ? next[0] : next; sheet.querySelector('#vibebox').innerHTML = vibeHtml(it); S.ideas = null; await put('items', it); }
@@ -4290,7 +4434,7 @@ ${list.map(i => `${i.id} · now called "${i.name}" · ${i.kind || i.cat} · ${co
     else if (t.closest('#sheet')) openSheet(id); else { render(); toast(+v < 0 ? `${it.name} saved for special occasions` : was < 0 ? `${it.name} is back in rotation` : 'Kept as is'); } }
   else if (ds.recut) {
     const it = byId(ds.recut); t.disabled = true; toast('Removing background…');
-    try { await ai(() => recutOne(it)); S.ideas = null; if (sheet.open) openSheet(it.id); toast('Background removed'); }
+    try { const cut = await ai(() => recutOne(it)); S.ideas = null; if (sheet.open) showCuts([cut], it.id); else toast('Background removed'); }
     catch (e) { console.warn(e); t.disabled = false; toast("Couldn't remove the background. Check your connection and try again"); }
   }
   else if (ds.touchup) touchUp(byId(ds.touchup));
@@ -4510,9 +4654,10 @@ async function fixKinds() {
   S.profile = { k: 'me', ...S.profile, kindsFixed: true }; await put('profile', S.profile);
   if (n) { S.deck = null; toast(`Fixed the type on ${n} piece${n > 1 ? 's' : ''} from their names`); render(); }
 }
-(async () => { const left = (await all('queue')).sort((a, b) => a.at - b.at), bad = left.filter(q => q.tries >= 2);
+(async () => { const q0 = await all('queue'); S.held = q0.filter(q => q.held).sort((a, b) => b.at - a.at); if (S.held.length && S.view === 'closet' && !sheet.open) render();
+  const left = q0.filter(q => !q.held).sort((a, b) => a.at - b.at), bad = left.filter(q => q.tries >= 2);
   for (const q of bad) await del('queue', q.id);
-  const go = left.filter(q => q.tries < 2).map(q => ({ id: q.id, file: q.file, name: q.name, at: q.at, tries: q.tries, saved: true, url: URL.createObjectURL(q.file), status: 'Waiting…' }));
+  const go = left.filter(q => q.tries < 2).map(q => ({ id: q.id, file: q.file, name: q.name, at: q.at, tries: q.tries, force: q.force, saved: true, url: URL.createObjectURL(q.file), status: 'Waiting…' }));
   if (bad.length) toast(`Skipped ${bad.length} photo${bad.length > 1 ? 's' : ''} that kept stopping the upload`);
   if (go.length) { toast(`Picking up ${go.length} photo${go.length > 1 ? 's' : ''} where you left off`); addFiles([], go); } })().catch(e => console.warn(e));
 // Laundry comes back by itself after 4 days, so a forgotten "in the laundry" doesn't hide a piece for good.

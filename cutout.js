@@ -172,8 +172,72 @@ export function keyBackdrop(d, w, h, bg, box = [0, 0, w - 1, h - 1]) {
   const { lab: kl } = blobs(k, w, h, 1), touch = new Set(); for (let p = 0; p < n; p++) if (kl[p] && d[p * 4 + 3] >= 128) touch.add(kl[p]);
   let added = 0; for (let p = 0; p < n; p++) if (key[p * 4 + 3] && d[p * 4 + 3] < 128 && touch.has(kl[p])) { d[p * 4 + 3] = 255; added++; }
   const m = new Uint8Array(n); for (let p = 0; p < n; p++) m[p] = d[p * 4 + 3] >= 128 && Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]) < 30;
-  const { lab, areas } = blobs(m, w, h, 1); for (let p = 0; p < n; p++) if (lab[p] && areas[lab[p]] >= 0.0005 * n) d[p * 4 + 3] = 0;
+  const { lab, areas } = blobs(m, w, h, 1), shine = shineBlobs(d, w, h, lab, areas, bg);
+  for (let p = 0; p < n; p++) if (lab[p] && areas[lab[p]] >= 0.0005 * n && !shine.has(lab[p])) d[p * 4 + 3] = 0;
   return added / n;
+}
+
+// v6.51: a bright shine on polished metal is as white as the backdrop, and was cleared like a gap between links. The edge tells them apart:
+// metal fades into its shine, while a real gap stops dead at the link's rim. So look 3px outside each white patch: still pale all the way
+// round = shine. Only patches fully inside the piece, and never big ones (a belt's loop). Returns the labels to keep.
+function shineBlobs(d, w, h, lab, areas, bg) {
+  const n = w * h, sum = new Map(), out = new Set(), R = 3;
+  for (let p = 0; p < n; p++) { const l = lab[p]; if (!l || out.has(l)) continue; const x = p % w, y = (p - x) / w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < w && b < h && lab[b * w + a] === l) continue;
+      const X = x + dx * R, Y = y + dy * R, q = Y * w + X, c = sum.get(l) ?? [0, 0, 0]; c[1]++;
+      // open to the outside: not a shine
+      if (X < 0 || Y < 0 || X >= w || Y >= h || !d[q * 4 + 3]) c[2]++; else c[0] += Math.abs(d[q * 4] - bg[0]) + Math.abs(d[q * 4 + 1] - bg[1]) + Math.abs(d[q * 4 + 2] - bg[2]);
+      sum.set(l, c); } }
+  for (const [l, [t, k, open]] of sum) if (areas[l] < 0.01 * n && open < k * 0.05 && t / k < 110) out.add(l);
+  return out;
+}
+// v6.51: the dark side of a silver link on a black backdrop. The model drops it, but it's still a little lighter than pure black, so grow
+// out from the kept metal through anything that isn't backdrop, a short way only. The black between links stays clear.
+export function growOnBlack(d, w, h, bg, { reach = 0.012, off = 30 } = {}) {
+  const n = w * h, not = p => Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]) >= off;
+  let front = [], added = 0; for (let p = 0; p < n; p++) if (d[p * 4 + 3] >= 128) front.push(p);
+  for (let k = Math.max(1, Math.round(reach * Math.max(w, h))); k && front.length; k--) { const next = [];
+    for (const p of front) { const x = p % w; for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w])
+      if (q >= 0 && q < n && d[q * 4 + 3] < 128 && not(q)) { d[q * 4 + 3] = 255; next.push(q); added++; } }
+    front = next; }
+  return added / n;
+}
+// v6.51: the model sometimes keeps the whole black inside of a necklace. On a black backdrop, a kept patch in the backdrop's own color and
+// over 3% of the photo goes. A black stone or the dark between links is far smaller.
+export function clearBlack(d, w, h, bg, min = 0.03) {
+  const n = w * h, m = new Uint8Array(n); for (let p = 0; p < n; p++) m[p] = d[p * 4 + 3] >= 128 && Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]) < 30;
+  const { lab, areas } = blobs(m, w, h, 1); let gone = 0; for (let p = 0; p < n; p++) if (lab[p] && areas[lab[p]] >= min * n) { d[p * 4 + 3] = 0; gone++; }
+  return gone / n;
+}
+// v6.51: a necklace cropped at the top of the photo ended in a hard flat line. When the piece runs off the top edge, its first bit fades in.
+export function fadeTop(d, w, h, len = 0.07) {
+  let y0 = h, y1 = -1; for (let p = 0; p < w * h; p++) if (d[p * 4 + 3] >= 128) { const y = Math.floor(p / w); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (y1 < 0 || y0 > Math.max(2, 0.012 * h)) return false;
+  const L = Math.max(4, Math.round(len * (y1 - y0 + 1)));
+  for (let y = y0; y < y0 + L && y < h; y++) { const t = (y - y0 + 0.5) / L, f = t * t * (3 - 2 * t); for (let x = 0; x < w; x++) d[(y * w + x) * 4 + 3] *= f; }
+  return true;
+}
+// v6.51: the picture inside a phone screenshot (status bar and tabs above, name, price and buttons below). The app's page is plain, so it meets
+// the picture in a dead straight line across the whole width: one plain row, and nearly every pixel changes in the next. Of the bands between
+// such lines, the one with the most going on is the picture. Only phone-shaped images. Returns { top, bottom } in rows, or null.
+export function pictureBand(d, w, h) {
+  if (h < 1.6 * w) return null;
+  const busy = [], cuts = [0];
+  for (let y = 0; y < h; y++) { const col = [0, 1, 2].map(k => { const v = []; for (let x = 0; x < w; x += 4) v.push(d[(y * w + x) * 4 + k]); return v.sort((a, b) => a - b)[v.length >> 1]; });
+    let off = 0, n = 0; for (let x = 0; x < w; x += 4) { const p = (y * w + x) * 4; n++; off += Math.abs(d[p] - col[0]) + Math.abs(d[p + 1] - col[1]) + Math.abs(d[p + 2] - col[2]) > 24; } busy.push(off / n); }
+  for (let y = 0; y < h - 1; y++) { if (Math.min(busy[y], busy[y + 1]) > 0.05) continue;
+    let k = 0, n = 0; for (let x = 0; x < w; x += 4) { const a = (y * w + x) * 4, b = a + w * 4; n++; k += Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]) > 24; } if (k / n >= 0.92) cuts.push(y + 1); }
+  cuts.push(h); let best = null, most = 0;
+  for (let i = 1; i < cuts.length; i++) { const a = cuts[i - 1], b = cuts[i], s = busy.slice(a, b).filter(v => v > 0.02).length; if (s > most) { most = s; best = [a, b]; } }
+  // 2 rows in from each line: a shrunk photo blends the two there
+  if (!best || best[1] - best[0] < 0.2 * h || best[1] - best[0] === h) return null;
+  return { top: best[0] ? best[0] + 2 : 0, bottom: best[1] < h ? best[1] - 2 : h };
+}
+// v6.51: is a photo worth adding? 'small' = under 320px on its long side; 'blurry' = no crisp edge anywhere. `g`: greys of the photo at up to
+// 640px. Sharp = the strongest edges cross most of their contrast in one step. A plain tee is fine: only the sharpest 0.5% of steps count.
+export function edgeSharp(g, w, h) {
+  const r = []; for (let y = 1; y < h - 1; y += 1) for (let x = 3; x < w - 4; x += 1) { const p = y * w + x, one = Math.abs(g[p + 1] - g[p]), wide = Math.abs(g[p + 4] - g[p - 3]); if (wide > 30) r.push(one / wide); }
+  if (r.length < 50) return 1; r.sort((a, b) => a - b); return r[Math.floor(r.length * 0.95)];
 }
 
 // Which way is up, from the cutout's shape (alpha). Returns quarter turns clockwise to stand it upright: 0, 1, 2 or 3. 0 when unsure.
@@ -219,11 +283,18 @@ export function smoothEdges(d, w, h, passes = 2) {
 export function softEdge(d, w, h, model, bg = null) {
   const n = w * h, on = new Uint8Array(n); for (let p = 0; p < n; p++) on[p] = d[p * 4 + 3] >= 128;
   const out = new Uint8ClampedArray(n * 4); out.set(d);
+  // v6.51: on a dark backdrop an edge pixel is the metal mixed with black: a thin dark line round the chain on a light page. So there it's
+  // as see-through as it is darker than the brightest metal next to it.
+  const dark = !!bg && bg.every(v => v < 80), off = i => Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const p = y * w + x; let k = 0, all = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; all++; k += on[yy * w + xx]; }
     if (!k || k === all) continue;
-    const i = p * 4, key = bg ? Math.min(255, Math.max(0, (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) - 12) * 4)) : 0;
+    const i = p * 4;
+    if (dark) { let top = 60; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) top = Math.max(top, off((yy * w + xx) * 4)); }
+      const f = Math.min(1, off(i) / top); out[i + 3] = on[p] ? Math.max(40, 255 * f) : Math.min(160, 255 * f);
+      const g = Math.max(f, 0.35); for (let c = 0; c < 3; c++) out[i + c] = (d[i + c] - (1 - g) * bg[c]) / g; continue; }
+    const key = bg ? Math.min(255, Math.max(0, (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) - 12) * 4)) : 0;
     // a kept pixel never drops below a quarter; a dropped one only comes back as the edge's fade, never solid
     const v = on[p] ? Math.max(64, model[p], key) : Math.min(160, Math.max(model[p], key));
     out[i + 3] = v;
@@ -241,17 +312,30 @@ export function dropShadow(d, w, h) {
   if (nb < 100 || np < 50) return null;
   const b = bg.map(v => v / nb), bl = b[0] * 0.3 + b[1] * 0.59 + b[2] * 0.11;
   if (bl > 70 || pl / np < bl + 60) return null;
-  for (let p = 0; p < n; p++) { const i = p * 4; if (d[i + 3] && lum(i) < bl + 18) d[i + 3] = 0; }
+  // v6.51: only the dark that touches the outside goes. A black stone or enamel with metal all round it stays
+  const q = []; for (let p = 0; p < n; p++) if (!d[p * 4 + 3]) q.push(p);
+  while (q.length) { const p = q.pop(), x = p % w; for (const m of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w])
+    if (m >= 0 && m < n && d[m * 4 + 3] && lum(m * 4) < bl + 18) { d[m * 4 + 3] = 0; q.push(m); } }
   return b;
 }
 
-// v6.50: how different two pictures are, from 64×64 greys (0 = transparent): the change between them over how much each strays from
-// its own middle tone, so a mostly black product shot isn't "the same" just for being black. A photo re-saved smaller and blurrier: under 0.08.
-// A cuban and a paper clip chain on the same black backdrop: 0.33 and up.
-export function picDiff(a, b) {
-  const med = g => [...g].sort((x, y) => x - y)[g.length >> 1], ma = med(a), mb = med(b); let num = 0, den = 0;
-  for (let i = 0; i < a.length; i++) { num += Math.abs(a[i] - b[i]); den += Math.abs(a[i] - ma) + Math.abs(b[i] - mb); }
+// v6.50: how different two pictures are, from 64×64 pixels (0 = transparent): the change between them over how much each strays from
+// its own middle tone, so a mostly black product shot isn't "the same" just for being black. v6.51: `ch` = 3 compares color too (blue and
+// orange Dunks shot the same way are the same in grey). A photo re-saved smaller and blurrier: under 0.08. Two chains on black: 0.33 and up.
+export const SAME_PIC = 0.12;
+export function picDiff(a, b, ch = 1) {
+  let num = 0, den = 0;
+  for (let c = 0; c < ch; c++) { const med = g => { const v = []; for (let i = c; i < g.length; i += ch) v.push(g[i]); return v.sort((x, y) => x - y)[v.length >> 1]; }, ma = med(a), mb = med(b);
+    for (let i = c; i < a.length; i += ch) { num += Math.abs(a[i] - b[i]); den += Math.abs(a[i] - ma) + Math.abs(b[i] - mb); } }
   return num / Math.max(1, den);
+}
+
+// v6.51: the same picture? Close overall, and no patch (an 8th of the photo) with its own color: white sneakers with a gum sole are the
+// all-white pair everywhere but the sole. A re-saved photo blurs inside a patch, so its patch averages hold. a, b: 64×64 RGB.
+export function samePic(a, b) {
+  if (picDiff(a, b, 3) >= SAME_PIC) return false;
+  const cell = new Float32Array(192); for (let i = 0; i < 4096; i++) { const k = ((i >> 9) * 8 + ((i & 63) >> 3)) * 3; for (let c = 0; c < 3; c++) cell[k + c] += (a[i * 3 + c] - b[i * 3 + c]) / 64; }
+  return cell.every(v => Math.abs(v) < 40);
 }
 
 // One photo of a pile laid out flat (a bed of tees, a row of shoes) → a box per piece, in the mask's pixels, reading order.

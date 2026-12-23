@@ -23,14 +23,14 @@ function neutralRaw(hex) {
     || (h >= 50 && h <= 100 && s < 0.35 && l < 0.45)    // olive
     || NEUTRAL_NAMES.has(colorName(hex));               // anything named beige, brown, camel, olive, navy, denim, grey, black or white is neutral, full stop
 }
-const NEUTRAL_NAMES = new Set(['black', 'grey', 'light grey', 'white', 'cream', 'navy', 'denim', 'beige', 'camel', 'brown', 'olive']); // a pale beige zip or red-brown loafers were "colors" before
+const NEUTRAL_NAMES = new Set(['black', 'grey', 'light grey', 'white', 'cream', 'navy', 'denim', 'beige', 'camel', 'brown', 'olive', 'taupe']); // a pale beige zip or red-brown loafers were "colors" before
 
 // Hue bands as people name clothes: a blue-ish green jacket is green, not cyan.
 const HUES = [[15, 'red'], [40, 'orange'], [65, 'yellow'], [85, 'lime'], [172, 'green'], [195, 'teal'], [250, 'blue'], [290, 'purple'], [325, 'magenta'], [345, 'pink'], [361, 'red']];
 // What you can pick in the item sheet. Each one reads back as its own name (match.test.mjs checks).
-export const SWATCHES = { black: '#1b1a19', grey: '#7d7b78', 'light grey': '#b9b7b3', white: '#f6f5f1', cream: '#ede4cf', navy: '#1e2a45', denim: '#4d6a8c', 'light blue': '#9cc3e6', blue: '#2f5fb5', teal: '#2a8085', green: '#3f7a52', forest: '#22402c', olive: '#5c5b33', sage: '#8aa877', beige: '#d8c7a6', camel: '#b2874e', brown: '#5b3e2a', rust: '#a8522b', orange: '#e2782c', yellow: '#e9c548', red: '#c0392b', burgundy: '#6b1e2a', pink: '#e9a2b9', purple: '#6c4a90' };
+export const SWATCHES = { black: '#1b1a19', grey: '#7d7b78', 'light grey': '#b9b7b3', white: '#f6f5f1', cream: '#ede4cf', navy: '#1e2a45', denim: '#4d6a8c', 'light blue': '#9cc3e6', blue: '#2f5fb5', teal: '#2a8085', green: '#3f7a52', forest: '#22402c', olive: '#5c5b33', sage: '#8aa877', beige: '#d8c7a6', camel: '#b2874e', brown: '#5b3e2a', taupe: '#8b7d6b', rust: '#a8522b', orange: '#e2782c', yellow: '#e9c548', red: '#c0392b', burgundy: '#6b1e2a', pink: '#e9a2b9', purple: '#6c4a90' };
 // v5.87: accessories have their own materials (a chain was offered cotton and nylon). Jewelry is metal, belts leather, caps cotton or wool.
-const JEWEL = /chain|necklace|pendant|bracelet|\bring\b|earring|watch|grill|anklet|cuff/i;
+export const JEWEL = /chain|necklace|pendant|bracelet|\bring\b|earring|watch|grill|anklet|cuff/i;
 export const METALS = ['silver', 'gold', 'rose gold', 'stainless steel'];
 export const METAL_HEX = { silver: '#c4c7cc', gold: '#c9a54a', 'rose gold': '#c98f7a', 'stainless steel': '#9ea3a8' };
 // v6.14: what each type is usually made of, most common first. The AI picks only among these (it put suede on tees, silk on running shoes
@@ -78,6 +78,8 @@ export function colorName(hex) {
   if (l > 0.75 && pinkish && ch >= 0.04) return 'pink';
   if (l > 0.9) return h >= 190 && h < 250 && ch >= 0.08 ? 'light blue' : 'white';
   // warm, barely-colored: olive cargos and cream pants photograph almost grey, but they're olive and cream (true greys sit near s 0.02)
+  // v6.51: taupe, the grey-brown between grey and camel. A narrow band: darker is brown, lighter is beige, more color is camel or olive
+  if (h >= 30 && h < 40 && s >= 0.07 && s < 0.16 && l >= 0.42 && l < 0.55) return 'taupe';
   if (s >= 0.07 && s < 0.18 && h >= 30 && h <= 65 && l > 0.2 && l < 0.85) return l >= 0.55 ? 'beige' : h >= 40 ? 'olive' : 'brown';
   if (s >= 0.09 && s < 0.18 && h >= 10 && h < 30 && l > 0.2 && l < 0.85) return l >= 0.55 ? 'beige' : 'brown'; // a muted brown (mocha hoodie, suede) photographs nearly grey; true greys sit under s 0.05
   if (s < 0.1 && l > 0.75) return 'white'; // white clothes shot on the floor come out l 0.77-0.83: 9 of 11 whites in the haul read light grey before
@@ -113,7 +115,8 @@ const hues = ps => [...colored(ps).map(p => hexToHsl(p.color).h), ...ps.filter(p
 // p.pattern: 'solid' | 'logo' | 'graphic' | 'allover'; older pieces only have p.patterned (true = graphic).
 // Your tag wins. Untagged: the name says it ("Camo sweats", "Aztec jacket", "Flannel shirt"); side stripes on joggers aren't an all-over pattern.
 const ALLOVER = /camo|plaid|flannel|tartan|striped|stripes\b|checked|checkered|checkerboard|\bcheck (shirt|flannel|overshirt|jacket|pants|trousers|blazer|shacket)|gingham|houndstooth|paisley|floral|leopard|cheetah|zebra|snake|tie.?dye|polka|argyle|fair ?isle|aztec|ikat/i; // "Nike Check tee" is a logo, not a pattern
-export const patternOf = p => p.pattern ?? (ALLOVER.test(`${p.name ?? ''} ${p.kind ?? ''}`) ? 'allover' : p.patterned ? 'graphic' : 'solid');
+// v6.51: jewelry has no print. The AI called links and stones a small logo
+export const patternOf = p => p.pattern === 'logo' && p.cat === 'Accessories' && JEWEL.test(`${p.kind ?? ''} ${p.name ?? ''}`) ? 'solid' : p.pattern ?? (ALLOVER.test(`${p.name ?? ''} ${p.kind ?? ''}`) ? 'allover' : p.patterned ? 'graphic' : 'solid');
 // Which all-over pattern, picked on the piece (p.print). Without it the rules read the name, so "Aztec jacket" still counts.
 export const PRINTS = ['camo', 'plaid', 'stripes', 'check', 'floral', 'animal', 'polka dot', 'other'];
 // which print a piece has (camo, plaid…), from its tag or its name; '' when unknown
@@ -365,7 +368,7 @@ export function style(ps) {
   else if (cl.length >= 3 && hi && lo) out.push(hi === 1 || lo === 1 ? [0.3, hi === 1 ? 'One dressy piece makes it interesting' : 'One sporty piece keeps it relaxed'] : [-1, 'Too many dressy and sporty pieces fighting']);
   // dress shoes under cargos, sweats or shorts read like a costume (Build put patent loafers on cargos, 2026-11-19). Boots and sneakers are fine.
   // v5.85: brown or burgundy loafers (not patent) with cargos are a workwear high-low you wear (Carhartt, olive cargos, tassel loafers)
-  const earthLoafer = shoes && b && !/patent|dress shoe|monk/i.test(`${shoes.kind ?? ''} ${shoes.name ?? ''}`) && ['brown', 'burgundy', 'tan', 'camel', 'rust', 'chocolate'].includes(colorName(shoes.color)) && /cargo|carpenter/i.test(`${b.kind ?? ''} ${b.name ?? ''}`);
+  const earthLoafer = shoes && b && !/patent|dress shoe|monk/i.test(`${shoes.kind ?? ''} ${shoes.name ?? ''}`) && ['brown', 'burgundy', 'tan', 'camel', 'rust', 'chocolate', 'taupe'].includes(colorName(shoes.color)) && /cargo|carpenter/i.test(`${b.kind ?? ''} ${b.name ?? ''}`);
   if (shoes && b && !earthLoafer && /loafer|derby|oxford|dress shoe|patent|monk/i.test(`${shoes.kind ?? ''} ${shoes.name ?? ''}`) && /cargo|sweat|jogger|track|short|parachute/i.test(`${b.kind ?? ''} ${b.name ?? ''}`))
     out.push([-1.5, `${cap(shoes.kind || 'dress shoes')} are too dressy for ${b.kind || 'these pants'}`]);
   if (top && dress(top) === 2 && shoes && dress(shoes) === 2) out.push([0.5, `${cap(top.kind || 'dressy top')} with ${shoes.kind || 'dress shoes'}, same polish`]);
