@@ -46,7 +46,7 @@ import { capShape, LAYER_ROLES, layerRoles, tuckTip, EXTRA_SLOTS, lookPool, look
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow, samePic, growOnBlack, clearBlack, fadeTop, pictureBand, pieceBox, edgeSharp } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS, STYLE_RULES } from './style.js';
 import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
-const VERSION = '2026.12.23 · v6.53'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.23 · v6.54'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 // v6.48: in-between colors (stone flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
 const INBETWEEN = { charcoal: '#3b3b3d', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
@@ -3067,7 +3067,7 @@ function render() {
 const sheet = document.getElementById('sheet');
 sheet.addEventListener('close', () => { const b = sheet.back; if (b) requestAnimationFrame(() => { if (S.view === b.view) scrollTo(0, b.y); }); }); // iOS jumps to the top while a sheet is open
 const showSheet = html => { openItem = null; S.inbox = false; sheet.innerHTML = html; sheet.onclose = render; if (!sheet.open) { sheet.back = { view: S.view, y: scrollY }; sheet.tabIndex = -1; sheet.showModal(); sheet.focus(); } sheet.scrollTop = 0; };
-sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); }); // tap the dimmed backdrop to close
+sheet.addEventListener('click', e => { if (e.target === sheet && Date.now() - (sheet.upAt ?? 0) > 500) sheet.close(); }); // tap the dimmed backdrop to close
 // v6.39: the 3×3×3 piece list can be searched by name or color
 sheet.addEventListener('input', e => { if (!e.target.matches('.drillfind')) return; const q = e.target.value.trim().toLowerCase();
   sheet.querySelectorAll('.drillpick button').forEach(b => { const p = byId(b.dataset.drillset?.split('|')[1] ?? b.dataset.drillover?.split('|')[1]); b.hidden = !!q && !`${p?.name} ${p ? colorName(p.color) : ''}`.toLowerCase().includes(q); }); });
@@ -3097,8 +3097,8 @@ const realign = () => { const v = window.visualViewport; if (!v || Date.now() > 
 let vvb = 0, vvt = 0, vvPend = null;
 const vvGap = () => { const v = window.visualViewport; if (!v || Math.abs(v.scale - 1) > .01) return [0, 0];
   if (document.activeElement?.matches?.('input, textarea, select, [contenteditable]')) return [0, 0];
-  const top = Math.round(v.offsetTop), over = Math.round(v.offsetTop + v.height - innerHeight);
-  return top >= 100 && over >= 100 && over < innerHeight * .75 ? [over, top] : [0, 0]; };
+  // v6.54: with nothing being typed, any keyboard-sized offset is the gap. visualViewport.height can still hold the keyboard's size, or junk, so it isn't used
+  const top = Math.round(v.offsetTop); return top >= 100 && top < innerHeight * .75 ? [top, top] : [0, 0]; };
 const setVv = (b, t) => { if (b === vvb && t === vvt) return; vvb = b; vvt = t; const st = document.documentElement.style;
   st.setProperty('--vvb', `${b}px`); st.setProperty('--vvt', `${t}px`); };
 const fixVv = () => { const [b, t] = vvGap(); if (!b) { vvPend = null; return setVv(0, 0); } if (b === vvb) return;
@@ -3110,21 +3110,44 @@ const fixStuck = () => { realign(); fixVv(); const nav = document.querySelector(
   // v5.89: only a keyboard-sized gap (150pt+) is the stuck menu. Small gaps were misreadings (the phone reporting the full 844pt for a
   // moment, at launch or on return), and pushing by them hid the menu partly or fully below the screen. Nothing moves while typing.
   const typing = document.activeElement?.matches?.('input, textarea, select, [contenteditable]');
-  const g = Math.round(tallest[o] - (nav.getBoundingClientRect().bottom - stuck - vvb)), next = !typing && g >= 150 && g < tallest[o] * 0.75 && (stuck || Date.now() < armed) ? g : 0;
+  // v6.54: --vvb stays counted in, or both fixes push for the same gap and the menu lands below the screen
+  const g = Math.round(tallest[o] - (nav.getBoundingClientRect().bottom - stuck)), next = !typing && g >= 150 && g < tallest[o] * 0.75 && (stuck || Date.now() < armed) ? g : 0;
   if (next !== stuck) { stuck = next; document.documentElement.style.setProperty('--stuck', `${next}px`); } };
 // coming back to the app: start the height over from what it is now, so one odd reading can't stick for the rest of the session
-const resetTallest = () => setTimeout(() => { for (const k of Object.keys(tallest)) delete tallest[k]; fixStuck(); }, 300);
+// v6.54: unless the page is still shrunk, or the small height becomes the normal one and the gap reads as 0
+const resetTallest = () => setTimeout(() => { if (innerHeight < screen.height * .75) return fixStuck(); for (const k of Object.keys(tallest)) delete tallest[k]; fixStuck(); }, 300);
 let stuckRaf = 0; const fixSoon = () => { if (!stuckRaf) stuckRaf = requestAnimationFrame(() => { stuckRaf = 0; fixStuck(); }); };
 window.fixSoon = fixSoon;
 addEventListener('scroll', fixSoon, { passive: true }); window.visualViewport?.addEventListener('scroll', fixSoon); addEventListener('resize', fixSoon);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) resetTallest(); }); addEventListener('pageshow', resetTallest); document.addEventListener('focusout', () => setTimeout(fixStuck, 300));
 // safety net: one measurement a second, in case the page shrank without an event
 if (solo) setInterval(fixStuck, 1000);
-const unstick = () => (setTimeout(() => { scrollBy(0, 1); requestAnimationFrame(() => { scrollBy(0, -1); fixStuck(); setTimeout(fixStuck, 400); }); }, 150));
+const unstick = () => (setTimeout(() => { if (typingNow()) return; scrollBy(0, 1); requestAnimationFrame(() => { scrollBy(0, -1); fixStuck(); setTimeout(fixStuck, 400); }); }, 150));
 // v5.97: every sheet close arms it (the keyboard can close while the sheet is still up, before the menu shows the gap), and so does a picker (select)
 sheet.addEventListener('close', () => { arm(); if (document.activeElement?.matches?.('input, textarea, select, [contenteditable]')) document.activeElement.blur(); unstick(); });
 document.addEventListener('focusout', e => { if (e.target.matches?.('input, textarea, select, [contenteditable]')) { arm(); unstick(); } });
 window.visualViewport?.addEventListener('resize', () => { fixSoon(); if (visualViewport.height >= innerHeight - 2) unstick(); });
+// v6.54: the root cause. iPhone slides the whole page (menu and save bar too) until the box you type in sits mid-way down the space above the
+// keyboard, and sometimes never slides it back. While you type, the sheet sits at the top with the box in the upper half, so there is no slide.
+const TYPES = 'input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [type=date], [type=time]), textarea, [contenteditable]';
+const typingNow = () => !!document.activeElement?.matches?.(TYPES);
+// leaving the app puts the keyboard away, so it can't come back up over a page that moved
+document.addEventListener('visibilitychange', () => { if (document.hidden && typingNow()) document.activeElement.blur(); });
+const typeUp = box => { const v = window.visualViewport, h = v && v.height > 200 && v.height < innerHeight * .85 ? v.height : innerHeight * .5;
+  sheet.classList.add('typing'); sheet.style.setProperty('--kbh', `${Math.round(h)}px`);
+  const b = box.getBoundingClientRect(); if (b.top < 0 || b.top + Math.min(b.height, 44) / 2 > h * .45) sheet.scrollTop += b.top - 90; };
+const typeDown = () => { if (!typingNow()) sheet.classList.remove('typing'); };
+const touchy = () => matchMedia('(pointer: coarse)').matches;
+// iPhone measures the slide the moment the box gets focus, so the sheet has to move first: take the tap, move the sheet, then focus
+let tapAt = null; sheet.addEventListener('touchstart', e => { const t = e.touches[0]; tapAt = e.touches.length === 1 ? [t.clientX, t.clientY] : null; }, { passive: true });
+sheet.addEventListener('touchend', e => { const t = e.changedTouches[0], box = e.target.closest?.('label')?.control ?? e.target.closest?.(TYPES);
+  if (!tapAt || !touchy() || !box?.matches(TYPES) || box.disabled || box === document.activeElement || Math.hypot(t.clientX - tapAt[0], t.clientY - tapAt[1]) > 10) return;
+  e.preventDefault(); typeUp(box); box.focus({ preventScroll: true }); }, { passive: false });
+sheet.addEventListener('focusin', e => { if (!touchy() || !e.target.matches(TYPES)) return; if (!sheet.classList.contains('typing')) sheet.upAt = Date.now(); typeUp(e.target);
+  // a keyboard on a cable or Bluetooth: nothing covers the screen, so the sheet goes back
+  setTimeout(() => { if (window.visualViewport?.height >= innerHeight - 2) sheet.classList.remove('typing'); }, 900); });
+sheet.addEventListener('focusout', () => setTimeout(typeDown, 350)); sheet.addEventListener('close', () => sheet.classList.remove('typing'));
+window.visualViewport?.addEventListener('resize', () => { const a = document.activeElement; if (visualViewport.height >= innerHeight - 2) typeDown(); else if (sheet.open && touchy() && a?.matches?.(TYPES) && sheet.contains(a)) typeUp(a); });
 const closeBtn = `<button class="icon close" data-action="close" aria-label="Close">${xIcon}</button>`;
 const kindOptions = it => { const ks = Object.keys(KINDS).filter(k => KINDS[k] === it.cat); if (it.kind && !ks.includes(it.kind)) ks.unshift(it.kind);
   return ks.map(k => `<option ${k === it.kind ? 'selected' : ''}>${k}</option>`).join('') + '<option value="__other">Other (type your own)…</option>'; };
@@ -4085,7 +4108,8 @@ if (S.profile?.pop) applyPop(S.profile.pop);
 const paintTheme = () => { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#ffffff'; };
 if (S.profile?.theme && S.profile.theme !== document.documentElement.dataset.theme) { document.documentElement.dataset.theme = S.profile.theme; try { localStorage.setItem('theme', S.profile.theme); } catch {} }
 paintTheme(); matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', paintTheme);
-const settle = () => { if (sheet.open && sheet.back) window.scrollTo(0, sheet.back.y); else window.scrollTo(window.scrollX, window.scrollY); };
+// v6.54: never while typing. Scrolling the page with the keyboard up strands the menu and save bar mid-screen (seen on coming back to the app)
+const settle = () => { if (typingNow()) return; if (sheet.open && sheet.back) window.scrollTo(0, sheet.back.y); else window.scrollTo(window.scrollX, window.scrollY); };
 document.addEventListener('focusout', e => { if (e.target.matches?.('input, textarea, select, [contenteditable]')) setTimeout(settle, 80); });
 window.visualViewport?.addEventListener('resize', () => { if (visualViewport.height > innerHeight * 0.85) setTimeout(settle, 80); });
 addEventListener('focus', () => setTimeout(settle, 120)); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(settle, 120); });

@@ -1220,3 +1220,15 @@ console.log('edges ok');
   assert.ok(STYLE_RULES.length >= 8 && STYLE_RULES.every(r => r.length === 2 && !/[–—]/.test(r.join())), 'the list in Settings');
   m.setTaste({}); assert.equal(m.style([black, trousers, af1]).length, off, 'switching off puts it back');
   console.log('style rules v6.53 ok'); }
+// v6.54: a stuck phone, replayed. The page was left 260pt too high by the keyboard: the menu has to land exactly on the bottom, once, never below it
+{ const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const code = html.slice(html.indexOf('let stuck = 0, armed = 0'), html.indexOf('// coming back to the app: start the height over')); assert.ok(code.includes('const fixStuck'), 'the repair code is in index.html');
+  const run = (offset, vh, typing) => { let now = 1e6; const st = {}, timers = [], px = k => parseFloat(st[k] ?? 0), nav = () => 812 - offset + px('--stuck') + px('--vvb');
+    const doc = { activeElement: { matches: () => typing }, documentElement: { style: { setProperty: (k, v) => { st[k] = v; } } }, querySelector: () => ({ getBoundingClientRect: () => ({ bottom: nav() }) }) };
+    const w = { visualViewport: { scale: 1, offsetTop: offset, height: vh } }, api = new Function('document', 'window', 'innerHeight', 'screen', 'solo', 'scrollTo', 'scrollX', 'scrollY', 'Date', 'setTimeout', `${code}; return { arm, fixStuck };`)(
+      doc, w, 812, { width: 402, height: 874, orientation: { type: 'portrait-primary' } }, true, () => {}, 0, 350, { now: () => now }, f => timers.push(f));
+    api.arm(); for (let i = 0; i < 30; i++) { api.fixStuck(); now += 300; timers.splice(0).forEach(f => f()); } return nav(); };
+  assert.equal(run(260, 812, false), 812, 'left 260 high: the menu is back on the bottom'); assert.equal(run(322, 416, false), 812, 'same when the phone still reports the keyboard height');
+  assert.equal(run(322, -33554432, false), 812, 'same when the phone reports a junk height'); assert.equal(run(0, 812, false), 812, 'nothing stuck, nothing moves'); assert.equal(run(260, 416, true), 552, 'typing: hands off');
+  assert.match(html, /const settle = \(\) => \{ if \(typingNow\(\)\) return;/, 'the page never scrolls while typing'); assert.match(html, /const unstick = [^\n]*if \(typingNow\(\)\) return;/, 'nor does the nudge');
+  console.log('stuck bar v6.54 ok'); }

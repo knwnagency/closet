@@ -584,6 +584,8 @@
   .srow .ops button { width: 40px; height: 44px; display: grid; place-items: center; } .srow .ops svg { width: 18px; height: 18px; } .srow .ops button:disabled { opacity: .25; }
   /* Piece page: the photo leads; photo fixes in reach */
   .sheet .hero { height: 46dvh; padding: 28px; } dialog.sheet:has(.hero) { min-height: 86dvh; } dialog.sheet:focus { outline: none; }
+  /* v6.54: typing on a phone: the sheet sits at the top, above the keyboard. The space at the end lets a low box scroll up */
+  dialog.sheet.typing { margin: 0 auto; bottom: auto; min-height: 0; max-height: var(--kbh, 50dvh); padding-bottom: 200px; border-radius: 0 0 22px 22px; }
   .photofix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; } .photofix .mono { width: 100%; }
   /* Closet: one row of controls, then search */
   .tbar.ctrl { overflow-x: auto; scrollbar-width: none; margin: 0 -18px 8px; padding: 0 18px; } .tbar.ctrl::-webkit-scrollbar { display: none; } .tbar.ctrl > * { flex: none; } .tbar.ctrl { padding-right: 48px; mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); } /* last chip fades instead of being cut */

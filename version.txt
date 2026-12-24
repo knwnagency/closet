@@ -1,2 +1,2 @@
-2026.12.23 · v6.53
-Your style rules are in: earth tones, belt matches shoes, no caps on dates, more chains. Turn them off in Me, Settings. Also new: filter your closet by type, or tap See all on a piece.
+2026.12.23 · v6.54
+Fixed: the menu and save bar no longer get stuck in the middle of the screen. When you search a list, it now moves to the top so you can see the pieces above the keyboard.

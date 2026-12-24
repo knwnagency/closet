@@ -79,6 +79,13 @@ log(!d().querySelector('.bootfail'), 'The app starts (no "couldn\'t load" screen
   // v6.53: "See all" on a piece shows only that type, and × brings the rest back
   d3.getElementById('sheet').close(); await wait(400); q('.item[data-open]').find(e => /(?<!sleeve )\btee\b/i.test(e.textContent))?.click(); await until(() => q('#sheet [data-seekind]').length);
   const sk = q('#sheet [data-seekind]')[0], many = +(sk?.textContent.match(/\d+/) ?? 0); sk?.click(); await wait(500); log(many > 1 && q('.item[data-open]').length === many && !d3.getElementById('sheet').open, `See all shows just that type (${many})`); q('.kindon button')[0]?.click(); await wait(400); log(q('.item[data-open]').length > many, 'The × brings the closet back');
+  // v6.54: on a phone, tapping a sheet's search moves the sheet to the top first, so the keyboard never pushes the menu up the screen
+  if (d3.getElementById('sheet').open) { d3.getElementById('sheet').close(); await wait(400); } q('nav [data-go="build"]')[0]?.click(); await until(() => q('#app [data-swap]').length); q('#app [data-swap]')[0]?.click(); await until(() => q('#sheet [data-pickq]').length); await wait(500);
+  { const sh = d3.getElementById('sheet'), W = d3.defaultView, mm = W.matchMedia, box = q('#sheet [data-pickq]')[0]; W.matchMedia = x => x === '(pointer: coarse)' ? { matches: true } : mm.call(W, x);
+    const touch = (type, y) => { const e = new W.Event(type, { bubbles: true, cancelable: true }); e.touches = e.changedTouches = [{ clientX: 100, clientY: y }]; box?.dispatchEvent(e); return e; };
+    touch('touchstart', 300); touch('touchend', 340); log(!!box && !sh.classList.contains('typing'), 'A scroll that starts on the search box is not a tap');
+    touch('touchstart', 300); const e = touch('touchend', 300), r = sh.getBoundingClientRect(), b = box?.getBoundingClientRect(); log(e.defaultPrevented && d3.activeElement === box && Math.round(r.top) === 0 && b.top >= 0 && b.bottom < W.innerHeight / 2, 'Typing: the sheet sits at the top with its box in view');
+    box?.blur(); sh.close(); await wait(500); log(!sh.classList.contains('typing'), 'Done typing: the sheet goes back'); W.matchMedia = mm; }
   f3.remove(); await wait(300); }
 // Restore / sync on a throwaway closet (?db=selftest): a backup from "another device" lands, and your real closet is never touched
 { const f2 = Object.assign(document.createElement('iframe'), { src: './?db=selftest' }); f2.style.cssText = 'width:390px;height:300px'; document.body.append(f2);
