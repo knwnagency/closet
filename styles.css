@@ -1151,3 +1151,7 @@ body:has(.demobar) .chipbar { top: calc(18px + env(safe-area-inset-top)); } body
 .madeocc { margin: 0 -18px 10px; } .madeocc .pill { min-height: 44px; } .decide .looks-h { align-items: center; } .decide .looks-h .tag svg { width: 14px; height: 14px; margin-right: 4px; }
 .mswap { margin: 6px 0 12px; padding: 0 0 2px; } .mswap button { width: 60px; height: 72px; padding: 5px; } .madeacts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; align-items: center; }
 .madewait { min-height: 40vh; } .madeask { margin: 16px 0 0; } .madeask .row { flex-wrap: wrap; } .madeopen { margin-top: 14px; }
+/* v6.53 your style rules, layer spots */
+.rulecell { align-items: baseline; padding: 10px 0; } .cell.rulecell > span { flex: 0 0 76px; width: 76px; font-size: 13px; } .rulecell small { font-size: 13px; line-height: 1.4; color: var(--muted); text-transform: none; }
+.rolecell { flex-wrap: wrap; padding: 6px 0; } .rolecell > div { display: flex; gap: 6px; margin-left: auto; } .rolecell .pill { min-height: 44px; }
+.kindon { margin: 12px 0 0; } .kindon .tag { min-height: 44px; }

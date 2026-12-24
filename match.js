@@ -151,10 +151,10 @@ const compOff = hs => Math.min(Infinity, ...pairs(hs).map(([a, b]) => Math.abs(h
 // ---------- proportions ----------
 // fit: 0 slim / 1 regular / 2 baggy, named per category. Missing = regular. 3 = cropped (tops and layers): regular width, short length.
 // Index = stored fit value. 0/1/2 drive the proportion rules (slim/regular/wide); 3 and 4 are named variants that score like 1.
-export const FITS = { Tops: ['Fitted', 'Regular', 'Oversized', 'Cropped', 'Boxy', 'Relaxed'], Layers: ['Fitted', 'Regular', 'Oversized', 'Cropped', 'Boxy', 'Relaxed'], Bottoms: ['Slim', 'Straight', 'Wide / baggy', 'Relaxed (loose straight)', 'Flared'],
+export const FITS = { Tops: ['Fitted', 'Regular', 'Oversized', 'Cropped', 'Boxy', 'Relaxed'], Layers: ['Fitted', 'Regular', 'Oversized', 'Cropped', 'Boxy', 'Relaxed'], Bottoms: ['Slim', 'Straight', 'Wide / baggy', 'Relaxed (loose straight)', 'Flared', 'Tapered'],
   Shoes: ['Sleek (low profile)', 'Regular', 'Chunky (thick sole)'], default: ['Slim', 'Regular', 'Baggy'] };
-export const FIT_ORDER = { Bottoms: [0, 1, 3, 2, 4], Tops: [0, 1, 5, 2, 4, 3], Layers: [0, 1, 5, 2, 4, 3] }; // how the picker lists them: slim → wide, then the special cuts
-// Rule value: cropped / relaxed / flared score like regular; boxy tops score like oversized (wide).
+export const FIT_ORDER = { Bottoms: [0, 5, 1, 3, 2, 4], Tops: [0, 1, 5, 2, 4, 3], Layers: [0, 1, 5, 2, 4, 3] }; // how the picker lists them: slim → wide, then the special cuts
+// Rule value: cropped / relaxed / flared / tapered score like regular; boxy tops score like oversized (wide).
 const fit = p => { const f = p?.fit ?? 1; return f === 3 || f === 5 ? 1 : f === 4 ? (p.cat === 'Tops' || p.cat === 'Layers' ? 2 : 1) : f; };
 const cropped = p => p?.fit === 3 && (p.cat === 'Tops' || p.cat === 'Layers');
 
@@ -178,9 +178,10 @@ export function proportion(ps) {
   const tie = ps.find(p => p.cat === 'Accessories' && /\b(neck|bow ?)?tie\b(?!.?dye)/i.test(`${p.kind ?? ''} ${p.name ?? ''}`));
   if (tie && !ps.some(p => (p.cat === 'Tops' || p.cat === 'Layers') && /button|dress shirt|oxford|collar|poplin|chambray|denim shirt|flannel|work shirt/i.test(`${p.kind ?? ''} ${p.name ?? ''}`))) add(-2, 'A tie needs a collared shirt under it');
   // a flannel or overshirt under a jacket is the tee + flannel + jacket look (v5.77), not two jackets; so is a denim jacket under a work or flight jacket (v5.85). Two knits stacked is still too bulky.
-  if (outer && layer && lvl(outer) === lvl(layer) && lvl(layer) >= 2 && !(shirtish(layer) && !shirtish(outer)) && !(denimJ(layer) && !denimJ(outer) && !shirtish(outer))) add(-2, lvl(layer) === 2 ? 'Two knits or hoodies stacked is too bulky' : 'Two jackets at once, drop one');
+  if (outer && layer && lvl(outer) === lvl(layer) && lvl(layer) >= 2 && !goesUnder(layer, outer) && !(shirtish(layer) && !shirtish(outer)) && !(denimJ(layer) && !denimJ(outer) && !shirtish(outer))) add(-2, lvl(layer) === 2 ? 'Two knits or hoodies stacked is too bulky' : 'Two jackets at once, drop one');
   // shirt on shirt: a button-up under a flannel or overshirt (two collars, two sets of long sleeves). A tee goes under a flannel instead.
-  if (ps.filter(shirtish).length > 1) add(TASTE.shirtStack ? -0.8 : -2, 'Two collared shirts stacked, put a tee under the flannel instead'); // shirtStack: you said rarely is fine (Settings)
+  const shirts = ps.filter(shirtish);
+  if (shirts.length > 1 && !(shirts.length === 2 && (goesUnder(shirts[0], shirts[1]) || goesUnder(shirts[1], shirts[0])))) add(TASTE.shirtStack ? -0.8 : -2, 'Two collared shirts stacked, put a tee under the flannel instead'); // shirtStack: you said rarely is fine (Settings)
   // a nudge, not a ban. Not for loafers or boots: under wide pants that's a look you wear (v5.85)
   if (legs && down === 2 && feet === 0 && !solidShoe(shoes)) add(-1, 'Sleek shoes can get lost under wide pants');
   if (legs && down === 0 && feet === 2) add(-1.5, 'Chunky shoes overpower slim pants');
@@ -396,7 +397,7 @@ export function style(ps) {
   // v5.87: a matching set (camo shirt with camo pants, same print and color) reads as one piece, not two prints
   const pats = patterns(ps), set = pats.length === 2 && colorDist(pats[0].color, pats[1].color) < 45 && printOf(pats[0]) === printOf(pats[1]);
   if (set) out.push([0.4, `Matching ${printOf(pats[0]) || 'print'} set, worn as one`]);
-  else if (pats.length >= 2) out.push(tiedPair(ps) ? [-0.5, 'Two patterns, one color ties them'] : printPair(ps) ? [-0.5, `Camo plays the neutral, the ${printOf(pats.find(p => !isCamo(p))) || 'other print'} leads`] : [-0.8, 'Two loud patterns fight for attention']);
+  else if (pats.length >= 2) out.push(TASTE.rules ? mixRule(ps, pats) : tiedPair(ps) ? [-0.5, 'Two patterns, one color ties them'] : printPair(ps) ? [-0.5, `Camo plays the neutral, the ${printOf(pats.find(p => !isCamo(p))) || 'other print'} leads`] : [-0.8, 'Two loud patterns fight for attention']);
   // v5.87 from your favorite fits: the cap repeats a color from the outfit (blue cap with a chambray shirt, red cap with a red tee)
   const hat = ps.find(p => isHat(p) && !isNeutral(p.color)), hs = hat && hexToHsl(hat.color);
   const twin = hat && cl.find(p => { const q = hexToHsl(p.color); return !isNeutral(p.color) && q.s >= 0.2 && hs.s >= 0.2 && hueDist(q.h, hs.h) <= 20; });
@@ -434,7 +435,9 @@ export function style(ps) {
   if (chain && neck) /turtleneck|hoodie/i.test(`${neck.kind} ${neck.name}`) ? out.push([-0.2, 'A chain gets lost under a high neck']) : /tee|t-shirt|tank|button|polo|jersey/i.test(`${neck.kind} ${neck.name}`) && out.push([0.2, `Chain over ${/button|polo/i.test(neck.kind) ? 'an open collar' : 'a crewneck'}`]);
   // belts: blend in, or repeat a color from the fit (shoes, bag, cap)
   const belt = ps.find(p => p.cat === 'Accessories' && /belt/i.test(`${p.kind} ${p.name}`));
-  if (belt) { const n = colorName(belt.color), rep = ps.find(p => p !== belt && p.cat !== 'Bottoms' && colorName(p.color) === n); if (rep) out.push([0.3, `Belt repeats the ${n} in the ${rep.kind || rep.cat.toLowerCase()}`]); }
+  const bs = TASTE.rules && belt && shoes && [belt, shoes].map(leatherTone);
+  if (bs && bs[0] && bs[1]) out.push(bs[0] === bs[1] ? [0.4, `${cap(bs[0])} belt with ${bs[1]} shoes`] : [-0.5, `A ${bs[1]} belt would match the shoes`]);
+  else if (belt) { const n = colorName(belt.color), rep = ps.find(p => p !== belt && p.cat !== 'Bottoms' && colorName(p.color) === n); if (rep) out.push([0.3, `Belt repeats the ${n} in the ${rep.kind || rep.cat.toLowerCase()}`]); }
   // v6.40: a quarter zip over a polo or button-up, collar out
   if (layer && top && /quarter ?zip|half ?zip/i.test(`${layer.kind ?? ''} ${layer.name ?? ''}`) && /polo|button|oxford|collar/i.test(`${top.kind ?? ''} ${top.name ?? ''}`)) out.push([0.3, 'Quarter zip over a collar, collar out']);
   // layering: short over long (a cropped jacket over a regular top)
@@ -484,7 +487,62 @@ export function style(ps) {
       : d.some(p => p.cat === 'Tops' || p.cat === 'Layers' && /shirt/i.test(`${p.kind ?? ''} ${p.name ?? ''}`)) && colorDist(d[0].color, d[1].color) >= 100 ? [0.3, 'Denim shirt and jeans in two washes']
       : [-1.5, gap ? 'Denim washes one shade apart look like a near miss' : 'Almost-matching denim looks like a mistake']);
   }
+  if (TASTE.rules) styleRules(ps, out);
   return out.sort((x, y) => Math.abs(y[0]) - Math.abs(x[0]));
+}
+
+// ---------- your style rules (v6.53) ----------
+// From 411 of your pins. On or off in Settings (TASTE.rules). Every one is a small nudge: what you saved, wore or marked a hit still wins.
+// The list you read in Settings is STYLE_RULES in style.js.
+const WARM_FACE = ['cream', 'beige', 'camel', 'brown', 'taupe', 'rust'], EARTHY = [...WARM_FACE, 'olive', 'sage', 'forest'];
+const leatherTone = p => { const n = colorName(p.color); return n === 'black' ? 'black' : ['brown', 'camel', 'beige', 'taupe', 'rust', 'burgundy'].includes(n) ? 'brown' : null; };
+const TROUSER = /trouser|pleated|slacks|dress ?pants?/i, GYM_SHOE = /air ?force|\baf-?1|dunk|jordan|\baj ?\d|yeezy|foam|air ?max|runner|running|basketball|trainer|new balance/i;
+const HIGH_NECK = /turtle|mock ?neck|hoodie/i;
+// grid prints (plaid, stripes) or organic ones (camo, floral); null when the print is unknown
+const printType = p => /plaid|flannel|check|gingham|tartan|stripe|houndstooth|argyle/i.test(printText(p)) ? 'grid' : /camo|realtree|floral|flower|paisley|leopard|cheetah|zebra|snake|animal|tie.?dye|polka/i.test(printText(p)) ? 'organic' : null;
+// two patterns: they share a color, one is a grid and one is organic, and something plain sits between them
+function mixRule(ps, pats) {
+  if (pats.length > 2) return [-0.9, 'Three patterns, keep two at most'];
+  if (!printPair(ps)) return [-0.9, 'Two patterns need a color in common'];
+  const [a, b] = pats.map(printType); if (a && a === b) return [-0.7, `Two ${a === 'grid' ? 'grids' : 'organic prints'}, mix one of each`];
+  const by = bySlot(ps), line = ['Outer', 'Layers', 'Tops', 'Bottoms'].map(k => by[k]).filter(Boolean), [i, j] = pats.map(p => line.indexOf(p)).sort((x, y) => x - y);
+  return j - i > 1 ? [-0.2, 'Two patterns with a plain piece between them'] : [-0.7, 'Put a plain piece between the two patterns'];
+}
+export const capShape = p => p.capShape ?? (/snapback|fitted|trucker/i.test(kn(p)) ? 'structured' : /beanie|\bdad\b|bucket/i.test(kn(p)) ? 'soft' : null);
+function styleRules(ps, out) {
+  const get = c => ps.find(p => p.cat === c), b = get('Bottoms'), shoes = get('Shoes'), cl = ps.filter(p => CLOTHES.includes(p.cat)), up = cl.filter(p => p.cat === 'Tops' || p.cat === 'Layers');
+  // black near the face wants cream, camel or brown up top too. Below the waist it's fine.
+  const dark = up.filter(p => colorName(p.color) === 'black');
+  if (dark.length && !up.some(p => WARM_FACE.includes(colorName(p.color)))) out.push([dark.some(p => p.cat === 'Tops') ? -0.4 : -0.2, 'Cream, camel or brown up top would warm the black']);
+  // two or three earth tones, one accent at most
+  const names = new Set(cl.filter(p => !isDenim(p)).map(p => colorName(p.color))), earth = [...names].filter(n => EARTHY.includes(n)).length, accents = new Set(colored(cl).map(p => colorName(p.color)).filter(n => !EARTHY.includes(n))).size;
+  if (accents > 1) { if (!out.some(([, n]) => /^Two loud colors/.test(n))) out.push([-0.4, 'More than one accent color, keep one']); }
+  else if (earth === 2 || earth === 3) out.push([0.3, accents ? 'Earth tones with one accent' : 'Earth tones that sit together']);
+  const hat = ps.find(isHat), sh = hat && capShape(hat);
+  if (hat && cl.length > 2 && cl.reduce((t, p) => t + dress(p), 0) / cl.length >= 1.5) out.push([-0.4, 'Dressy enough to skip the cap']);
+  else if (sh === 'structured') out.push([-0.5, 'A soft cap would be quieter']);
+  else if (sh === 'soft' && isNeutral(hat.color)) out.push([0.3, 'Soft, low-key cap']);
+  if (shoes && b && shoes.dress !== 2 && dress(b) === 2 && TROUSER.test(kn(b)) && GYM_SHOE.test(kn(shoes))) out.push([-1, 'Sporty sneakers under dress trousers, try loafers or boots']);
+  // your two uniforms
+  const top = bySlot(ps).Tops, lay = ps.filter(p => p.cat === 'Layers');
+  if (top && b && shoes) {
+    if (isDenim(b) && hexToHsl(b.color).l > 0.45 && ['white', 'cream'].includes(colorName(top.color)) && /tee|t-?shirt/i.test(kn(top)) && lay.some(p => denimJ(p) || /work|chore|duck|barn|detroit|carhartt/i.test(kn(p))) && /boot|derby|derbies/i.test(kn(shoes))) out.push([0.5, 'Your day uniform']);
+    else if (TROUSER.test(kn(b)) && colorName(b.color) === 'black' && openShirt(top) && /loafer/i.test(kn(shoes))) out.push([0.5, 'Your night uniform']);
+  }
+}
+// How to wear it: shirts go into trousers, tees stay out over jeans. null = nothing to say.
+export const tuckTip = ps => { const { Tops: top } = bySlot(ps), b = ps.find(p => p.cat === 'Bottoms'); if (!TASTE.rules || !top || !b || cropped(top)) return null;
+  return openShirt(top) && (TROUSER.test(kn(b)) || /chino/i.test(kn(b))) ? 'tuck the shirt in' : /tee|t-?shirt/i.test(kn(top)) && /jean/i.test(kn(b)) ? 'leave the tee untucked' : null; };
+// A silver chain where the neck is open and the belt that matches the shoes. acc: what can be worn. skip: leave the chain off this one.
+// ok: a last check on the whole look (one collection). judge(pieces): its score, or null. A style that turns the pair down gets one of them.
+// Returns { ps, r } or null when there's nothing to add.
+function finishWith(ps, acc, used, judge, skip = false, ok = () => true) {
+  const add = [], put = list => { const p = list.filter(p => !(p.rate < 0) && ok([...ps, ...add, p])).sort((x, y) => (used.get(x.id) ?? 0) - (used.get(y.id) ?? 0))[0]; if (p) add.push(p); };
+  const { Tops: top, Layers: lay } = bySlot(ps), b = ps.find(p => p.cat === 'Bottoms'), shoes = ps.find(p => p.cat === 'Shoes'), neck = p => /chain|necklace/i.test(kn(p)) && !waistChain(p) && !isBelt(p);
+  if (!skip && top && !HIGH_NECK.test(kn(top)) && !(lay && /hoodie|turtle/i.test(kn(lay))) && !ps.some(p => neck(p) || /\btie\b/i.test(kn(p)))) put(acc.filter(p => p.cat === 'Accessories' && neck(p) && !/gold/i.test(`${metalOf(p) ?? ''} ${p.name}`)));
+  if (b && shoes && leatherTone(shoes) && !ps.some(isBelt) && !/sweat|jogger|track|short|legging/i.test(kn(b))) put(acc.filter(p => isBelt(p) && leatherTone(p) === leatherTone(shoes)));
+  for (const l of add.length > 1 ? [add, [add[0]], [add[1]]] : add.length ? [add] : []) { const r = judge([...ps, ...l]); if (r?.score != null) { for (const p of l) used.set(p.id, (used.get(p.id) ?? 0) + 1); return { ps: [...ps, ...l], r }; } }
+  return null;
 }
 
 // One fix for a fit that feels off (builder hint). null = nothing to add.
@@ -507,7 +565,7 @@ let TASTE = { pair: new Map(), nope: new Set(), good: [], avoid: [], hair: null,
 // trusted: looks you wore twice or marked a hit; no rule can block them. shapes: the fit shape of hits that worked because of the fit.
 // pins: [hex, name] pairs you picked on a piece.
 const W = x => Array.isArray(x) ? [x, 1] : [x.ids ?? [], x.w ?? 1];
-export function setTaste({ liked = [], worn = [], nope = [], good = [], avoid = [], hair = null, likedColors = [], likedKinds = [], never = [], colorNo = [], dressBias = 0, busyBias = 0, shirtStack = false, skipped = [], trusted = [], shapes = [], pins = [], stacks = [], noStacks = [], colls = [] } = {}) {
+export function setTaste({ liked = [], worn = [], nope = [], good = [], avoid = [], hair = null, likedColors = [], likedKinds = [], never = [], colorNo = [], dressBias = 0, busyBias = 0, shirtStack = false, skipped = [], trusted = [], shapes = [], pins = [], stacks = [], noStacks = [], colls = [], rules = false } = {}) {
   PINS.clear(); for (const [h, n] of pins) PINS.set(h, n); isNeutral.memo?.clear();
   const pair = new Map(), bump = (ids, w) => { for (const [a, b] of pairs([...ids].sort())) pair.set(a + '|' + b, (pair.get(a + '|' + b) ?? 0) + w); };
   // v5.91: what you wore is the strongest evidence there is (0.5 → 0.8 of a saved look)
@@ -517,7 +575,7 @@ export function setTaste({ liked = [], worn = [], nope = [], good = [], avoid = 
   const cpair = new Map(), tpair = new Map(); // color pairs you keep choosing (black + olive), and type:color pairs (black hoodie + olive cargos)
   for (const x of likedColors) { const [ns, w] = W(x); for (const [a, b] of pairs([...new Set(ns)].sort())) cpair.set(a + '|' + b, (cpair.get(a + '|' + b) ?? 0) + w); }
   for (const x of likedKinds) { const [ks, w] = W(x); for (const [a, b] of pairs([...new Set(ks)].sort())) tpair.set(a + '|' + b, (tpair.get(a + '|' + b) ?? 0) + w); }
-  TASTE = { pair, nope: new Set(nope.map(ids => [...ids].sort().join())), good, avoid, hair, cpair, tpair, never: new Set(never.map(p => [...p].sort().join('|'))), colorNo: new Set(colorNo.map(p => [...p].sort().join('|'))), dressBias, busyBias, shirtStack,
+  TASTE = { pair, nope: new Set(nope.map(ids => [...ids].sort().join())), good, avoid, hair, cpair, tpair, never: new Set(never.map(p => [...p].sort().join('|'))), colorNo: new Set(colorNo.map(p => [...p].sort().join('|'))), dressBias, busyBias, shirtStack, rules,
     trusted: new Set(trusted.map(ids => [...ids].sort().join())), shapes: new Set(shapes), stacks: new Set(stacks), noStacks: new Set(noStacks) };
 }
 // A look's type:color tokens for likedKinds (clothes only).
@@ -645,6 +703,14 @@ const shirtish = p => openShirt(p) || p.cat === 'Layers' && /flannel|overshirt|s
 const denimJ = p => p.cat === 'Layers' && /denim jacket|jean jacket|trucker/i.test(`${p.kind ?? ''} ${p.name ?? ''}`) && !/cord/i.test(`${p.name ?? ''} ${p.material ?? ''}`);
 // leather shoes and boots carry wide pants fine (loafers or brown boots under wide jeans: 6 of your 20 favorite fits)
 const solidShoe = p => /loafer|derby|oxford|boot|chelsea|clog|mule|timb/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
+// v6.53: where a piece can go in a stack, your pick on its page (p.layerRole). Without one it's a guess from the type, and the rules below decide.
+export const LAYER_ROLES = ['under', 'middle', 'outside'];
+export const layerRoles = p => p.layerRole?.length ? p.layerRole : p.cat === 'Tops' ? (openShirt(p) ? (overType(p) ? LAYER_ROLES : ['under', 'middle']) : ['under']) : shirtish(p) || denimJ(p) ? ['middle', 'outside'] : level(p) <= 2 ? ['middle'] : ['outside'];
+// your pick as yes or no; null = you haven't said
+const says = (p, r) => p.layerRole?.length ? p.layerRole.includes(r) : null;
+// a denim jacket or denim shirt goes under a flannel or chore coat (your style rules), and so does whatever you tagged that way
+const denimUnder = (m, o) => !!TASTE.rules && isDenim(m) && (openShirt(m) || denimJ(m)) && o.cat === 'Layers' && !isDenim(o) && level(o) >= 3 && !NOT_OUTER.test(kn(o));
+const goesUnder = (m, o) => denimUnder(m, o) || !!((says(m, 'under') || says(m, 'middle')) && says(o, 'outside'));
 export const openShirt = p => p.cat === 'Tops' && /button|denim shirt|chambray|oxford|camp shirt|bowling|work shirt|western|overshirt|flannel/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
 // v5.97: a thermal, waffle, henley or long sleeve goes under a tee (tee over a thermal), so two plain tops can stack
 export const underTop = p => p.cat === 'Tops' && /thermal|waffle|long ?sleeve|henley|turtle ?neck|mock ?neck|base ?layer/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
@@ -713,7 +779,7 @@ export function extractPalette(px, k = 5, min = 0.06) {
 
 // ponytail: random sampling, not exhaustive search. Fine for a few hundred items; enumerate if results get repetitive.
 const isBag = p => p.cat === 'Accessories' && /\bbag|backpack|tote|purse|satchel|pouch/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
-export function generate(items, mode, { anchor, fixed = [], palette, inspo, n = 12, tries = 1500, rand = Math.random, layerOdds = 0.5, layer2Odds = 0, maxUse = null, alone = false, noDress = false, stack3 = false } = {}) {
+export function generate(items, mode, { anchor, fixed = [], palette, inspo, n = 12, tries = 1500, rand = Math.random, layerOdds = 0.5, layer2Odds = 0, maxUse = null, alone = false, noDress = false, stack3 = false, lift = () => 0 } = {}) {
   const by = Object.fromEntries(Object.keys(SLOTS).map(s => [s, items.filter(SLOTS[s])]));
   if (alone) by.Tops = items.filter(isTopish); // "wear hoodies alone": a hoodie or sweater can be the top
   const pinned = [anchor, ...fixed].filter(Boolean), forced = new Set(pinned.map(slotOf)), extra = [];
@@ -731,14 +797,14 @@ export function generate(items, mode, { anchor, fixed = [], palette, inspo, n = 
     // stack3 (Today, v5.84): a second layer only where it makes the one 3-layer look you wear (tee, flannel, jacket); random ones were thrown away
     if (layer2Odds && ps.some(p => p.cat === 'Layers')) { const l1 = ps.find(p => p.cat === 'Layers');
       if (!stack3) add('Layers', layer2Odds);
-      else if (!notBase(ps[0]) && rand() < layer2Odds) { const left = by.Layers.filter(p => p !== l1 && (midOk(l1, p) ? outerOk(p) : outerOk(l1) && midOk(p, l1))); if (left.length) ps.push(pick(left)); } } // v5.87: a cap and a bag on almost every card read samey. A cap often, a chain or bag about a third of the time, and a belt mostly
+      else if (!notBase(ps[0]) && rand() < layer2Odds) { const left = by.Layers.filter(p => p !== l1 && (mayStack(l1, p) || mayStack(p, l1))); if (left.length) ps.push(pick(left)); } } // v5.87: a cap and a bag on almost every card read samey. A cap often, a chain or bag about a third of the time, and a belt mostly
     // where the waist shows (a tank, a button-up, trousers or jeans), as in your favorite fits.
     const waist = /tank|button|oxford|chambray|denim shirt|polo/i.test(`${ps[0].kind ?? ''} ${ps[0].name ?? ''}`) || cropped(ps[0]) || /trouser|jean|chino|slacks/i.test(`${ps[1].kind ?? ''}`);
-    add('Hat', 0.7); add('Accessory', 0.4); add('Accessory', 0.05); add('Belt', waist ? 0.22 : 0.03);
+    add('Hat', TASTE.rules ? 0.4 : 0.7); add('Accessory', TASTE.rules ? 0.15 : 0.4); add('Accessory', 0.05); add('Belt', TASTE.rules ? 0 : waist ? 0.22 : 0.03);
     const key = ps.map(p => p.id).sort().join();
     if (seen.has(key)) continue;
     const r = scoreOutfit(ps, mode, opts);
-    if (r) seen.set(key, { key, items: ps, note: r.note, warn: r.warn, score: r.score + rand() * 0.3 });
+    if (r) seen.set(key, { key, items: ps, note: r.note, warn: r.warn, score: r.score + lift(ps) + rand() * 0.3 });
     else if (MODES[mode].score(ps, opts) != null) { // color rule passed, so the shape is what blocked it
       const pr = proportion(ps); if (pr.veto) blocked.set(pr.note, (blocked.get(pr.note) ?? 0) + 1);
     }
@@ -749,7 +815,7 @@ export function generate(items, mode, { anchor, fixed = [], palette, inspo, n = 
     for (const o of [...seen.values()].sort((a, b) => b.score - a.score).slice(0, 3)) for (const slot of ['Bottoms', 'Shoes', 'Layers']) {
       const cur = !forced.has(slot) && o.items.find(SLOTS[slot]); if (!cur) continue;
       for (let k = 0; k < Math.min(12, by[slot].length); k++) { const p = pick(by[slot]); if (o.items.includes(p)) continue; const ps = o.items.map(x => x === cur ? p : x), key = ps.map(x => x.id).sort().join(); if (tried.has(key)) continue; tried.add(key);
-        const r = scoreOutfit(ps, mode, opts); if (r) seen.set(key, { key, items: ps, note: r.note, warn: r.warn, score: r.score + rand() * 0.3 }); } } }
+        const r = scoreOutfit(ps, mode, opts); if (r) seen.set(key, { key, items: ps, note: r.note, warn: r.warn, score: r.score + lift(ps) + rand() * 0.3 }); } } }
   // Greedy pick with a reuse penalty, so one great pair of cargos doesn't star in every idea.
   const left = [...seen.values()], used = new Map(), out = [];
   const cap = maxUse ?? Math.max(2, Math.ceil(n / 4)); // no piece in more than ~a quarter of the ideas (the same cap + chain in every fit)
@@ -838,9 +904,9 @@ export const possibilities = (items, picked, n = 6, c = {}) => looksFor(items, p
 // How warm a piece is: tank 0.5, tee 1, shirt or polo 1.5, flannel 2, hoodie or knit 2.5, jacket 3, coat 5. Tops and layers add up.
 // vests first: a puffer vest keeps the core warm but not the arms, so it's a jacket's warmth, not a coat's
 const WARM = [[/sweater vest|knit vest/i, 2], [/\bvest\b|gilet/i, 3], [/puffer|parka|down jacket|overcoat|\bcoat\b|shearling|sherpa/i, 5], [/polo|tank/i, null], [/jacket|bomber|blazer|windbreaker|anorak|trench|leather|\bvest\b/i, 3],
-  [/hoodie|sweater|knit|fleece|sweatshirt|crewneck|cardigan|quarter zip|zip-up|turtleneck/i, 2.5], [/flannel|overshirt|shacket/i, 2], [/button|oxford|long ?sleeve|denim shirt|chambray/i, 1.5]];
+  [/hoodie|sweater|knit|fleece|sweatshirt|crewneck|cardigan|quarter zip|zip-up|turtleneck/i, 2.5], [/(wool|quilted|lined).*(overshirt|shacket)/i, 2.5], [/flannel|overshirt|shacket/i, 2], [/button|oxford|long ?sleeve|denim shirt|chambray/i, 1.5]];
 export const warmth = p => { if (p.warmth != null) return p.warmth; if (p.cat !== 'Tops' && p.cat !== 'Layers') return 0;
-  const k = `${p.kind ?? ''} ${p.name ?? ''}`, hit = WARM.find(([re]) => re.test(k)); return hit ? hit[1] ?? (/tank/i.test(k) ? 0.5 : 1.5) : p.cat === 'Layers' ? 3 : 1; };
+  const k = `${/wool|fleece|sherpa|corduroy/i.test(`${p.material ?? ''} ${p.name ?? ''}`) ? 'wool ' : ''}${p.kind ?? ''} ${p.name ?? ''}`, hit = WARM.find(([re]) => re.test(k)); return hit ? hit[1] ?? (/tank/i.test(k) ? 0.5 : 1.5) : p.cat === 'Layers' ? 3 : 1; };
 export const lookWarmth = ps => ps.reduce((t, p) => t + warmth(p), 0);
 // What a feels-like temperature asks for: [least, most] warmth. 5°: tee + hoodie + jacket or tee + coat. 25°: a tee, maybe a shirt open over it.
 export const warmthFor = t => t == null ? [0, Infinity] : [t >= 18 ? 0 : t >= 12 ? 2.5 : t >= 5 ? 3.5 : t >= 0 ? 5.5 : 6.5, t >= 24 ? 2.5 : t >= 18 ? 4.5 : t >= 12 ? 6.5 : Infinity];
@@ -880,17 +946,21 @@ const overType = p => /denim|chambray|flannel|plaid|overshirt|shacket|work shirt
 // one color at most across the three. Two on top: no jersey or button-up under a flannel (two shirts, a jersey in a flannel).
 const notBase = p => openShirt(p) || /polo|button|oxford|collar|turtle|mock ?neck|jersey/i.test(kn(p));
 const midOk = (m, o) => shirtish(m) || denimJ(m) && !denimJ(o);
-const outerOk = p => p.cat === 'Layers' && !shirtish(p) && level(p) >= 3 && !/blazer|track|windbreaker|anorak/i.test(kn(p));
+const NOT_OUTER = /blazer|track|windbreaker|anorak/i, outerOk = p => p.cat === 'Layers' && !shirtish(p) && level(p) >= 3 && !NOT_OUTER.test(kn(p));
+const mayStack = (m, o) => says(m, 'middle') !== false && says(o, 'outside') !== false && (denimUnder(m, o) || (says(m, 'middle') || midOk(m, o)) && (says(o, 'outside') || outerOk(o)));
 // v5.87: your own layering wins over the rules. stacks: what you saved or wore with 2+ on top (by type, inside out); noStacks: what you
 // marked "layers wrong". A stack's signature is its types from the tee out: "t-shirt>flannel overshirt>jacket".
 export const stackSig = ps => { const up = ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers'); if (up.length < 2) return null;
   const { Tops: b, Layers: m, Outer: o } = bySlot(ps); return [b, m, o].filter(Boolean).map(p => (p.kind || p.cat).toLowerCase()).join('>'); };
 export const stackOk = ps => { const sig = stackSig(ps); if (sig && TASTE.noStacks?.has(sig)) return false; if (sig && TASTE.stacks?.has(sig)) return true; return stackRule(ps); };
 const stackRule = ps => { const up = ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers'), base = up.find(p => p.cat === 'Tops');
+  if (up.length === 2) { const l = up.find(p => p.cat === 'Layers');
+    if (base && l && (says(base, 'under') === false || says(l, 'middle') === false && says(l, 'outside') === false)) return false;
+    if (base && l && goesUnder(base, l)) return true; }
   if (up.length === 2) return !(base && /jersey/i.test(kn(base)) || base && openShirt(base)) || !up.some(p => p !== base && shirtish(p));
   if (up.length < 3) return true;
   const { Tops: b, Layers: m, Outer: o } = bySlot(ps);
-  return up.length === 3 && !!(b && m && o) && !notBase(b) && midOk(m, o) && outerOk(o)
+  return up.length === 3 && !!(b && m && o) && (says(b, 'under') ?? !notBase(b)) && mayStack(m, o)
     && new Set(colored(up).map(p => colorName(p.color))).size <= 1; };
 // v5.77 moods, more in v5.79. calm: one color at most, no all-over print. bold: a strong color, a print, or an opposite-colors look.
 // tonal: one color family. cozy: something soft (knit, hoodie, fleece, sweats). sharp: dressier than usual. sporty: athletic pieces.
@@ -927,6 +997,7 @@ export function nudges(ps, { t = null, rain = false, wind = false, occasion = nu
   const [lo, hi] = warmthFor(t), w = lookWarmth(ps), homes = coll?.homes(ps);
   return occasionFit(ps, occasion, occDress) + (rain || wind ? Math.min(1, ps.filter(rainy).length * 0.5) : 0) - (rain ? ps.reduce((x, p) => x + wetBad(p), 0) : 0)
     + (w < lo ? -(lo - w) : w > hi ? -0.7 * (w - hi) : 0) + (coat && ps.some(p => warmth(p) >= 5) ? 0.6 : 0)
+    - (TASTE.rules && OCCASIONS[occasion]?.vibe !== 'streetwear' && ps.some(p => p.cat === 'Tops' && patternOf(p) === 'graphic') ? 0.5 : 0)
     - (dressClash(ps) ? 1.2 : 0) + (homes?.length ? Math.min(0.5, 20 / Math.min(...homes.map(c => c.size))) : 0);
 }
 // How alike two pieces are, 0 to 1: the job, the color, the fit, the print.
@@ -949,6 +1020,7 @@ export function looksFor(items, fixed, c = {}) {
   const { n = 12, t = null, rain = false, season = null, skip = [], rest = [], looks = [], seed = 0, layerShare = null, alone = false, had = [], only = false } = c;
   const real = new Map([...items, ...fixed].map(p => [p.id, p])), rand = seeded(seed + 1), on = new Set(fixed.map(p => p.id)), opts = { noDress: !!OCCASIONS[c.occasion] };
   if (OCCASIONS[c.occasion]?.dress >= 1.5) items = items.map(p => p.rate < 0 ? { ...p, rate: 0 } : p);
+  if (TASTE.rules && c.occasion === 'date') items = items.filter(p => !isHat(p));
   const pool = forWeather(items, t, rain, season).filter(p => !on.has(p.id) && !rest.includes(p.id) && !(skip.includes(p.id) && (p.cat === 'Tops' || p.cat === 'Layers' && warmth(p) < 3)));
   // pieces you picked that share no collection: that's your call, so the collection check steps aside
   const sets = collSets(c.colls), coll = sets.one?.(fixed) ? sets : null, ctx = { ...c, coll, coat: t != null && t < 5 && pool.some(p => warmth(p) >= 5) };
@@ -976,7 +1048,7 @@ export function looksFor(items, fixed, c = {}) {
         const vv = st.v + (p ? v.get(p) ?? 0 : 0.5); next.push({ ps, v: vv, r, s: r.score + vv + early(ps), p }); } }
     // a cold day can take three on top, only the way you wear it (a tee, a flannel, a jacket)
     if (s === 'Layers' && cold) for (const st of [...next].sort((a, b) => b.s - a.s).slice(0, 40)) { const l1 = st.p, base = st.ps.find(p => p.cat === 'Tops'); if (!base || !l1 || notBase(base)) continue;
-      const l2 = pool.filter(p => p.cat === 'Layers' && p !== l1 && (midOk(l1, p) ? outerOk(p) : outerOk(l1) && midOk(p, l1))).slice(0, 12).map(p => { const ps = [...st.ps, p], r = inOne(ps) && stackOk(ps) && judge(ps); return r && { ps, v: st.v, r, s: r.score + st.v + early(ps), p: l1 }; }).filter(Boolean).sort((a, b) => b.s - a.s)[0];
+      const l2 = pool.filter(p => p.cat === 'Layers' && p !== l1 && (mayStack(l1, p) || mayStack(p, l1))).slice(0, 12).map(p => { const ps = [...st.ps, p], r = inOne(ps) && stackOk(ps) && judge(ps); return r && { ps, v: st.v, r, s: r.score + st.v + early(ps), p: l1 }; }).filter(Boolean).sort((a, b) => b.s - a.s)[0];
       if (l2) next.push(l2); }
     // warmth counts once the layers are on. No piece holds more than a fifth of the places, so one great pair of pants can't crowd out the rest.
     if (s === 'Layers' || s === 'Shoes') for (const x of next) x.s += nudges(x.ps, ctx) - early(x.ps);
@@ -1009,7 +1081,8 @@ export function looksFor(items, fixed, c = {}) {
   // the cap and the chain go on last: whatever lifts this look most, resting the ones already used. A second one goes on about half the looks, as in yours.
   const acc = pool.filter(p => p.cat === 'Accessories'), worn = new Map(), wore = p => worn.get(p.id) ?? 0;
   const looksOut = out.map((x, i) => { let ps = x.ps, r = x.r;
-    for (const f of [isHat, ...(i % 2 ? [] : [SLOTS.Accessory])]) { if (ps.some(f)) continue;
+    if (TASTE.rules) { const f = finishWith(ps, acc, worn, q => judge(q, [r.mode]) ?? judge(q), i % 4 === 3, inOne); if (f) ({ ps, r } = f); }
+    for (const f of TASTE.rules ? (i % 2 ? [] : [isHat]) : [isHat, ...(i % 2 ? [] : [SLOTS.Accessory])]) { if (ps.some(f)) continue;
       const b = acc.filter(p => f(p) && inOne([...ps, p]) && !(p.rate < 0 && wore(p))).map(p => { const q = judge([...ps, p], [r.mode]); return q && { p, q, s: q.score - 0.35 * wore(p) }; }).filter(Boolean).sort((a, b) => b.s - a.s)[0];
       if (b && b.q.score > r.score - 0.01) { ps = [...ps, b.p]; r = b.q; worn.set(b.p.id, wore(b.p) + 1); } }
     return { key: ps.map(p => p.id).sort().join(), items: ps.map(p => real.get(p.id)), mode: r.mode, note: r.note, warn: r.warn, score: r.score }; });
@@ -1039,6 +1112,7 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
   // wind: a windy day leans toward a layer and a shell. fresh: ids you haven't worn in weeks, nudged up so the whole closet gets used
   // skip: what you wore lately (the app sends 4 days). Tops and light layers rest; jackets, coats, pants and shoes can repeat.
   if (OCCASIONS[occasion]?.dress >= 1.5) items = items.map(p => p.rate < 0 ? { ...p, rate: 0 } : p); // dressing up: pieces saved for special occasions come back
+  if (TASTE.rules && occasion === 'date') items = items.filter(p => !isHat(p) || p.id === pin?.id);
   const wx = forWeather(items, t, rain, season).filter(p => !(skip.includes(p.id) && (p.cat === 'Tops' || p.cat === 'Layers' && warmth(p) < 3)));
   // shown (v5.84): tops and layers from the decks you shuffled past today sit out, while enough are left (a pinned piece never does)
   const unseen = shown?.size ? wx.filter(p => !(shown.has(p.id) && (p.cat === 'Tops' || p.cat === 'Layers') && p.id !== pin?.id)) : wx;
@@ -1046,7 +1120,9 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
   const [lo, hi] = warmthFor(t), coat = t != null && t < 5 && pool.some(p => warmth(p) >= 5);
   // pin (v5.79): a piece you said you're wearing today; every card is built around it (if the weather allows it)
   const anchor = pin && pool.find(p => p.id === pin.id);
-  const gen = { stack3: true, rand, maxUse: 3, alone, noDress: !!OCCASIONS[occasion], layerOdds: cold ? 1 : wind && !(t >= 20) ? 0.85 : t != null && t >= 24 ? 0.15 : 0.5, layer2Odds: t == null ? 0 : t < 5 ? 0.6 : t < 12 ? 0.25 : 0 };
+  // v6.53: pieces you've never worn come up first, and caps on about half the cards (they went from 74% to 32% of your pins)
+  const lift = ps => Math.min(1.2, ps.filter(p => p.cat !== 'Accessories' && !p.wears).length * 0.4) - (ps.some(isHat) ? 0.6 : 0);
+  const gen = { ...(TASTE.rules ? { lift } : {}), stack3: true, rand, maxUse: 3, alone, noDress: !!OCCASIONS[occasion], layerOdds: cold ? 1 : wind && !(t >= 20) ? 0.85 : t != null && t >= 24 ? 0.15 : 0.5, layer2Odds: t == null ? 0 : t < 5 ? 0.6 : t < 12 ? 0.25 : 0 };
   const fine = o => (!cold || o.items.some(p => p.cat === 'Layers')) && !recent?.has(o.key) && stackOk(o.items) && (!anchor || o.items.includes(anchor));
   // v5.83 colls: your collections (lists of ids), when Today runs on all clothes. A collection is pieces you'd wear together, and decks
   // built across them mixed worlds (a blazer with camo cargos): only 34% of cards stayed inside one. Now every card comes from one of them,
@@ -1101,6 +1177,10 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
       if (r) { seen.add(r.key); done.push({ sig, o: { ...r, anchor: null, note: 'A favorite of yours with new pants and shoes' } }); } }
     // the card that already wears that top steps aside (a new top every card)
     done.forEach((d, i) => { const k = res.findIndex(o => o.items.some(p => p.cat === 'Tops' && d.o.items.includes(p))); if (k >= 0) res.splice(k, 1); res.splice(Math.min(res.length, i ? 5 : 1), 0, d.o); }); res.length = Math.min(res.length, n); }
+  // v6.53: a silver chain and the matching belt on most looks (3 in 4 get the chain)
+  if (TASTE.rules) { const used = new Map(), acc = pool.filter(p => p.cat === 'Accessories'), keys = new Set(res.map(o => o.key));
+    res.forEach((o, i) => { const f = finishWith(o.items, acc, used, ps => scoreOutfit(ps, o.mode, { noDress: gen.noDress }) ?? bestMode(ps), i % 4 === 3, ps => !inOne || !inOne(o.items) || inOne(ps)), key = f?.ps.map(p => p.id).sort().join();
+      if (!f || keys.has(key) || recent?.has(key)) return; keys.add(key); Object.assign(o, { items: f.ps, key, score: f.r.score, note: o.note?.startsWith('A favorite') ? o.note : f.r.note, warn: f.r.warn, mode: f.r.mode ?? o.mode }); }); }
   // the proven looks: any card wearing the same top steps aside (a new top every card), then they go in at cards 3, 7 and 11
   proven.forEach((ps, i) => { const key = ps.map(p => p.id).sort().join(), top = ps.find(p => p.cat === 'Tops');
     for (let k = res.length - 1; k >= 0; k--) if (res[k].key === key || top && res[k].items.includes(top)) res.splice(k, 1);

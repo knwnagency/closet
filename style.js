@@ -105,3 +105,17 @@ export const COLOR_SEASONS = {
   'warm spring':   { label: 'Warm Spring',   skin: 'warm, clear: golden or strawberry hair, warm eyes', good: ['camel', 'beige', 'cream', 'orange', 'yellow', 'lime', 'teal', 'green', 'red', 'rust'], avoid: ['black', 'grey', 'light grey', 'purple', 'navy', 'magenta'] },
   'bright spring': { label: 'Bright Spring', skin: 'warm-neutral, clear: bright eyes, medium-high contrast', good: ['red', 'orange', 'yellow', 'teal', 'blue', 'green', 'pink', 'white'], avoid: ['sage', 'beige', 'grey', 'brown', 'taupe', 'olive', 'burgundy'] },
 };
+
+// v6.53: your style profile, from 411 of your pins (Me › Settings › Your style rules). The scoring is styleRules in match.js.
+export const STYLE_RULES = [
+  ['Tops', 'Plain tees first. Graphic tees when you pick Streetwear, Club or Game day.'],
+  ['Color', 'Two or three earth tones, one accent at most. Black up top gets some cream, camel or brown.'],
+  ['Belts', 'Black belt with black shoes, brown with brown.'],
+  ['Tucking', 'Shirts go into trousers. Tees stay out over jeans.'],
+  ['Layers', 'Up to three on top. A denim layer can go under a flannel or a chore coat.'],
+  ['Patterns', 'Two at most: a shared color, one grid with one organic print, something plain between them.'],
+  ['Caps', 'Soft ones in neutrals, casual looks only. Never on a date.'],
+  ['Shoes', 'No sporty sneakers under dress trousers.'],
+  ['Details', 'A silver chain and the belt that matches your shoes on most looks.'],
+  ['New pieces', "What you haven't worn yet gets a small push on Today."],
+];

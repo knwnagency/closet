@@ -42,11 +42,11 @@ setTimeout(() => { if (window.__appReady) return; const d = document.createEleme
 </script>
 <script type="module">
 import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TASKS, knows, keepDeck, colorDeck, trainDays } from './progress.js';
-import { EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, stackOk, warmth, JEWEL, nudges as lookNudge, alike } from './match.js';
+import { capShape, LAYER_ROLES, layerRoles, tuckTip, EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, stackOk, warmth, JEWEL, nudges as lookNudge, alike } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow, samePic, growOnBlack, clearBlack, fadeTop, pictureBand, pieceBox, edgeSharp } from './cutout.js';
-import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS } from './style.js';
+import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS, STYLE_RULES } from './style.js';
 import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
-const VERSION = '2026.12.23 · v6.52'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.23 · v6.53'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 // v6.48: in-between colors (stone flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
 const INBETWEEN = { charcoal: '#3b3b3d', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
@@ -144,7 +144,7 @@ const tasteArgs = () => { const ix = new Map(S.items.map(i => [i.id, i])), pcs =
   // liked: favorites, plus hits a second time. likedColors / likedKinds: the same looks plus what you wore, as color names and type:color tokens
   // v6.04 Pair check: a yes is half a favorite, a no a soft minus (not a block); both also teach the type:color and color pairs
   const liked = [...S.saved, ...hits].map(r => ({ ids: r.ids, w: ageW(r.savedAt) })).concat(pc.filter(p => p.y).map(p => ({ ids: p.ids, w: 0.5 * ageW(p.at) })), lay.filter(l => l.y).map(l => ({ ids: l.ids, w: 0.5 * ageW(l.at) })), fi.filter(f => f.y > 0.5).map(f => ({ ids: f.ids, w: (f.y - 0.5) * ageW(f.at) }))), rows = [...S.saved.map(r => [r, ageW(r.savedAt) * (!r.hit && r.why === 'colors' ? 1.5 : 1)]), ...hits.map(r => [r, ageW(r.savedAt) * (r.why === 'colors' ? 2 : 1)]), ...S.log.map(l => [l, logW(l)]), ...pc.map(p => [p, (p.y ? 0.5 : -0.5) * ageW(p.at)]), ...fi.filter(f => f.y !== 0.5).map(f => [f, (f.y - 0.5) * ageW(f.at)])];
-  return { shirtStack: !!S.profile?.shirtStack, liked, worn: S.log.map(l => ({ ids: l.ids, w: logW(l) })), nope: S.nope, good: [...(colorsOn() ? mySeason().good : []), ...(S.profile?.colors?.good ?? [])], avoid: [...(colorsOn() ? mySeason().avoid : []), ...(S.profile?.colors?.avoid ?? [])],
+  return { rules: rulesOn(), shirtStack: !!S.profile?.shirtStack, liked, worn: S.log.map(l => ({ ids: l.ids, w: logW(l) })), nope: S.nope, good: [...(colorsOn() ? mySeason().good : []), ...(S.profile?.colors?.good ?? [])], avoid: [...(colorsOn() ? mySeason().avoid : []), ...(S.profile?.colors?.avoid ?? [])],
     skipped: [...(S.profile?.skips ?? []), ...pc.filter(p => !p.y).map(p => p.ids), ...fi.filter(f => !f.y).map(f => f.ids)], hair: S.profile?.hair ?? null, never: S.profile?.never ?? [], colorNo: S.profile?.colorNo ?? [], dressBias: (S.profile?.dressBias ?? 0) + learnedDress(), busyBias: S.profile?.busyBias ?? 0,
     likedColors: rows.map(([r, w]) => ({ ids: pcs(r).map(p => colorName(p.color)), w })), likedKinds: rows.map(([r, w]) => ({ ids: kindTokens(pcs(r)), w })),
     // trusted: hits and looks worn twice; no rule blocks them. shapes: hits that worked because of the fit. pins: color names you picked.
@@ -155,6 +155,8 @@ const tasteArgs = () => { const ix = new Map(S.items.map(i => [i.id, i])), pcs =
     stacks: [...[...S.saved, ...S.log].map(r => stackSig(pcs(r))).filter(Boolean), ...lay.filter(l => l.y).map(l => l.sig)], noStacks: [...(S.profile?.noStacks ?? []), ...lay.filter(l => !l.y).map(l => l.sig)],
     // v5.91: your collections, a soft "these go together"
     colls: S.colls.map(c => c.ids ?? []) }; };
+// v6.53: your style rules (from 411 pins), on unless you turn them off in Settings
+const rulesOn = () => S.profile?.styleRules !== false;
 const syncTaste = () => setTaste(tasteArgs());
 syncTaste();
 S.mode = MODES[S.profile?.mode] ? S.profile.mode : 'today'; // the style you picked last time; Today (a mix of every style) by default
@@ -227,7 +229,7 @@ const dateOf = t => new Date(t).toLocaleDateString(undefined, { month: 'short', 
 const ago = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d < 30 ? `${d}d ago` : `${Math.floor(d / 30)}mo ago`; };
 // Closet filter facets: what a piece is, read off its tags. null = doesn't apply (no fit for a chain, no print question for shoes).
 const PAT_LABEL = { solid: 'plain', logo: 'small logo', graphic: 'big graphic', allover: 'all-over print' };
-const FACET = { suggest: i => i.rate > 0 ? 'suggest more' : i.rate < 0 ? 'suggest less' : null, color: i => colorName(i.color), fit: i => i.cat === 'Accessories' ? null : (FITS[i.cat] ?? FITS.default)[i.fit ?? 1], material: i => i.material ?? null, pattern: i => PRINTABLE.includes(i.cat) ? patternOf(i) : null };
+const FACET = { kind: i => i.kind || null, suggest: i => i.rate > 0 ? 'suggest more' : i.rate < 0 ? 'suggest less' : null, color: i => colorName(i.color), fit: i => i.cat === 'Accessories' ? null : (FITS[i.cat] ?? FITS.default)[i.fit ?? 1], material: i => i.material ?? null, pattern: i => PRINTABLE.includes(i.cat) ? patternOf(i) : null };
 const stale = it => !it.stored && Date.now() - (it.lastWorn ?? it.createdAt ?? Date.now()) > 30 * 864e5;
 // v6.44: the shade you'd call it, shown next to the family the rules use. Display only.
 const shadeOf = (hex, base) => { const { h, s, l } = hexToHsl(hex);
@@ -484,7 +486,7 @@ const loadClf = () => clf ??= loadTf().then(m => m.pipeline('zero-shot-image-cla
 
 const KINDS = {
   't-shirt': 'Tops', 'long sleeve tee': 'Tops', 'button-up shirt': 'Tops', 'polo shirt': 'Tops', 'sweater': 'Layers', 'crewneck sweatshirt': 'Layers', 'quarter zip': 'Layers', 'hoodie': 'Layers', 'tank top': 'Tops', 'jersey': 'Tops', 'thermal': 'Tops', 'henley': 'Tops', 'turtleneck': 'Tops', 'fleece pullover': 'Layers', 'sweater vest': 'Layers',
-  'jacket': 'Layers', 'coat': 'Layers', 'blazer': 'Layers', 'flannel overshirt': 'Layers', 'puffer jacket': 'Layers', 'denim jacket': 'Layers', 'leather jacket': 'Layers', 'bomber jacket': 'Layers', 'track jacket': 'Layers', 'zip-up hoodie': 'Layers', 'cardigan': 'Layers', 'vest': 'Layers',
+  'jacket': 'Layers', 'coat': 'Layers', 'blazer': 'Layers', 'flannel overshirt': 'Layers', 'overshirt': 'Layers', 'puffer jacket': 'Layers', 'denim jacket': 'Layers', 'leather jacket': 'Layers', 'bomber jacket': 'Layers', 'track jacket': 'Layers', 'zip-up hoodie': 'Layers', 'cardigan': 'Layers', 'vest': 'Layers',
   'jeans': 'Bottoms', 'trousers': 'Bottoms', 'chinos': 'Bottoms', 'cargo pants': 'Bottoms', 'sweatpants': 'Bottoms', 'joggers': 'Bottoms', 'track pants': 'Bottoms', 'shorts': 'Bottoms', 'jorts': 'Bottoms', 'skirt': 'Bottoms',
   'sneakers': 'Shoes', 'running shoes': 'Shoes', 'boots': 'Shoes', 'loafers': 'Shoes', 'dress shoes': 'Shoes', 'clogs': 'Shoes', 'slides': 'Shoes', 'sandals': 'Shoes', 'slippers': 'Shoes',
   'baseball cap': 'Accessories', 'beanie': 'Accessories', 'bucket hat': 'Accessories', 'bag': 'Accessories', 'watch': 'Accessories', 'chain necklace': 'Accessories', 'wallet chain': 'Accessories', 'belt chain': 'Accessories', 'bracelet': 'Accessories', 'ring': 'Accessories', 'sunglasses': 'Accessories', 'belt': 'Accessories', 'scarf': 'Accessories',
@@ -1107,7 +1109,7 @@ function closetView() {
     stale: (a, b) => (a.lastWorn ?? 0) - (b.lastWorn ?? 0) || a.createdAt - b.createdAt, worn: (a, b) => (b.wears || 0) - (a.wears || 0), never: (a, b) => (a.wears || 0) - (b.wears || 0) || (a.lastWorn ?? 0) - (b.lastWorn ?? 0) };
   const vib = i => (!S.vibeF || [].concat(i.vibe ?? []).includes(S.vibeF)) && Object.entries(S.cf ?? {}).every(([k, v]) => !v || FACET[k](i) === v);
   const groups = CATS.map(k => [k, inColl.filter(i => i.cat === k && hit(i) && vib(i)).sort(SORTS[S.sort] ?? SORTS.type)]).filter(([, l]) => l.length); // tees with tees, dark to light
-  const stored = S.items.filter(i => i.stored).length, shelf = (S.closetView ?? 'shelf') === 'shelf' && !S.sel;
+  const stored = S.items.filter(i => i.stored).length, shelf = (S.closetView ?? 'shelf') === 'shelf' && !S.sel && !S.cf?.kind;
   const dirty = S.items.filter(i => i.dirty).length, issues = S.items.filter(issueOf).length;
   const toReview = S.items.filter(i => i.review).length;
   const best = !c && !toReview && !S.pending.length && S.items.length >= 3 && getBasics()?.[0]; // a basic you don't own yet, base colors first
@@ -1132,12 +1134,13 @@ function closetView() {
     <div class="ctools solo"><input type="search" data-q placeholder="search: black tee, baggy, streetwear" value="${esc(S.q)}" aria-label="Search your closet"></div>
     ${dirty ? `<div class="laundry"><span>${dirty} in the laundry · left out of outfits</span><button class="btn ghost sm" data-action="allclean">All clean</button></div>` : ''}
     ${stored ? `<div class="laundry"><span>${stored} stored away for the season · left out of outfits</span></div>` : ''}
+    ${S.cf?.kind ? `<div class="tags kindon"><button class="tag" data-seekind="" aria-label="Stop showing only ${esc(S.cf.kind)}">${esc(S.cf.kind)} ×</button></div>` : ''}
     ${S.q && !groups.length ? `<p class="sub">Nothing matches "${esc(S.q)}".</p>` : ''}
     ${groups.length > 1 ? `<div class="chipbar"><div class="chips">${S.closetCat ? `<button class="chip" data-ccat="">all</button>` : ''}${groups.map(([k, l]) => `<button class="chip ${S.closetCat === k ? 'on' : ''}" ${S.closetCat ? `data-ccat="${k}"` : `data-jump="${k}"`}>${k}<small>${l.length}</small></button>`).join('')}</div></div>` : ''}
     ${c && !inColl.length ? `<div class="empty"><h2>${esc(c.name)} is empty</h2><p>Pick its pieces once. Then Today, the builder and packing only use them.</p><button class="btn" data-action="collpick">Add pieces</button></div>` : ''}
     ${S.pending.length ? upHead() : ''}${S.pending.length ? `<div class="grid">${S.pending.slice(0, 3).map(p => `<div class="item pending" data-pending="${p.id}"><div class="ph"><img src="${p.url}" alt=""></div><b>Processing</b><span>${p.status}</span></div>`).join('')}${S.pending.length > 3 ? `<div class="item pending"><div class="ph"></div><b>+${S.pending.length - 3} waiting</b><span>Keep the app open</span></div>` : ''}</div>` : '' /* only a few full-size photos on screen: 174 at once ran the phone out of memory */}
     ${S.sel ? `<div class="selbar"><span>${S.sel.size} selected</span><span class="row2">${S.sel.size ? `<select data-selcoll aria-label="Add to a capsule"><option value="">Add to capsule…</option>${S.colls.map(k => `<option value="${k.id}">${esc(k.name)}</option>`).join('')}</select><select data-selset aria-label="Change the selected pieces"><option value="">Set…</option><optgroup label="Category">${CATS.map(c => `<option value="cat:${c}">${c}</option>`).join('')}</optgroup><optgroup label="Vibe">${Object.keys(VIBES).map(v => `<option value="vibe:${v}">${v}</option>`).join('')}</optgroup><optgroup label="Suggest it">${[['-1', 'Less'], ['0', 'Normal'], ['1', 'More']].map(([v, l]) => `<option value="rate:${v}">${l}</option>`).join('')}</optgroup><optgroup label="New pieces"><option value="review:ok">Tags look right</option></optgroup><optgroup label="Names"><option value="rename:1">Rename these…</option></optgroup><optgroup label="Doubles"><option value="merge:1">Merge into one (same piece)</option></optgroup></select><select data-selmat aria-label="Set material"><option value="">Material…</option>${MATERIALS.map(m => `<option>${m}</option>`).join('')}</select><button class="btn ghost sm" data-action="selwash">Laundry</button><button class="btn ghost sm" data-action="seldel">Delete</button>` : ''}</span></div>` : ''}
-    ${!S.q && !S.sel && !S.closetCat && !S.pending.length ? (fresh => fresh.length ? `<h3 class="sec">New this week<small>${fresh.length}</small></h3><div class="shelf">${fresh.slice(0, 24).map(itemCard).join('')}</div>` : '')(owned().filter(i => Date.now() - (i.createdAt ?? 0) < 7 * 864e5).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))) : ''}
+    ${!S.q && !S.sel && !S.closetCat && !S.cf?.kind && !S.pending.length ? (fresh => fresh.length ? `<h3 class="sec">New this week<small>${fresh.length}</small></h3><div class="shelf">${fresh.slice(0, 24).map(itemCard).join('')}</div>` : '')(owned().filter(i => Date.now() - (i.createdAt ?? 0) < 7 * 864e5).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))) : ''}
     ${groups.filter(([k]) => !S.closetCat || k === S.closetCat).map(([k, l]) => `<h3 class="sec" id="sec-${k}">${k}${shelf && !S.closetCat && l.length > 4 ? `<button class="seeall" data-ccat="${k}">see all ›</button>` : groups.length > 1 ? '' : `<small>${l.length}</small>`}</h3><div class="${shelf && !S.closetCat ? 'shelf' : 'grid'}">${l.map(itemCard).join('')}</div>`).join('')}`;
 }
 
@@ -1264,7 +1267,7 @@ function openCapsules() {
 // The deck is saved per day + filters + weather band, so leaving and coming back shows the same looks. Shuffle makes a new one.
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const band = w => w ? (t => t < 12 ? 'cold' : t >= 24 ? 'hot' : 'mild')(dressTemp(w.t)) + (wetToday(w) ? '-rain' : '') + (windy(w) ? '-wind' : '') : 'none';
-const deckSig = () => ['v2', VERSION, colorsOn() && S.profile.colorSeason, !!S.profile?.hoodieAlone, !!S.profile?.twoShirts, !!S.profile?.shirtStack, S.profile?.season ?? '', dayKey(), S.items.length, shufN(), tShift(), S.profile?.workDress ?? '', S.profile?.dressBias ?? 0, S.items.filter(i => i.dirty).map(i => i.id).join(','), S.src ?? '', S.like?.join() ?? '', S.mode, S.occ ?? '', moodNow() ?? '', pinNow()?.id ?? '', S.coll ?? '', S.mode === 'palette' ? S.palette : '', S.mode === 'inspo' ? S.inspoColors : '', weatherNow() ? 'wx' : 'none'].join('|');
+const deckSig = () => ['v2', VERSION, colorsOn() && S.profile.colorSeason, !!S.profile?.hoodieAlone, !!S.profile?.twoShirts, !!S.profile?.shirtStack, rulesOn(), S.profile?.season ?? '', dayKey(), S.items.length, shufN(), tShift(), S.profile?.workDress ?? '', S.profile?.dressBias ?? 0, S.items.filter(i => i.dirty).map(i => i.id).join(','), S.src ?? '', S.like?.join() ?? '', S.mode, S.occ ?? '', moodNow() ?? '', pinNow()?.id ?? '', S.coll ?? '', S.mode === 'palette' ? S.palette : '', S.mode === 'inspo' ? S.inspoColors : '', weatherNow() ? 'wx' : 'none'].join('|');
 // v5.70: looks you swiped past without saving or wearing teach it a little (a quarter of a "Not for me"), once per deck
 function noteSkips(d) { if (!d || d.noted || d.src || !S.profile) return; d.noted = true;
   const passed = d.looks.slice(0, d.max ?? d.at).filter(l => !wornOn(d.day, l.key) && !isFav(l.key)).map(l => l.ids); if (!passed.length) return;
@@ -1347,6 +1350,12 @@ async function applyOff(key) {
   if (back && madeLists.size) { madeLists.forEach((p, k) => madeLists.set(k, p.then(r => ({ ...r, looks: r.looks.filter(o => o.key !== key && (o.own || bestMode(o.items)?.score != null && stackOk(o.items))) })))); openSheet(back.id); await showMade(back); }
   else { sheet.close(); render(); } if (t) toast(t[0].toUpperCase() + t.slice(1));
 }
+// v6.53: tags Claude read off a photo. Only known values get in, anything else is ignored.
+const pasteTags = (it, r) => { if (Object.hasOwn(SWATCHES, r.color ?? '')) { it.color = SWATCHES[r.color]; it.accents = (it.accents ?? []).filter(a => colorDist(a, it.color) > 90); delete it.cname; }
+  if (['solid', 'logo', 'graphic', 'allover'].includes(r.pattern)) { it.pattern = r.pattern; it.patterned = r.pattern === 'graphic' || r.pattern === 'allover'; }
+  if ([0, 1, 2].includes(r.dress)) it.dress = r.dress; if (WARMTHS.some(([v]) => v === r.warmth)) it.warmth = r.warmth;
+  if (['soft', 'structured'].includes(r.capShape) && isHat(it)) it.capShape = r.capShape;
+  const roles = Array.isArray(r.layerRole) ? LAYER_ROLES.filter(x => r.layerRole.includes(x)) : []; if (roles.length && (it.cat === 'Tops' || it.cat === 'Layers')) it.layerRole = roles; };
 // The line under a Today title says something the title and chip don't: fit, layering, a print echo. Never the color combo again.
 // v5.79: how often you've worn two pieces together (from your log), for the card's why line. Cached until the log changes.
 const pairWorn = (a, b) => { if (pairWorn.n !== S.log.length) { pairWorn.n = S.log.length; pairWorn.m = new Map(); for (const l of S.log) for (const x of l.ids) for (const y of l.ids) if (x < y) pairWorn.m.set(x + '|' + y, (pairWorn.m.get(x + '|' + y) ?? 0) + 1); }
@@ -1368,7 +1377,7 @@ function deckCard(o, i, n, cls, used) {
   return `<article class="dcard ${cls}" data-key="${o.key}" style="--tint:${tintOf(o.items)}" aria-label="Look ${i + 1} of ${n}: ${esc(o.items.map(p => `${colorName(p.color)} ${p.kind || p.cat}`).join(', '))}">
     <div class="dhead"><h2 class="display dtitle">${esc(title)}</h2><span class="mono">${pad2(i + 1)} / ${pad2(n)}${worn ? ' · worn today' : isFav(o.key) ? ' · saved' : i === 0 && !S.src ? ' · best bet' : ''}</span></div>${(why => why ? `<p class="dwhy">${esc(why)}</p>` : '')(restNote(o) || whyLine(o, title, cmb))}
     <div class="flatbox"><button class="flatwrap" data-buildkey="${o.key}" aria-label="Open this look in the builder">${flat(o.items)}</button></div>
-    <div class="tags dtags">${(cs => cs.length > 1 ? `<span class="cstrip" role="img" aria-label="Colors: ${cs.map(colorName).join(', ')}">${cs.map(h => `<i style="background:${h}"></i>`).join('')}</span>` : '')([...new Map(o.items.filter(p => p.cat !== 'Accessories' || isHat(p)).map(p => [isMetal(p) ? metalOf(p) : colorName(p.color), p.color])).values()].slice(0, 5))}${worn && !hasPic(S.log.find(x => x.day === dayKey())) ? `<button class="tag o ootd" data-selfie="${dayKey()}">${ic('camera')} add OOTD pic</button>` : ''}${tags}${w && wetToday(w) && o.items.some(rainy) ? '<span class="tag">rain-ready</span>' : ''}${isFav(o.key) && !worn ? `<button class="tag o whyask" data-whyedit="${o.key}" aria-label="Why you saved it">${(r => r?.why ? `saved for: ${whyText(r)}` : 'why you saved it?')(S.saved.find(x => x.key === o.key))}</button>` : ''}${worn ? `<button class="tag o hitstar ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="${isHit(o.key) ? 'A hit. Tap to unmark' : 'Got compliments? Mark it a hit'}">${ic('star')} hit</button>` : ''}<button class="tag o lookmore" data-lookmenu="${o.key}" aria-label="More for this look">•••</button></div></article>`;
+    <div class="tags dtags">${(cs => cs.length > 1 ? `<span class="cstrip" role="img" aria-label="Colors: ${cs.map(colorName).join(', ')}">${cs.map(h => `<i style="background:${h}"></i>`).join('')}</span>` : '')([...new Map(o.items.filter(p => p.cat !== 'Accessories' || isHat(p)).map(p => [isMetal(p) ? metalOf(p) : colorName(p.color), p.color])).values()].slice(0, 5))}${worn && !hasPic(S.log.find(x => x.day === dayKey())) ? `<button class="tag o ootd" data-selfie="${dayKey()}">${ic('camera')} add OOTD pic</button>` : ''}${tags}${(tp => tp === 'tuck the shirt in' ? `<span class="tag o">${tp}</span>` : '')(tuckTip(o.items))}${w && wetToday(w) && o.items.some(rainy) ? '<span class="tag">rain-ready</span>' : ''}${isFav(o.key) && !worn ? `<button class="tag o whyask" data-whyedit="${o.key}" aria-label="Why you saved it">${(r => r?.why ? `saved for: ${whyText(r)}` : 'why you saved it?')(S.saved.find(x => x.key === o.key))}</button>` : ''}${worn ? `<button class="tag o hitstar ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="${isHit(o.key) ? 'A hit. Tap to unmark' : 'Got compliments? Mark it a hit'}">${ic('star')} hit</button>` : ''}<button class="tag o lookmore" data-lookmenu="${o.key}" aria-label="More for this look">•••</button></div></article>`;
 }
 // A piece in 4+ looks you passed on ("Not for me") and in none you saved or wore: offer to suggest it less. Asked once per piece.
 const lessHint = () => { const liked = new Set([...S.saved, ...S.log].flatMap(r => r.ids)), n = new Map();
@@ -1477,7 +1486,7 @@ function openClosetFilter() {
     const vals = Object.entries(n).sort((a, b) => b[1] - a[1]); if (!vals.length) return '';
     return `<span class="mono">${title}</span><div class="tags">${vals.map(([v, c]) => `<button class="tag ${on[k] === v ? '' : 'o'}" data-cf="${k}|${esc(v)}">${k === 'color' ? `<i class="dot" style="background:${its.find(i => FACET.color(i) === v)?.color}"></i>` : ''}${esc(label(v))} <small>${c}</small></button>`).join('')}</div>`; };
   showSheet(`<div class="pad filters"><div class="pickhead"><div><div class="eyebrow">Closet</div><h2>Filter</h2></div>${closeBtn}</div>
-    ${row('suggest', 'Suggest it')}${row('color', 'Color')}${row('fit', 'Fit')}${row('material', 'Fabric')}${row('pattern', 'Print', v => PAT_LABEL[v] ?? v)}
+    ${row('kind', 'Type')}${row('suggest', 'Suggest it')}${row('color', 'Color')}${row('fit', 'Fit')}${row('material', 'Fabric')}${row('pattern', 'Print', v => PAT_LABEL[v] ?? v)}
     <span class="mono">Vibe</span><div class="tags"><button class="tag ${S.vibeF ? 'o' : ''}" data-vibef="">Any</button>${Object.keys(VIBES).map(v => `<button class="tag ${S.vibeF === v ? '' : 'o'}" data-vibef="${v}">${v}</button>`).join('')}</div>
     <span class="mono">Your tags</span><div class="tags">${[...new Set(S.items.flatMap(i => i.tags ?? []))].map(t => `<button class="tag o" data-tagq="${esc(t)}">#${esc(t)}</button>`).join('') || '<span class="sub">Add tags on a piece (Details) to filter by them.</span>'}</div>
     <div class="row">${active ? '<button class="btn ghost" data-cf="clear|">Clear all</button>' : ''}<button class="btn wide" data-action="close">Show ${its.filter(i => Object.entries(on).every(([k, v]) => !v || FACET[k](i) === v) && (!S.vibeF || [].concat(i.vibe ?? []).includes(S.vibeF))).length} pieces</button></div></div>`);
@@ -1874,7 +1883,7 @@ function patReview() {
 function openWhy(ps = S.build) {
   const e = explain(ps); if (!e) return toast("No style rule takes this one");
   showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">Works as ${MODES[e.mode].label}</div><h2>Why it works</h2></div>${closeBtn}</div>
-    <div class="why-list">${e.rows.map(([l, v]) => `<div><span>${esc(l)}</span><b class="${v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v.toFixed(1)}</b></div>`).join('')}<div class="tot"><span>Total</span><b>${e.total.toFixed(1)}</b></div></div></div>`);
+    ${(tp => tp ? `<p class="sub">How to wear it: ${tp}.</p>` : '')(tuckTip(ps))}<div class="why-list">${e.rows.map(([l, v]) => `<div><span>${esc(l)}</span><b class="${v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v.toFixed(1)}</b></div>`).join('')}<div class="tot"><span>Total</span><b>${e.total.toFixed(1)}</b></div></div></div>`);
 }
 // Every builder change goes through here: undo history, re-rank the other slots, keep the draft.
 function setBuild(next, keepSlot = null) {
@@ -2624,10 +2633,15 @@ function meView() {
     <div class="group">${[1, 2, 3, 4, 5, 6, 0].map(d => { const day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d];
       return `<label class="cell seasonpick"><span>${day}</span><select data-weekday="${d}" aria-label="${day}"><option value="">Any</option>${Object.entries(OCCASIONS).map(([k, o]) => `<option value="${k}" ${p.week?.[d] === k ? 'selected' : ''}>${o.label}</option>`).join('')}</select></label>`; }).join('')}</div>
     </details>
+    <details class="sgroup" data-sg="rules" ${S.sopen?.rules ? 'open' : ''}><summary><span>Your style rules</span><span class="mono">${rulesOn() ? 'on' : 'off'}</span></summary>
+    <label class="chk"><input type="checkbox" data-pref="styleRules" ${rulesOn() ? 'checked' : ''}> Follow my style rules</label>
+    <p class="sub">From 411 of your pins. They lean your suggestions this way. Looks you saved or wore still count for more.</p>
+    <div class="group">${STYLE_RULES.map(([k, l]) => `<div class="cell rulecell"><span>${k}</span><small>${l}</small></div>`).join('')}</div>
+    </details>
     <details class="sgroup" data-sg="brands" ${S.sopen?.brands || false ? 'open' : ''}><summary><span>Brands and names</span><span class="mono">${S.items.filter(i => i.brand).length} of ${S.items.length} named</span></summary>
     <p class="sub">Find logos and team names in your photos ("Lakers jersey", "Amiri t-shirt"). You confirm each one. Or tap any piece's name to rename it yourself.</p>
     <button class="btn ghost wide" data-action="rename">Rename pieces · ${S.items.filter(plainName).length} with a plain name</button>
-    <div class="row"><button class="btn ghost sm" data-action="asknames">Ask Claude to name them</button><button class="btn ghost sm" data-action="pastenames">Paste names from Claude</button></div>
+    <div class="row"><button class="btn ghost sm" data-action="asknames">Ask Claude to name them</button><button class="btn ghost sm" data-action="pastenames">Paste names or tags from Claude</button></div>
     <button class="btn ghost wide" data-action="findbrands">${S.items.some(i => i.brandGuess && !i.brand) ? 'See brand suggestions' : 'Find brands in my photos'}</button>
     </details>
     <details class="sgroup" data-sg="sizes" ${S.sopen?.sizes || false ? 'open' : ''}><summary><span>Sizes and measurements</span><span class="mono">${MEASURE.filter(([k]) => m[k]).length} of ${MEASURE.length}</span></summary>
@@ -2792,7 +2806,7 @@ function palsView() {
   return top + `<p class="sub">Pick the color of something you own. Every palette in Sanzo Wada's <i>A Dictionary of Color Combinations</i> that wears it shows below, with your pieces for each color.</p>
   <section class="ppick">
     <div class="mono">your colors</div>
-    <div class="pchips">${u.anchors.map((x, k) => `<span class="pchip${k === u.act ? ' on' : ''}"><button data-pal="act" data-k="${k}" aria-label="Change ${esc(palName(x))}"><i style="background:${x.hex}"></i>${esc(palName(x))}</button>${u.anchors.length > 1 ? `<button class="px" data-pal="rm" data-k="${k}" aria-label="Remove ${esc(palName(x))}">${ic('close')}</button>` : ''}</span>`).join('')}${u.anchors.length < 4 ? '<button class="pp" data-pal="add">+ add a color</button>' : ''}</div>
+    <div class="pchips">${u.anchors.map((x, k) => `<span class="pchip${k === u.act ? ' on' : ''}"><button data-pal="act" data-k="${k}" aria-label="Change ${esc(palName(x))}"><i style="background:${x.hex}"></i>${esc(palName(x))}</button>${u.anchors.length > 1 ? `<button class="px" data-pal="rm" data-k="${k}" aria-label="Remove ${esc(palName(x))}">${ic('x')}</button>` : ''}</span>`).join('')}${u.anchors.length < 4 ? '<button class="pp" data-pal="add">+ add a color</button>' : ''}</div>
     <div class="mono">set ${u.anchors.length > 1 ? `color ${u.act + 1}` : 'your color'}</div>
     <div class="prow2"><button class="btn sm" data-pal="piece">from my closet</button><label class="btn ghost sm pfile">from a photo<input type="file" accept="image/*" data-palfile></label>
       <label class="pexact"><input type="color" data-palhex value="${a.hex}" aria-label="Pick an exact color"><input class="phex" data-palhex value="${a.hex}" maxlength="7" autocomplete="off" spellcheck="false" aria-label="Hex code"></label></div>
@@ -3259,6 +3273,7 @@ function openSheet(id) {
       <p class="sub">${it.rate < 0 ? 'Saved for special occasions: at most one look at a time, unless you pick it yourself.' : it.rate > 0 ? 'Shows up in more looks, so you wear it more.' : 'Less keeps it for special occasions. More puts it in more looks.'}</p></div>
     <div class="pieceacts"><button type="button" class="btn full" data-made="${it.id}">See what you can make with this</button>
       <div class="row"><button type="button" class="btn ghost" data-pinday="${it.id}">${pinNow()?.id === it.id ? 'Not today' : 'Wear it today'}</button><button type="button" class="btn ghost" data-restday="${it.id}">${restingIds().has(it.id) ? 'Bring it back' : 'Rest it today'}</button><button type="button" class="btn ghost" data-buildwith="${it.id}">Build with it</button><button type="button" class="btn ghost" data-wheel="${it.id}">Match color</button></div>
+      ${(n => n > 1 ? `<button type="button" class="btn ghost wide" data-seekind="${esc(it.kind)}">See all ${n} ${esc(/s$/.test(it.kind) ? it.kind : it.kind + 's')}</button>` : '')(it.kind ? owned().filter(i => i.kind === it.kind).length : 0)}
       <button type="button" class="btn ghost wide" data-rare="${it.id}">How often does it show up?</button><button type="button" class="btn ghost wide" data-pal="usepiece" data-id="${it.id}">Color palettes for this</button>${['Tops', 'Layers', 'Bottoms', 'Shoes'].includes(it.cat) ? `<button type="button" class="btn ghost wide" data-drilladd="${it.id}">Compare it in the 3×3×3</button>` : ''}</div>
     <div id="made"></div>
     ${looksWith(it)}
@@ -3272,6 +3287,8 @@ function openSheet(id) {
       <label class="cell"><span>Category</span><select name="cat">${CATS.map(c => `<option ${c === it.cat ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
       <label class="cell"><span>Type</span><select name="kind">${kindOptions(it)}</select></label>
       ${it.cat === 'Tops' || it.cat === 'Layers' ? `<label class="cell"><span>Warmth</span><select name="warmth" aria-label="How warm it is"><option value="">Guess from the type</option>${WARMTHS.map(([v, l]) => `<option value="${v}" ${it.warmth === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+      ${it.cat === 'Tops' || it.cat === 'Layers' ? `<div class="cell rolecell" role="group" aria-label="Where it goes in a stack"><span>Layers${it.layerRole ? '' : ' (guess)'}</span><div>${LAYER_ROLES.map(r => `<button type="button" class="pill ${layerRoles(it).includes(r) ? 'on' : ''}" data-role="${it.id}|${r}" aria-pressed="${layerRoles(it).includes(r)}">${r}</button>`).join('')}</div></div>` : ''}
+      ${isHat(it) ? `<label class="cell"><span>Cap shape</span><select name="capShape"><option value="">${capShape({ ...it, capShape: undefined }) ? `${capShape({ ...it, capShape: undefined })} (guess)` : 'Not set'}</option>${['soft', 'structured'].map(v => `<option ${it.capShape === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}
       <label class="cell"><span>Material</span><select name="material"><option value="">Not set</option>${[...new Set([...materialsFor(it), ...(it.material ? [it.material] : [])])].map(m => `<option ${it.material === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
       <label class="cell" ${it.cat === 'Accessories' ? 'hidden' : ''}><span>Dressiness</span><select name="dress">${['Sporty', 'Everyday', 'Dressy'].map((l, i) => `<option value="${i}" ${dress(it) === i ? 'selected' : ''}>${l}${it.dress == null && dress(it) === i ? ' (guess)' : ''}</option>`).join('')}</select></label>
       <label class="cell" hidden id="kindother"><span>Your type</span><input name="kindOther" placeholder="quarter zip, jorts…" autocomplete="off" maxlength="30"></label>
@@ -3319,6 +3336,7 @@ function openSheet(id) {
     if (f.stored.checked) it.stored = true; else { delete it.stored; delete it.letGo; }
     if (f.material.value) it.material = f.material.value; else delete it.material;
     if (f.warmth) { if (f.warmth.value) it.warmth = +f.warmth.value; else delete it.warmth; if (e.target.name === 'warmth') { S.deck = null; S.ideas = null; } }
+    if (f.capShape) { if (f.capShape.value) it.capShape = f.capShape.value; else delete it.capShape; if (e.target.name === 'capShape') S.deck = null; }
     if (f.brand.value.trim()) it.brand = f.brand.value.trim().slice(0, 40); else delete it.brand;
     if (f.bought.value) it.bought = f.bought.value; else delete it.bought;
     if (f.from.value.trim()) it.from = f.from.value.trim().slice(0, 40); else delete it.from;
@@ -3878,10 +3896,10 @@ function partOf(it) {
 const MADE_OCC = [['', 'any occasion'], ['errands', 'everyday'], ['work', 'work'], ['date', 'date'], ['club', 'going out']], madeLists = new Map();
 const madePool = it => [...new Set([...(S.madeAll ? S.items.filter(i => !i.dirty && !i.stored) : pool()), it])];
 const madeSet = it => { if (S.mk?.id !== it.id) { S.mk = { id: it.id, occ: '', any: false, seed: 0 }; S.madeAll = false; } return S.mk; };
-const madeKey = it => [it.id, it.updatedAt, S.mk.occ, S.mk.any, S.mk.seed, S.madeAll, S.coll, dayKey(), hashStr(closetSig()), [...restingIds()].join()].join('|');
+const madeKey = it => [it.id, it.updatedAt, S.mk.occ, S.mk.any, S.mk.seed, S.madeAll, S.coll, rulesOn(), dayKey(), hashStr(closetSig()), [...restingIds()].join()].join('|');
 // a saved look with this piece you could wear, for the front of the list
 function madeSaved(it, o) { const ok = new Set(forWeather(madePool(it), o.t ?? null, o.rain, o.season).map(p => p.id)), week = new Set(loggedSince(14).map(l => l.key));
-  return S.saved.filter(r => r.ids.includes(it.id)).map(r => ({ key: r.key, items: r.ids.map(byId).filter(Boolean) })).filter(r => completeLook(r.items) && !week.has(r.key) && r.items.every(p => p === it || ok.has(p.id) && !o.rest?.includes(p.id)) && lookNudge(r.items, o) > -1)
+  return S.saved.filter(r => r.ids.includes(it.id)).map(r => ({ key: r.key, items: r.ids.map(byId).filter(Boolean) })).filter(r => completeLook(r.items) && !(rulesOn() && o.occasion === 'date' && !isHat(it) && r.items.some(isHat)) && !week.has(r.key) && r.items.every(p => p === it || ok.has(p.id) && !o.rest?.includes(p.id)) && lookNudge(r.items, o) > -1)
     .map(r => ({ ...bestMode(r.items), ...r, own: true })).filter(r => r.score != null).sort((a, b) => b.score - a.score)[0]; }
 function madeFor(it, more = false) { madeSet(it); const k = madeKey(it), have = madeLists.get(k); if (have && !more) return have;
   const p = (async () => { const old = more ? await have : null, opts = aroundOpts({ now: !S.mk.any, occ: S.mk.occ || null, seed: S.mk.seed }), own = !old && !S.mk.seed ? madeSaved(it, opts) : null;
@@ -4020,7 +4038,7 @@ document.addEventListener('scroll', e => { const dk = e.target; if (!dk.classLis
 document.addEventListener('change', async e => {
   if (e.target.matches('[data-sort]')) { S.sort = localStorage.closetSort = e.target.value; render(); return; }
   if (e.target.matches('[data-popany]')) { const h = e.target.value; applyPop(h); S.profile = { k: 'me', ...S.profile, pop: h }; await put('profile', S.profile); render(); return; }
-  if (e.target.matches('[data-pref]')) { S.profile = { k: 'me', ...S.profile, [e.target.dataset.pref]: e.target.checked }; await put('profile', S.profile); syncTaste(); S.deck = null; S.ideas = null; S.rulePool = null; toast(e.target.dataset.pref === 'shirtStack' ? (e.target.checked ? 'A shirt over a shirt can show up, rarely' : 'Never a shirt over a shirt') : e.target.dataset.pref === 'twoShirts' ? (e.target.checked ? 'Today will sometimes put a button-up over a tee' : 'No more open button-ups on Today') : e.target.checked ? 'Hoodies and sweaters can be worn alone now' : 'A tee goes under hoodies again'); return; }
+  if (e.target.matches('[data-pref]')) { S.profile = { k: 'me', ...S.profile, [e.target.dataset.pref]: e.target.checked }; await put('profile', S.profile); syncTaste(); S.deck = null; S.ideas = null; S.rulePool = null; toast(e.target.dataset.pref === 'styleRules' ? (e.target.checked ? 'Your style rules are on' : 'Your style rules are off') : e.target.dataset.pref === 'shirtStack' ? (e.target.checked ? 'A shirt over a shirt can show up, rarely' : 'Never a shirt over a shirt') : e.target.dataset.pref === 'twoShirts' ? (e.target.checked ? 'Today will sometimes put a button-up over a tee' : 'No more open button-ups on Today') : e.target.checked ? 'Hoodies and sweaters can be worn alone now' : 'A tee goes under hoodies again'); return; }
   if (e.target.id === 'fitfile' && e.target.files?.[0]) { const file = e.target.files[0]; S.fit = { busy: true, status: 'Cutting it out…' }; render();
     try { const small = await shrink(file), r = await ai(() => cutout(small, st => { S.fit.status = st; document.querySelector('.fitpick span')?.replaceChildren(st); }));
       const piece = { id: `fit:${uid()}`, img: r.img, photo: r.photo, frame: r.frame, color: r.color, accents: r.accents, ...(r.color2 ? { color2: r.color2 } : {}), ...(r.tags ?? { cat: 'Tops', name: 'New piece', kind: '', vibe: 'casual', patterned: false, fit: 1 }) };
@@ -4354,6 +4372,8 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.hair) { S.profile = { k: 'me', ...S.profile, hair: S.profile?.hair === ds.hair ? null : ds.hair }; await put('profile', S.profile); syncTaste(); S.deck = null; render(); }
   else if ('vibef' in ds) { S.vibeF = !ds.vibef || S.vibeF === ds.vibef ? null : ds.vibef; if (sheet.open) { sheet.onclose = null; sheet.close(); } render(); }
   else if (ds.action === 'closetfilter') openClosetFilter();
+  // v6.53: every piece of one type, from its page. '' = show everything again
+  else if ('seekind' in ds) { S.cf = ds.seekind ? { kind: ds.seekind } : { ...S.cf, kind: null }; if (ds.seekind) { S.q = ''; S.vibeF = null; S.closetCat = null; S.sel = null; S.view = 'closet'; if (sheet.open) { sheet.onclose = null; sheet.close(); } } render(); if (ds.seekind) scrollTo(0, 0); }
   else if (ds.cf) { const [k, v] = ds.cf.split('|'); S.cf = k === 'clear' ? {} : { ...S.cf, [k]: S.cf?.[k] === v ? null : v }; render(); openClosetFilter(); } // the closet behind updates live
   else if (ds.tagq) { S.q = ds.tagq; sheet.close(); render(); }
   else if (ds.action === 'closetview') { S.closetView = (S.closetView ?? 'shelf') === 'shelf' ? 'grid' : 'shelf'; S.profile = { k: 'me', ...S.profile, closetView: S.closetView }; put('profile', S.profile); render(); }
@@ -4477,6 +4497,9 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if (ds.rotate) { const it = byId(ds.rotate); await rotate(it); const im = sheet.querySelector('.hero img'); if (im) im.src = src(it); S.ideas = null; }
   else if (ds.replace) { replacing = ds.replace; replaceInput.click(); }
   // the picker has to open inside the tap, so the copy is made while you choose the photo
+  else if (ds.role) { const [id, r] = ds.role.split('|'), it = byId(id), now = layerRoles(it), next = LAYER_ROLES.filter(x => x === r ? !now.includes(x) : now.includes(x)); if (!next.length) return toast('Pick at least one');
+    it.layerRole = next; S.ideas = null; S.deck = null; await put('items', it);
+    t.classList.toggle('on', next.includes(r)); t.setAttribute('aria-pressed', next.includes(r)); t.closest('.rolecell').firstElementChild.textContent = 'Layers'; }
   else if (ds.dupe) { const it = byId(ds.dupe); if (it) { replacing = null; copyReady = copyPiece(it); replaceInput.click(); } }
   else if (ds.brandok) { const it = byId(ds.brandok), b = it.brandGuess?.brand; if (b) { it.name = brandName(it, b); it.brand = b; } delete it.brandGuess; await put('items', it); S.deck = null; if (t.closest('.brandlist')) openBrands(); else openSheet(it.id); toast(`Named ${it.name}`); }
   else if (ds.brandno) { const it = byId(ds.brandno); it.brandGuess = false; await put('items', it); if (t.closest('.brandlist')) openBrands(); else openSheet(it.id); }
@@ -4492,9 +4515,9 @@ ${list.map(i => `${i.id} · now called "${i.name}" · ${i.kind || i.cat} · ${co
   else if (ds.action === 'pastenames') { let text = ''; try { text = await navigator.clipboard.readText(); } catch { return toast('Allow paste, then try again'); }
     let n = 0; for (const m of text.match(/\{[^{}]*\}/g) ?? []) { let r; try { r = JSON.parse(m); } catch { continue; } const it = r && typeof r.id === 'string' && byId(r.id); if (!it) continue;
       if (typeof r.name === 'string' && r.name.trim()) it.name = r.name.trim().slice(0, 60); if (typeof r.brand === 'string' && r.brand.trim()) { it.brand = r.brand.trim().slice(0, 40); delete it.brandGuess; }
-      if (KINDS[r.kind]) { it.kind = r.kind; it.cat = KINDS[r.kind]; } await put('items', it); n++; }
+      if (KINDS[r.kind]) { it.kind = r.kind; it.cat = KINDS[r.kind]; } pasteTags(it, r); await put('items', it); n++; }
     let fixed = 0; for (const it of S.items.filter(nameFix)) { const [k, v] = issueOf(it).fix.split(':'); if (k === 'kind') { it.kind = v; it.cat = KINDS[v] ?? it.cat; } else it.cat = v; await put('items', it); fixed++; } // a name now says "hoodie" but the type says tee: the name wins
-    S.ideas = null; S.deck = null; render(); toast(n ? `Named ${n} piece${n > 1 ? 's' : ''} from Claude${fixed ? ` · fixed ${fixed} type${fixed > 1 ? 's' : ''}` : ''}` : 'No names found. Copy Claude\'s whole reply, then try again'); }
+    S.ideas = null; S.deck = null; render(); syncTaste(); toast(n ? `Updated ${n} piece${n > 1 ? 's' : ''} from Claude${fixed ? ` · fixed ${fixed} type${fixed > 1 ? 's' : ''}` : ''}` : 'No names found. Copy Claude\'s whole reply, then try again'); }
   else if (ds.action === 'prices') { const list = S.items.filter(i => !(i.price > 0)).slice(0, 60);
     showSheet(`<form class="pad prices" id="priceform"><div class="pickhead"><div><div class="eyebrow">${list.length} without a price</div><h2>Add prices</h2></div>${closeBtn}</div>
       <p class="sub">Type what you paid. Skip any you don't know.</p>${list.map(i => `<label class="brow"><img src="${src(i)}" alt=""><span><b>${esc(i.name)}</b></span><input name="p_${i.id}" inputmode="decimal" placeholder="$" aria-label="Price for ${esc(i.name)}"></label>`).join('')}

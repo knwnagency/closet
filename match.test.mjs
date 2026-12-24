@@ -678,6 +678,8 @@ console.log('edges ok');
   for (const [name, ps] of Object.entries(FAVS)) assert.ok(m.bestMode(ps)?.score != null, `favorite fit rejected: ${name} (${m.whyNot(ps)?.note})`);
   assert.equal(m.colorName('#c08a3e'), 'camel', 'wheat Timbs read camel');
   assert.ok(!m.style(FAVS['Olive work jacket, denim shirt, graphic tee, carpenter jeans, burgundy loafers']).some(([v, n]) => v < 0 && /denim/i.test(n)), 'a denim shirt under a jacket is not a near miss');
+  // v6.53: with your style rules on too
+  m.setTaste({ rules: true }); for (const [name, ps] of Object.entries(FAVS)) assert.ok(m.bestMode(ps)?.score > 0, `your style rules reject a favorite: ${name} (${m.whyNot(ps)?.note})`); m.setTaste({});
   console.log(`your 10 favorite fits pass`); }
 
 // Your 20 more favorite fits (sent 2026-11-29): every one must pass, always. They taught (v5.85): a denim jacket goes under a work or
@@ -711,6 +713,8 @@ console.log('edges ok');
   for (const k of ['Carhartt over denim jacket, white tee, olive cargos, tassel loafers, tan cap', 'Olive flight jacket over denim jacket, white tee, light jeans, brown belt, red cap'])
     assert.ok(m.stackOk(FAVS2[k]), `Today can stack: ${k}`);
   assert.ok(!m.proportion(FAVS2['Olive Detroit jacket, white tee, ecru wide jeans, brown boots, blue cap']).list.some(([v]) => v < 0), 'brown boots ground wide jeans');
+  // v6.53: with your style rules on too
+  m.setTaste({ rules: true }); for (const [name, ps] of Object.entries(FAVS2)) assert.ok(m.bestMode(ps)?.score > 0, `your style rules reject a favorite: ${name} (${m.whyNot(ps)?.note})`); m.setTaste({});
   console.log('your 20 more favorite fits pass'); }
 
 // Not for me › Too busy: busy looks drop, calm ones don't (2026-11-18)
@@ -1177,3 +1181,42 @@ console.log('edges ok');
   assert.deepEqual(sc(ctx), sc(plain));
   console.log('what goes with this v6.52 ok');
 }
+
+// v6.53: your style rules (from 411 pins): nudges only, off by default here, on in the app
+{ const m = await import('./match.js'), { STYLE_RULES } = await import('./style.js'); let n = 0;
+  const P = (cat, kind, color, x = {}) => ({ id: 'r' + n++, name: x.name ?? kind, cat, kind, color, fit: 1, vibe: 'casual', ...x });
+  const tee = P('Tops', 't-shirt', '#f4f4f2'), black = P('Tops', 't-shirt', '#151515'), jeans = P('Bottoms', 'jeans', '#8fb0d6', { fit: 2 }), trousers = P('Bottoms', 'trousers', '#151515', { name: 'Black pleated trousers' }), boots = P('Shoes', 'boots', '#5b3424'), loafers = P('Shoes', 'loafers', '#151515'),
+    af1 = P('Shoes', 'sneakers', '#f6f5f1', { name: 'Air Force 1' }), vans = P('Shoes', 'sneakers', '#f6f5f1', { name: 'Converse' }), bb = P('Accessories', 'belt', '#151515'), brb = P('Accessories', 'belt', '#5b3424'), chain = P('Accessories', 'chain necklace', '#c4c7cc', { material: 'silver' }),
+    soft = P('Accessories', 'baseball cap', '#1e2a45', { capShape: 'soft' }), hard = P('Accessories', 'baseball cap', '#1e2a45', { name: 'Snapback' }), shirt = P('Tops', 'button-up shirt', '#f4f4f2'), camel = P('Layers', 'jacket', '#b2874e'), denimShirt = P('Tops', 'denim shirt', '#6f8fb3'), flannel = P('Layers', 'flannel overshirt', '#6b5442', { pattern: 'allover' }),
+    denimJkt = P('Layers', 'denim jacket', '#4d6a8c'), chore = P('Layers', 'jacket', '#5c5b33', { name: 'Chore coat' }), camo = P('Bottoms', 'cargo pants', '#5c5b48', { name: 'Camo cargo pants', pattern: 'allover', accents: ['#6b5442'] });
+  const says = (ps, re) => m.style(ps).find(([, l]) => re.test(l))?.[0];
+  m.setTaste({}); const off = m.style([black, trousers, af1]).length;
+  assert.equal(says([black, trousers, af1], /Sporty sneakers under/), undefined, 'off: no new rule speaks');
+  m.setTaste({ rules: true });
+  assert.ok(says([black, trousers, af1], /Sporty sneakers under/) < 0, 'Air Force 1s under pleated trousers'); assert.equal(says([tee, trousers, vans], /Sporty sneakers under/), undefined, 'Converse are fine there');
+  assert.equal(says([black, trousers, { ...af1, dress: 2 }], /Sporty sneakers under/), undefined, 'your own dressiness tag wins');
+  assert.ok(says([black, jeans, boots], /warm the black/) < 0); assert.equal(says([black, jeans, boots, camel], /warm the black/), undefined, 'a camel jacket warms it'); assert.equal(says([tee, trousers, loafers], /warm the black/), undefined, 'black below the waist is fine');
+  assert.ok(says([tee, jeans, boots, brb], /brown belt with brown/i) > 0); assert.ok(says([tee, jeans, boots, bb], /brown belt would match/i) < 0); assert.ok(says([shirt, trousers, loafers, bb], /black belt with black/i) > 0);
+  assert.ok(says([tee, jeans, boots, soft], /low-key cap/) > 0); assert.ok(says([tee, jeans, boots, hard], /soft cap/) < 0); assert.ok(says([shirt, trousers, loafers, soft], /skip the cap/) < 0, 'caps are for casual looks');
+  assert.ok(says([tee, jeans, boots, denimJkt], /day uniform/) > 0); assert.ok(says([shirt, trousers, loafers], /night uniform/) > 0);
+  // patterns: grid with organic, a color in common, something plain between
+  assert.equal(says([tee, flannel, camo, boots], /plain piece between them$/), -0.2, 'flannel, white tee, camo'); assert.ok(says([{ ...flannel, cat: 'Tops', kind: 'flannel shirt', id: 'rf' }, camo, boots], /Put a plain piece/) <= -0.7);
+  const plaidPants = P('Bottoms', 'trousers', '#6b5442', { name: 'Grey plaid trousers', pattern: 'allover' }); assert.ok(says([tee, flannel, plaidPants, boots], /Two grids/) < 0);
+  // layers: denim under a flannel or chore coat, and your own tags decide
+  assert.ok(m.stackOk([tee, denimJkt, chore]) && m.stackOk([denimShirt, flannel]) && m.stackOk([tee, flannel, denimJkt])); assert.ok(!m.proportion([denimShirt, flannel, jeans, boots]).veto && !m.proportion([tee, flannel, denimJkt, jeans, boots]).veto, 'denim under a flannel, in either order');
+  assert.ok(m.proportion([shirt, flannel, jeans, boots]).veto, 'a plain button-up under a flannel is still two shirts');
+  assert.deepEqual(m.layerRoles(denimShirt), ['under', 'middle', 'outside']); assert.deepEqual(m.layerRoles(tee), ['under']);
+  assert.ok(!m.stackOk([tee, { ...camel, layerRole: ['under'] }]), 'tagged under only: never the layer'); assert.ok(!m.proportion([{ ...shirt, layerRole: ['under'] }, { ...flannel, layerRole: ['outside'] }, jeans, boots]).veto, 'tagged that way, so it stacks');
+  // graphic tees when you ask for streetwear, tapered pants, wool overshirts, tucking
+  const graphic = P('Tops', 't-shirt', '#f4f4f2', { pattern: 'graphic' }), g = o => m.nudges([graphic, jeans, vans], { occasion: o }) - m.nudges([tee, jeans, vans], { occasion: o }); assert.equal(g(null), -0.5); assert.equal(g('club'), 0);
+  assert.equal(m.FITS.Bottoms[5], 'Tapered'); assert.ok(m.FIT_ORDER.Bottoms.includes(5)); assert.ok(m.FIT_ORDER.Bottoms.length === m.FITS.Bottoms.length);
+  assert.ok(m.warmth({ ...flannel, material: 'wool' }) > 2 && m.warmth(flannel) === 2); assert.ok(!m.forWeather([{ ...flannel, material: 'wool' }], 28).length, 'no wool overshirt on a hot day');
+  assert.equal(m.tuckTip([shirt, trousers, loafers]), 'tuck the shirt in'); assert.equal(m.tuckTip([tee, jeans, boots]), 'leave the tee untucked');
+  // a date never gets a cap, most looks get a chain and the right belt, and every favorite fit shape still scores
+  const C = [tee, black, shirt, denimShirt, jeans, trousers, boots, loafers, vans, camel, chore, denimJkt, bb, brb, chain, soft, hard, P('Tops', 'polo shirt', '#5c5b33'), P('Tops', 'henley', '#ede4cf'), P('Bottoms', 'chinos', '#b2874e')];
+  const date = [...m.today(C, { t: 15, occasion: 'date', n: 8, rand: m.seeded(3) }), ...m.looksFor(C, [jeans], { t: 15, occasion: 'date' }).looks]; assert.ok(date.length > 5 && !date.some(o => o.items.some(m.isHat)), 'no caps on a date');
+  const looks = m.looksFor(C, [jeans], { t: 15 }).looks, share = f => looks.filter(o => o.items.some(f)).length / looks.length; assert.ok(share(p => p === chain) > 0.5 && share(m.isBelt) > 0.4, 'a chain and belt on most');
+  assert.ok(looks.every(o => { const b = o.items.find(m.isBelt), s = o.items.find(p => p.cat === 'Shoes'); return !b || (b === bb) === (s === loafers); }), 'the belt matches the shoes');
+  assert.ok(STYLE_RULES.length >= 8 && STYLE_RULES.every(r => r.length === 2 && !/[–—]/.test(r.join())), 'the list in Settings');
+  m.setTaste({}); assert.equal(m.style([black, trousers, af1]).length, off, 'switching off puts it back');
+  console.log('style rules v6.53 ok'); }

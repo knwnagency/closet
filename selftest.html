@@ -72,6 +72,13 @@ log(!d().querySelector('.bootfail'), 'The app starts (no "couldn\'t load" screen
   q('#made [data-mademore]')[0]?.click(); await wait(100); await until(() => !q('[data-mademore]').some(b => b.disabled)); const b = keys(); log(b.length > a.length && same(a, b), `12 more keeps the first ${a.length} and adds ${b.length - a.length}`);
   d3.getElementById('sheet').close(); await wait(300); await look(); log(same(b, keys()) && keys().length === b.length, 'Opening the piece again shows the same looks');
   q('#made [data-mswap]')[0]?.click(); await wait(200); log(keys()[0] !== b[0], 'Tapping a piece in a look swaps it');
+  // v6.53: layer spots save on the piece, the style rules switch off and on
+  d3.getElementById('sheet').close(); await wait(400); q('.item[data-open]').find(e => /\btee\b|shirt/i.test(e.textContent))?.click(); await until(() => q('#sheet .rolecell').length);
+  if (q('#sheet details.more')[0]) q('#sheet details.more')[0].open = true; const cell = q('#sheet .rolecell')[0], rb = cell && cell.querySelector('[data-role$="|outside"]'), was = rb?.getAttribute('aria-pressed'); rb?.click(); await wait(300); log(!!rb && rb.getAttribute('aria-pressed') !== was, 'A layer spot can be picked on a piece'); rb?.click(); await wait(300);
+  log(!!cell && [...cell.querySelectorAll('button')].every(b => b.getBoundingClientRect().height >= 44) && d3.getElementById('sheet').scrollWidth <= 390, 'Layer spots are 44px and fit the screen');
+  // v6.53: "See all" on a piece shows only that type, and × brings the rest back
+  d3.getElementById('sheet').close(); await wait(400); q('.item[data-open]').find(e => /(?<!sleeve )\btee\b/i.test(e.textContent))?.click(); await until(() => q('#sheet [data-seekind]').length);
+  const sk = q('#sheet [data-seekind]')[0], many = +(sk?.textContent.match(/\d+/) ?? 0); sk?.click(); await wait(500); log(many > 1 && q('.item[data-open]').length === many && !d3.getElementById('sheet').open, `See all shows just that type (${many})`); q('.kindon button')[0]?.click(); await wait(400); log(q('.item[data-open]').length > many, 'The × brings the closet back');
   f3.remove(); await wait(300); }
 // Restore / sync on a throwaway closet (?db=selftest): a backup from "another device" lands, and your real closet is never touched
 { const f2 = Object.assign(document.createElement('iframe'), { src: './?db=selftest' }); f2.style.cssText = 'width:390px;height:300px'; document.body.append(f2);
