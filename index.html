@@ -46,7 +46,7 @@ import { capShape, LAYER_ROLES, layerRoles, tuckTip, EXTRA_SLOTS, lookPool, look
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow, samePic, growOnBlack, clearBlack, fadeTop, pictureBand, pieceBox, edgeSharp } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS, STYLE_RULES } from './style.js';
 import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
-const VERSION = '2026.12.23 · v6.54'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.25 · v6.55'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 // v6.48: in-between colors (stone flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
 const INBETWEEN = { charcoal: '#3b3b3d', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
@@ -1901,9 +1901,12 @@ function openSwap(slot) {
   // each pair of shoes; one line above them names the pieces to swap instead
   const others = S.build.filter(p => !inS(slot)(p)), blamed = new Map();
   for (const r of opts) if (r.score == null && !r.note && others.length) { const w = whyNot([...others, r.item]);
-    if (w?.piece && w.piece.id !== r.item.id) blamed.set(w.piece.id, w.piece); else r.note = w?.note ?? null; }
+    if (w?.piece && w.piece.id !== r.item.id) blamed.set(w.piece.id, w); else r.note = w?.note ?? null; }
   const named = p => /black|white|gr[ae]y|navy|blue|green|olive|red|pink|peach|orange|brown|tan|beige|cream|yellow|purple|khaki|camel|rust|burgundy/i.test(p.name) ? p.name.toLowerCase() : `${colorName(p.color)} ${p.name.toLowerCase()}`;
-  const clash = [...blamed.values()].map(named), clashLine = clash.length ? `<p class="sub pickwhy">These aren't the problem. The ${clash.join(' and the ')} ${clash.length > 1 ? "don't go together" : "doesn't go with the rest"}. Swap ${clash.length > 1 ? 'one of them' : 'it'} and more of these work.</p>` : '';
+  // v6.55: one piece to blame: say the real reason (two loud patterns), not just "doesn't go with the rest"
+  const clash = [...blamed.values()], clashWhy = clash.length > 1 ? `The ${clash.map(w => named(w.piece)).join(' and the ')} don't go together. Swap one of them and more of these work.`
+    : clash.length ? `${clash[0].note}${/[.?]$/.test(clash[0].note) ? '' : '.'} ${/Swap /.test(clash[0].note) ? 'Then more of these work.' : 'Swap that piece and more of these work.'}` : '';
+  const clashLine = clashWhy ? `<p class="sub pickwhy">These aren't the problem. ${esc(clashWhy)}</p>` : '';
   const tile = r => `<button class="${r.item.id === cur ? 'on' : ''}" data-wearpick="${slot}:${r.item.id}" data-n="${esc(`${r.item.name} ${r.item.brand ?? ''} ${r.item.kind ?? ''} ${colorName(r.item.color)}`.toLowerCase())}"><img src="${src(r.item)}" alt=""><span>${esc(nm(r.item))}</span>${r.note && r.note !== DEFAULT_NOTE && rest0 ? `<small class="why ${r.score == null ? 'neg' : ''}">${esc(r.note.replace(/ · .*/, ''))}</small>` : ''}</button>`;
   // v6.01: sort the list by color (neutrals dark to light, then the color wheel); best match stays the default
   const ord = l => S.pickSort === 'color' ? l.slice().sort((a, b) => hueKey(a.item) - hueKey(b.item)) : l; S.pickSlot = slot;

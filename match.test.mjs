@@ -1232,3 +1232,13 @@ console.log('edges ok');
   assert.equal(run(322, -33554432, false), 812, 'same when the phone reports a junk height'); assert.equal(run(0, 812, false), 812, 'nothing stuck, nothing moves'); assert.equal(run(260, 416, true), 552, 'typing: hands off');
   assert.match(html, /const settle = \(\) => \{ if \(typingNow\(\)\) return;/, 'the page never scrolls while typing'); assert.match(html, /const unstick = [^\n]*if \(typingNow\(\)\) return;/, 'nor does the nudge');
   console.log('stuck bar v6.54 ok'); }
+// v6.55: a chain and belt next to a loud cap don't lower the match, a formal chain doesn't rule out streetwear, and blue ties to navy across two patterns
+{ const m = await import('./match.js'), mk = (id, cat, kind, color, x = {}) => ({ id, name: kind, cat, kind, color, fit: 1, vibe: 'casual', ...x });
+  const look = [mk('t', 'Tops', 'thermal', '#1e2a45'), mk('l', 'Layers', 'jacket', '#1b1a19'), mk('j', 'Bottoms', 'jeans', '#314b71'), mk('s', 'Shoes', 'sneakers', '#5b3e2a'), mk('c', 'Accessories', 'baseball cap', '#375349')];
+  const chain = mk('ch', 'Accessories', 'chain necklace', '#c4c7cc', { vibe: 'formal' }), belt = mk('b', 'Accessories', 'belt', '#5b3e2a'), sc = ps => m.bestMode(ps).score;
+  m.setTaste({ busyBias: 1.5 }); const a = sc(look), b = sc([...look, chain]), c = sc([...look, chain, belt]); m.setTaste({});
+  assert.ok(b >= a && c >= a, `a chain and belt don't lower a look with a green cap (${a.toFixed(2)}, ${b.toFixed(2)}, ${c.toFixed(2)})`);
+  assert.ok(m.scoreOutfit([...look, chain], 'street'), 'a formal chain can still be streetwear');
+  const pair = (x, y) => m.printPair([mk('a', 'Tops', 'button-up shirt', '#f2f2f0', { name: 'Check shirt', pattern: 'allover', accents: [x] }), mk('p', 'Bottoms', 'trousers', y, { name: 'Pinstripe trousers', pattern: 'allover' })]);
+  assert.ok(pair('#2f5fb5', '#1e2a45'), 'a blue check ties to navy pinstripes'); assert.ok(!pair('#c0392b', '#1e2a45'), 'a red check does not');
+  console.log('accessories v6.55 ok'); }

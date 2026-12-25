@@ -134,11 +134,12 @@ const patterns = ps => ps.filter(p => PRINTABLE.includes(p.cat) && patternOf(p) 
 const quietPrint = p => { const t = `${printText(p)} ${[].concat(p.tags ?? []).join(' ')}`; // a red buffalo plaid is loud, a grey one is quiet
   return QUIET_PRINT.test(t) && !(/plaid|flannel|check|gingham|tartan/i.test(t) && !isNeutral(p.color) && hexToHsl(p.color).s > 0.45); };
 const BW = ['black', 'white', 'cream'];
+const BLUES = ['navy', 'blue', 'light blue', 'denim'];
 // v6.40: camo with one other print always works (plaid + camo is in your favorite fits)
 export const printPair = ps => tiedPair(ps) || patterns(ps).length === 2 && patterns(ps).some(isCamo);
 const tiedPair = ps => { const pr = patterns(ps); if (pr.length !== 2 || !pr.some(quietPrint)) return false;
   const bwPair = pr.every(p => BW.includes(colorName(p.color))); // nearly every print has some black or white in it: that only ties two black-and-white pieces
-  return swatchesOf(pr[0]).some(a => swatchesOf(pr[1]).some(b => (colorDist(a, b) < 28 || colorName(a) === colorName(b)) && (bwPair || !BW.includes(colorName(a))))); };
+  return swatchesOf(pr[0]).some(a => swatchesOf(pr[1]).some(b => (colorDist(a, b) < 28 || colorName(a) === colorName(b) || BLUES.includes(colorName(a)) && BLUES.includes(colorName(b))) && (bwPair || !BW.includes(colorName(a))))); };
 // How many loud things the style rules see: all your graphics count as one, a pattern pair that works counts as one, two loud patterns count as two.
 const prints = ps => { const pats = patterns(ps).length; return Math.max(ps.some(p => PRINTABLE.includes(p.cat) && patternOf(p) === 'graphic') ? 1 : 0, pats === 2 && printPair(ps) ? 1 : pats); };
 const vibe = (ps, v) => ps.filter(p => [].concat(p.vibe).includes(v)).length; // an item can carry several vibes
@@ -241,7 +242,7 @@ export const MODES = {
     score(ps) {
       const shoes = ps.find(p => p.cat === 'Shoes');
       // v5.99: a top tagged dressy (a white tee the AI called formal) no longer rules streetwear out; dressy pants, a blazer or dress shoes still do
-      if (mainVibe(ps.filter(p => p.cat !== 'Tops'), 'formal') || shoes && !/sneaker|boot|trainer|dunk|jordan/i.test(`${shoes.name} ${shoes.kind}`)) return null;
+      if (mainVibe(ps.filter(p => p.cat !== 'Tops' && !(p.cat === 'Accessories' && JEWEL.test(`${p.kind ?? ''} ${p.name ?? ''}`))), 'formal') || shoes && !/sneaker|boot|trainer|dunk|jordan/i.test(`${shoes.name} ${shoes.kind}`)) return null;
       if (colored(ps.filter(p => p.cat !== 'Accessories')).length >= 3) return null; // three bold colors in the clothes is a costume, not a statement (a red cap is fine)
       const pr = prints(ps);
       const { up, down } = proportion(ps);
@@ -597,7 +598,9 @@ const tasteParts = (ps, noDress = false) => {
   const cs = pairs([...new Set(ps.filter(p => p.cat !== 'Accessories').map(p => colorName(p.color)))].sort()).reduce((s, [a, b]) => s + (TASTE.cpair.get(a + '|' + b) ?? 0), 0);
   // "too busy" (Not for me): every extra loud thing costs a little: a second color, prints, a second layer, extra accessories when one is loud
   // v6.41: all-quiet accessories (navy cap, silver chain, black belt) don't count: a chain and belt took 6 points off a fit
-  const busy = TASTE.busyBias ? Math.max(0, colored(cl).length - 1) + prints(ps) + Math.max(0, ps.filter(p => p.cat === 'Layers').length - 1) + (accs => colored(accs).length ? Math.max(0, accs.length - 1) : 0)(ps.filter(p => p.cat === 'Accessories')) : 0;
+  // v6.55: quiet ones never count, even next to a green cap. A loud one counts only when the clothes are already loud, or it's the second
+  const loud = Math.max(0, colored(cl).length - 1) + prints(ps), loudAcc = colored(ps.filter(p => p.cat === 'Accessories')).length;
+  const busy = TASTE.busyBias ? loud + Math.max(0, ps.filter(p => p.cat === 'Layers').length - 1) + (loud >= 2 ? loudAcc : Math.max(0, loudAcc - 1)) : 0;
   // v5.91: your evidence can outweigh the style rules (cap ±1.5 → ±2.5): rules are guardrails, your looks are the taste
   // v6.05: color-pair and type-pair taste capped at ±0.6 both ways (30 Pair check nos weighed 2.5x what 30 yeses earned)
   const cap = x => Math.max(-0.6, Math.min(0.6, x * 0.1));
@@ -1192,6 +1195,7 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
 
 // Why no style rule takes a look, and which piece to change: the one whose removal lets a rule pass. The builder shows this instead
 // of a blanket "colors clash" (loafers in a streetwear look, a cap tagged athletic, two prints). { note, piece?, fix: 'swap' | 'tag' }
+const many = p => /[^s]s$/i.test(p.name);
 export function whyNot(ps) {
   const pr = proportion(ps); if (pr.veto) return { note: pr.note, fix: 'swap' };
   const ok = qs => VISIBLE().some(m => scoreOutfit(qs, m) != null);
@@ -1202,8 +1206,8 @@ export function whyNot(ps) {
     if (v[0] === 'athletic' && ok(swap(p, { vibe: 'casual' }))) return { note: `${p.name} is tagged sporty, which rules out the dressier looks. Tagged wrong?`, piece: p, fix: 'tag' };
     if (prints(ps) > 1 && patternOf(p) === 'allover') return { note: `Two loud patterns compete. Swap the ${p.name.toLowerCase()} for something plain`, piece: p, fix: 'swap' };
     if (p.cat === 'Shoes' && !/sneaker|boot|trainer|dunk|jordan/i.test(`${p.name} ${p.kind}`)) return { note: `${p.name} work in classic looks, but not with these colors. Try sneakers or a neutral pair`, piece: p, fix: 'swap' };
-    if (!isNeutral(p.color) && !isDenim(p)) return { note: `The ${colorName(p.color)} ${p.name.toLowerCase()} doesn't go with the other colors`, piece: p, fix: 'swap' };
-    return { note: `${p.name} is the piece that doesn't fit`, piece: p, fix: 'swap' };
+    if (!isNeutral(p.color) && !isDenim(p)) { const n = p.name.toLowerCase(), c = colorName(p.color); return { note: `The ${n.includes(c) ? '' : `${c} `}${n} ${many(p) ? "don't" : "doesn't"} go with the other colors`, piece: p, fix: 'swap' }; }
+    return { note: `${p.name} ${many(p) ? "are the piece that doesn't fit" : "is the piece that doesn't fit"}`, piece: p, fix: 'swap' };
   }
   return { note: 'Too many colors at once. Swap one for black, white, grey or denim', fix: 'swap' };
 }

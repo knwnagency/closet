@@ -1,2 +1,2 @@
-2026.12.23 · v6.54
-Fixed: the menu and save bar no longer get stuck in the middle of the screen. When you search a list, it now moves to the top so you can see the pieces above the keyboard.
+2026.12.25 · v6.55
+Accessories no longer lower the match: chains and belts never count as busy. Navy, blue and denim now count as one family when you mix patterns, and the shoe list says the real reason a pair doesn't pass.
