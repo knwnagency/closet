@@ -513,6 +513,8 @@ function mixRule(ps, pats) {
   return j - i > 1 ? [-0.2, 'Two patterns with a plain piece between them'] : [-0.7, 'Put a plain piece between the two patterns'];
 }
 export const capShape = p => p.capShape ?? (/snapback|fitted|trucker/i.test(kn(p)) ? 'structured' : /beanie|\bdad\b|bucket/i.test(kn(p)) ? 'soft' : null);
+// a basic is 1 point, a statement (a print or a bold color) is 2; 7 to 10 reads finished (@valentin_essembl)
+export const rule7 = ps => ps.reduce((n, p) => n + (['allover', 'graphic'].includes(patternOf(p)) || colored([p]).length ? 2 : 1), 0);
 function styleRules(ps, out) {
   const get = c => ps.find(p => p.cat === c), b = get('Bottoms'), shoes = get('Shoes'), cl = ps.filter(p => CLOTHES.includes(p.cat)), up = cl.filter(p => p.cat === 'Tops' || p.cat === 'Layers');
   // black near the face wants cream, camel or brown up top too. Below the waist it's fine.
@@ -528,6 +530,7 @@ function styleRules(ps, out) {
   else if (sh === 'soft' && isNeutral(hat.color)) out.push([0.3, 'Soft, low-key cap']);
   if (shoes && b && shoes.dress !== 2 && dress(b) === 2 && TROUSER.test(kn(b)) && GYM_SHOE.test(kn(shoes))) out.push([-1, 'Sporty sneakers under dress trousers, try loafers or boots']);
   const top = bySlot(ps).Tops, lay = ps.filter(p => p.cat === 'Layers');
+  const pts = rule7(ps); if (pts >= 7 && pts <= 10) out.push([0.5, `Rule of 7: ${pts} points`]); else if (pts > 10) out.push([-0.3, 'Over 10 points, a lot going on']);
   if (b && isOveralls(b)) {
     if (top && lay.some(p => /hoodie|sweater(?! vest)|sweatshirt|crewneck|(quarter|half)[ -]?zip|pullover/i.test(kn(p)))) out.push([-0.6, 'Bulky with a bib, try a jacket or overshirt']);
     else if (lay.some(p => /jacket|overshirt|flannel|shacket|coat/i.test(kn(p)))) out.push([0.3, 'An open layer over the bib']);
@@ -604,11 +607,12 @@ const tasteParts = (ps, noDress = false) => {
   const kt = pairs([...new Set(kindTokens(ps))].sort()).reduce((s, [a, b]) => s + (TASTE.tpair.get(a + '|' + b) ?? 0), 0);
   const shape = TASTE.shapes.size && complete(ps) && TASTE.shapes.has(shapeOf(ps)) ? 0.3 : 0;
   const cs = pairs([...new Set(ps.filter(p => p.cat !== 'Accessories').map(p => colorName(p.color)))].sort()).reduce((s, [a, b]) => s + (TASTE.cpair.get(a + '|' + b) ?? 0), 0);
-  // "too busy" (Not for me): every extra loud thing costs a little: a second color, prints, a second layer, extra accessories when one is loud
+  // "too busy" (Not for me): loud things that compete cost a little: a second bold color, prints next to it, a loud cap on top of that
+  // v6.57: two layers over a top never count, and a print alone doesn't either (it took 5 points each off tee + flannel + jacket). A third layer does
   // v6.41: all-quiet accessories (navy cap, silver chain, black belt) don't count: a chain and belt took 6 points off a fit
   // v6.55: quiet ones never count, even next to a green cap. A loud one counts only when the clothes are already loud, or it's the second
-  const loud = Math.max(0, colored(cl).length - 1) + prints(ps), loudAcc = colored(ps.filter(p => p.cat === 'Accessories')).length;
-  const busy = TASTE.busyBias ? loud + Math.max(0, ps.filter(p => p.cat === 'Layers').length - 1) + (loud >= 2 ? loudAcc : Math.max(0, loudAcc - 1)) : 0;
+  const hues = Math.max(0, colored(cl).length - 1), loud = hues + (hues ? prints(ps) : Math.max(0, prints(ps) - 1)), loudAcc = colored(ps.filter(p => p.cat === 'Accessories')).length;
+  const busy = TASTE.busyBias ? loud + Math.max(0, ps.filter(p => p.cat === 'Layers').length - 2) + (loud >= 2 ? loudAcc : Math.max(0, loudAcc - 1)) : 0;
   // v5.91: your evidence can outweigh the style rules (cap ±1.5 → ±2.5): rules are guardrails, your looks are the taste
   // v6.05: color-pair and type-pair taste capped at ±0.6 both ways (30 Pair check nos weighed 2.5x what 30 yeses earned)
   const cap = x => Math.max(-0.6, Math.min(0.6, x * 0.1));
@@ -638,7 +642,7 @@ export function scoreOutfit(ps, mode, opts = {}) {
   if (pr.veto && !trust) return null; // one deal-breaker outweighs any number of good points
   const nAcc = ps.filter(p => p.cat === 'Accessories').length, finish = (nAcc >= 1 ? 0.3 : 0) + (nAcc >= 2 ? 0.15 : 0); // a hat or chain finishes the look; a second adds less (v5.87)
   // style bonuses top out at +1.6 so one idea counted three ways can't run away; warnings always count in full
-  const st = style(ps), e = ech[0], good = st.find(([v]) => v > 0); // the caption says what works; warnings go to the builder's tip (fixTip)
+  const st = style(ps), e = ech[0], good = st.find(([v, n]) => v > 0 && !/^Rule of 7/.test(n)); // the caption says what works; warnings go to the builder's tip (fixTip)
   const note = e ? `${e.p.name} picks up the ${colorName(e.p.color)} in the ${e.from.name}` : good ? good[1] : pr.list.find(([v]) => v > 0)?.[1] ?? 'Balanced, regular proportions'; // never pitches a look with its flaw
   return { score: base + pr.score + finish + pull(ps) + Math.min(2, ech.length) * 0.7 + Math.min(1.6, st.reduce((t, [x]) => t + Math.max(0, x), 0)) + st.reduce((t, [x]) => t + Math.min(0, x), 0) + tb, warn: pr.score < 0, note: tb >= 1 && !e ? `${note} · like looks you've saved` : note };
 }
@@ -1231,7 +1235,7 @@ export function explain(ps) {
   const rows = [[`Color rule: ${MODES[b.mode].label}`, base], ...[...proportion(ps).list, ...style(ps)].map(([v, l]) => [l, v]),
     ...ech.slice(0, 2).map(e => [`${e.p.name} picks up the ${colorName(e.p.color)} in the ${e.from.name}`, 0.7]),
     [`Finished with ${ps.filter(p => p.cat === 'Accessories').length} accessor${ps.filter(p => p.cat === 'Accessories').length === 1 ? 'y' : 'ies'}`, (ps.some(p => p.cat === 'Accessories') ? 0.3 : 0) + (ps.filter(p => p.cat === 'Accessories').length >= 2 ? 0.15 : 0)],
-    ...(tp => tp ? [[tp.ev > 0 ? 'You wear these together' : 'Close to looks you passed on', tp.ev], ["Colors you said don't go together", tp.colorPen], [`${TASTE.dressBias > 0 ? 'More casual' : 'Dressier'} than you like`, tp.dressPen], ['Busier than you like', tp.busyPen]] : [])(tasteParts(ps)), [pull(ps) > 0 ? 'Pieces you want to wear more' : 'Has a piece you set to suggest less', pull(ps)]];
+    ...(tp => tp ? [[tp.ev > 0 ? 'You wear these together' : 'Close to looks you passed on', tp.ev], ["Colors you said don't go together", tp.colorPen], [`${TASTE.dressBias > 0 ? 'More casual' : 'Dressier'} than you like`, tp.dressPen], ['Bold pieces competing, and you asked for calmer looks', tp.busyPen]] : [])(tasteParts(ps)), [pull(ps) > 0 ? 'Pieces you want to wear more' : 'Has a piece you set to suggest less', pull(ps)]];
   return { mode: b.mode, total: b.score, rows: rows.filter(([, v]) => Math.abs(v) >= 0.05).sort((x, y) => y[1] - x[1]) };
 }
 

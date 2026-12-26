@@ -1,2 +1,2 @@
-2026.12.25 · v6.56
-Overalls are a real type now. They never get a belt, and they go best with a tee, thermal or henley under the bib and a jacket or overshirt on top.
+2026.12.25 · v6.57
+Layered outfits stop losing points. Build counts your outfit by the rule of 7 (aim for 7 to 10 points) and always shows the biggest thing costing you.

@@ -42,11 +42,11 @@ setTimeout(() => { if (window.__appReady) return; const d = document.createEleme
 </script>
 <script type="module">
 import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TASKS, knows, keepDeck, colorDeck, trainDays } from './progress.js';
-import { isOveralls, capShape, LAYER_ROLES, layerRoles, tuckTip, EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, stackOk, warmth, JEWEL, nudges as lookNudge, alike } from './match.js';
+import { rule7, isOveralls, capShape, LAYER_ROLES, layerRoles, tuckTip, EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, stackOk, warmth, JEWEL, nudges as lookNudge, alike } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow, samePic, growOnBlack, clearBlack, fadeTop, pictureBand, pieceBox, edgeSharp } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS, STYLE_RULES } from './style.js';
 import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
-const VERSION = '2026.12.25 · v6.56'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.25 · v6.57'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 // v6.48: in-between colors (stone flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
 const INBETWEEN = { charcoal: '#3b3b3d', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
@@ -1368,7 +1368,7 @@ function whyLine(o, title, cmb) {
   if (ev && ev[2] >= 2) return `You've worn the ${ev[0].name.toLowerCase()} with the ${ev[1].name.toLowerCase()} ${ev[2]} times`;
   const said = [title, cmb].filter(Boolean).map(x => x.toLowerCase()), fresh = t => t && t !== DEFAULT_NOTE && !/\w \+ \w/.test(t) && !said.some(x => t.toLowerCase().includes(x) || x.includes(t.toLowerCase().split(' · ')[0]));
   if (fresh(o.note)) return o.note;
-  const rows = explain(o.items)?.rows ?? []; return rows.map(([l]) => l).find(l => !/^Color rule|^Finished with|You wear these|passed on|wear more|suggest less/i.test(l) && fresh(l)) ?? '';
+  const rows = explain(o.items)?.rows ?? []; return rows.map(([l]) => l).find(l => !/^Color rule|^Finished with|^Rule of 7|You wear these|passed on|wear more|suggest less/i.test(l) && fresh(l)) ?? '';
 }
 function deckCard(o, i, n, cls, used) {
   const [title, cmb] = vibeOf(o, used), w = weatherNow(), worn = wornOn(dayKey(), o.key);
@@ -1776,16 +1776,21 @@ function boostTip(o, pct) { if (pct >= 80 || isFav(keyOf(o))) return '';
       : `<button class="tag" data-wearpick="${b.sl}:${b.item.id}" aria-label="Make it work, ${up} match: swap the ${esc(b.cur.name)} for the ${esc(b.item.name)}">✓ ${up} match: swap the ${esc(b.cur.name.toLowerCase())} for the ${esc(b.item.name.toLowerCase())}</button>`; }).join('');
   S.boost = { key, html }; return html; }
 // v6.36: why a swap scores higher, in the same short words as the tags under the verdict.
-// The style rule that gains the most between the two looks; a minus that goes away reads "fixes ...". Empty when nothing gains 0.3+.
+// v6.57: a minus that went away, said as what the swap brings ("fixes cream" was a cut-off rule). One that isn't listed says nothing.
+const FIXED = [[/warm the black/, 'adds cream, camel or brown'], [/belt would match/, 'the belt matches the shoes'], [/^Overalls have/, 'no belt with overalls'], [/^Bulky/, 'less bulk over the bib'], [/accent color/, 'keeps one accent color'],
+  [/^Two loud colors/, 'one color leads'], [/soft cap/, 'a softer cap'], [/skip the cap/, 'no cap with a dressy look'], [/^Two patterns need/, 'the patterns share a color'], [/^Three patterns/, 'fewer patterns'], [/mix one of each/, 'mixes two kinds of print'],
+  [/plain piece between/, 'spaces out the patterns'], [/fight for attention|plays the neutral|one color ties/, 'calmer patterns'], [/^Bold pieces|^Over 10/, 'calmer'], [/^Sporty sneakers|dress codes|too dressy|dressy and sporty|^More casual|^Dressier/, 'dressiness matches better'],
+  [/^Leather on/, 'less leather'], [/gets lost/, 'the chain shows'], [/^Boots with shorts/, 'easier shoes with shorts'], [/doesn't suit you/, 'a better color near your face'], [/^Colors you said/, 'colors you like together'], [/suggest less/, 'drops a piece you wear less']];
+// The style rule that gains the most between the two looks; a minus that goes away reads as what the swap brings (FIXED). Empty when nothing gains 0.3+.
 // Rows are matched with piece names, colors and kinds blanked out, so "sandwich the navy jeans" and "sandwich the brown trousers" count as the same rule.
 function swapWhy(o, n) {
   const words = new Set([...o, ...n].flatMap(p => [p.name, p.kind, colorName(p.color)]).filter(Boolean).flatMap(w => w.toLowerCase().split(/\W+/)));
-  const sig = l => l.split(/(\W+)/).map(w => words.has(w) ? '_' : w).join('');
+  const sig = l => l.replace(/\d+/g, '#').split(/(\W+)/).map(w => words.has(w) ? '_' : w).join('');
   const rows = ps => { const m = new Map(); for (const [l, v] of explain(ps)?.rows ?? []) { if (/^Finished with/.test(l)) continue;
-    const t = /^Color rule/.test(l) ? 'colors work better' : l.replace(/ · .*|, .*/, '').toLowerCase(), k = sig(t); if (!m.has(k)) m.set(k, { t, v }); } return m; };
+    const t = /^Color rule/.test(l) ? 'colors work better' : v < 0 ? l : l.replace(/ · .*|, .*/, '').toLowerCase(), k = sig(t.toLowerCase()); if (!m.has(k)) m.set(k, { t, v }); } return m; };
   const a = rows(o), b = rows(n); let top = null;
   for (const k of new Set([...a.keys(), ...b.keys()])) { const d = (b.get(k)?.v ?? 0) - (a.get(k)?.v ?? 0); if (d >= 0.3 && (!top || d > top.d)) top = { t: (b.get(k) ?? a.get(k)).t, d, neg: (b.get(k)?.v ?? 0) <= 0 }; }
-  return top ? (top.neg ? `fixes ${top.t}` : top.t) : ''; }
+  return top ? (top.neg ? FIXED.find(([re]) => re.test(top.t))?.[1] ?? '' : top.t) : ''; }
 function buildView() {
   const o = S.build, ok = complete(o), v = ok ? bestMode(o) : null, items = buildItems();
   const pct = v?.score == null ? 0 : matchPct(v.score);
@@ -1801,9 +1806,11 @@ function buildView() {
     if (d > 0) setTimeout(() => { const r = was ? swapWhy(was, o) : ''; toast(`match +${d}${r ? `: ${r}` : ''}`); }, 350); }
   S.dropped = null;
   const why = ok ? explain(o) : null, tip = ok && v?.score != null ? fixTip(o) : null;
-  const tags = why ? why.rows.filter(([l, val]) => Math.abs(val) >= 0.3 && !/^Color rule|^Finished with/.test(l)).slice(0, 3).map(([l, val]) => `<span class="tag ${val < 0 ? 'bad' : 'o'}">${esc(l.replace(/ · .*|, .*/, '').toLowerCase())}</span>`).join('') : '';
+  // v6.57: three pluses, then always the biggest minus in full (pluses come first in the list, so the real reason stayed hidden)
+  const seen = (why?.rows ?? []).filter(([l, val]) => Math.abs(val) >= 0.3 && !/^Color rule|^Finished with/.test(l)), worst = seen.filter(r => r[1] < 0).at(-1), warn = worst ? worst[0].toLowerCase() : tip;
+  const tags = seen.filter(r => r[1] > 0).slice(0, 3).map(([l]) => `<span class="tag o">${esc(l.replace(/ · .*|, .*/, '').toLowerCase())}</span>`).join('');
   const starters = [...S.saved, ...wornLooks()].filter((r, k, a) => a.findIndex(x => x.key === r.key) === k).slice(0, 10);
-  return `<header><div><div class="eyebrow">${o.length ? `${o.length} piece${o.length > 1 ? 's' : ''}` : 'Make your outfit'}</div><h1>Build</h1></div>
+  return `<header><div><div class="eyebrow">${o.length ? `${o.length} piece${o.length > 1 ? 's' : ''}${ok && rulesOn() ? ` · ${rule7(o)} points` : ''}` : 'Make your outfit'}</div><h1>Build</h1></div>
       <div class="right">${ok ? `<button class="ring ${v?.score == null ? 'bad' : ''}" style="--p:${pct}" data-action="why" aria-label="Match ${pct} of 100. Why it works"><b>${v?.score == null ? '✕' : pct}</b><span>match</span></button>` : ''}</div></header>
     <div class="build"><div class="tbar">${capBtn()}<span class="sp"></span>${o.length ? `<button class="tag o" data-action="clearbuild">Start over</button>` : ''}</div>${capBar()}
       <div class="pin"><div class="stagebar ${!o.length && !localStorage.buildIntro && (setTimeout(() => { localStorage.buildIntro = 1; }, 2500), true) ? 'intro' : ''}">${stage(o, items)}</div>
@@ -1815,7 +1822,7 @@ function buildView() {
       ${ok ? quickPicks(o) : ''}
       ${ok ? (v.score == null ? (w => `<p class="verdict bad">Doesn't work · ${esc(w.note)}</p>${w.piece ? `<div class="tools whyfix"><button class="tag" ${w.fix === 'tag' ? `data-open="${w.piece.id}"` : `data-swap="${slotOf(w.piece)}"`}>${w.fix === 'tag' ? `Check its tags` : `Swap the ${esc(SLOT_LABEL[slotOf(w.piece)].toLowerCase())}`}</button></div>` : (b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, 0))}`)(whyNot(o))
         : `<p class="verdict">Works as ${MODES[v.mode].label} · ${esc(v.note)}</p>${(b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, pct))}`) : ''}
-      ${tags || tip ? `<div class="tags whytags">${tags}${tip ? `<span class="tag bad">${esc(tip)}</span>` : ''}</div>` : ''}
+      ${tags || warn ? `<div class="tags whytags">${tags}${warn ? `<span class="tag bad">${esc(warn)}</span>` : ''}</div>` : ''}
       ${o.length ? refRow() : ''}
       ${o.length ? `<div class="tools">${S.past.length ? `<button class="tag o" data-action="undobuild">Undo</button>` : ''}${o.length && !ok ? `<button class="tag" data-action="fillbuild">Fill the rest</button>` : ''}${o.length ? `<button class="tag" data-action="possible">See outfit possibilities</button>` : ''}${ok ? `<button class="tag o" data-action="recolor">Recolor</button><button class="tag o" data-action="sharelook">${ic('share')} Share</button>` : ''}</div>` : ''}
       ${ok ? actionsHtml(o) : ''}
@@ -1884,7 +1891,7 @@ function patReview() {
 function openWhy(ps = S.build) {
   const e = explain(ps); if (!e) return toast("No style rule takes this one");
   showSheet(`<div class="pad"><div class="pickhead"><div><div class="eyebrow">Works as ${MODES[e.mode].label}</div><h2>Why it works</h2></div>${closeBtn}</div>
-    ${(tp => tp ? `<p class="sub">How to wear it: ${tp}.</p>` : '')(tuckTip(ps))}<div class="why-list">${e.rows.map(([l, v]) => `<div><span>${esc(l)}</span><b class="${v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v.toFixed(1)}</b></div>`).join('')}<div class="tot"><span>Total</span><b>${e.total.toFixed(1)}</b></div></div></div>`);
+    ${(tp => tp ? `<p class="sub">How to wear it: ${tp}.</p>` : '')(tuckTip(ps))}${rulesOn() ? `<p class="sub">Rule of 7: ${rule7(ps)} points. A basic is 1, a print or a bold color is 2. Aim for 7 to 10.</p>` : ''}<div class="why-list">${e.rows.map(([l, v]) => `<div><span>${esc(l)}</span><b class="${v < 0 ? 'neg' : ''}">${v > 0 ? '+' : ''}${v.toFixed(1)}</b></div>`).join('')}<div class="tot"><span>Total</span><b>${e.total.toFixed(1)}</b></div></div></div>`);
 }
 // Every builder change goes through here: undo history, re-rank the other slots, keep the draft.
 function setBuild(next, keepSlot = null) {

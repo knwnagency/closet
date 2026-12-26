@@ -1254,3 +1254,15 @@ console.log('edges ok');
   for (const rules of [true, false]) { m.setTaste({ rules }); const looks = Array.from({ length: 6 }, () => m.today(all, { n: 8, rand })).flat().map(o => o.items);
     assert.ok(looks.some(ps => ps.includes(ov)), 'overalls get suggested'); assert.ok(!looks.some(ps => ps.includes(ov) && ps.some(m.isBelt)), 'never with a belt'); }
   m.setTaste({}); console.log('overalls v6.56 ok'); }
+
+// v6.57: tee + flannel + jacket never loses points for being busy, and the rule of 7 counts a basic as 1 and a print or bold color as 2
+{ const m = await import('./match.js'), fs = await import('node:fs'), mk = (id, cat, kind, color, x = {}) => ({ id, name: kind, cat, kind, color, fit: 1, vibe: 'casual', ...x });
+  const tee = mk('t', 'Tops', 't-shirt', '#2f2f2f', { pattern: 'graphic' }), flan = mk('f', 'Layers', 'flannel overshirt', '#2f2d32', { pattern: 'allover' }), jack = mk('k', 'Layers', 'jacket', '#1b1a19'), camo = mk('c', 'Bottoms', 'cargo pants', '#6d5438', { name: 'Camo cargo pants', pattern: 'allover' }), red = mk('s', 'Shoes', 'sneakers', '#b11317');
+  const look = [tee, flan, jack, camo, red]; assert.equal(m.rule7(look), 9); assert.equal(m.rule7([mk('t2', 'Tops', 't-shirt', '#f2f2f0'), mk('j', 'Bottoms', 'jeans', '#314b71'), mk('s2', 'Shoes', 'sneakers', '#f4f4f2')]), 3);
+  m.setTaste({ rules: true }); const calm = m.bestMode(look).score; m.setTaste({ rules: true, busyBias: 1.5 }); assert.equal(m.bestMode(look).score, calm, 'layers and prints cost nothing after "too busy"');
+  const rows = m.explain(look).rows.map(r => r[0]); assert.ok(rows.includes('Rule of 7: 9 points')); assert.doesNotMatch(m.bestMode(look).note, /Rule of 7/, 'never the caption');
+  assert.ok(m.bestMode(look).score > m.bestMode([tee, jack, camo, red]).score - 0.01, 'taking the flannel off does not score higher'); m.setTaste({});
+  // every minus the engine can say has words for when a swap fixes it
+  const FIXED = eval(fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8').match(/const FIXED = (\[\[[\s\S]*?\]\]);/)[1]);
+  for (const n of ['Cream, camel or brown up top would warm the black', 'A black belt would match the shoes', 'Two patterns need a color in common', 'Two grids, mix one of each', 'More than one accent color, keep one', 'Bold pieces competing, and you asked for calmer looks', 'Over 10 points, a lot going on']) assert.ok(FIXED.some(([re]) => re.test(n)), `no words for: ${n}`);
+  console.log('rule of 7 v6.57 ok'); }

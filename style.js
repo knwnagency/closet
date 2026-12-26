@@ -108,6 +108,7 @@ export const COLOR_SEASONS = {
 
 // v6.53: your style profile, from 411 of your pins (Me › Settings › Your style rules). The scoring is styleRules in match.js.
 export const STYLE_RULES = [
+  ['Rule of 7', 'A basic is 1 point, a print or a bold color is 2. Aim for 7 to 10.'],
   ['Tops', 'Plain tees first. Graphic tees when you pick Streetwear, Club or Game day.'],
   ['Color', 'Two or three earth tones, one accent at most. Black up top gets some cream, camel or brown.'],
   ['Belts', 'Black belt with black shoes, brown with brown.'],
