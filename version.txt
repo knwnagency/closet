@@ -1,2 +1,2 @@
-2026.12.26 · v6.58
-Scores now follow your own outfits first, so the good ones reach the 90s. Tap the points in Build to see what each piece is worth, and Too busy asks what was too much.
+2026.12.26 · v6.59
+Favorites now open on groups: make your own, pick several looks at once, small grid or big cards. Graphic tees with trousers show up on Today, and Jordans or Dunks are fine under trousers.

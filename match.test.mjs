@@ -1194,8 +1194,9 @@ console.log('edges ok');
   m.setTaste({}); const off = m.style([black, trousers, af1]).length;
   assert.equal(says([black, trousers, af1], /Sporty sneakers under/), undefined, 'off: no new rule speaks');
   m.setTaste({ rules: true });
-  assert.ok(says([black, trousers, af1], /Sporty sneakers under/) < 0, 'Air Force 1s under pleated trousers'); assert.equal(says([tee, trousers, vans], /Sporty sneakers under/), undefined, 'Converse are fine there');
-  assert.equal(says([black, trousers, { ...af1, dress: 2 }], /Sporty sneakers under/), undefined, 'your own dressiness tag wins');
+  const runs = P('Shoes', 'running shoes', '#f6f5f1', { name: 'Pegasus' }), dunk = P('Shoes', 'running shoes', '#e8792b', { name: 'Dunks Orange' });
+  assert.ok(says([black, trousers, runs], /Sporty sneakers under/) < 0, 'running shoes under pleated trousers'); for (const s of [af1, dunk]) assert.equal(says([black, trousers, s], /Sporty sneakers under/), undefined, 'v6.59: court sneakers are fine there, however they are tagged'); assert.equal(says([tee, trousers, vans], /Sporty sneakers under/), undefined, 'Converse are fine there');
+  assert.equal(says([black, trousers, { ...runs, dress: 2 }], /Sporty sneakers under/), undefined, 'your own dressiness tag wins');
   assert.ok(says([black, jeans, boots], /warm the black/) < 0); assert.equal(says([black, jeans, boots, camel], /warm the black/), undefined, 'a camel jacket warms it'); assert.equal(says([tee, trousers, loafers], /warm the black/), undefined, 'black below the waist is fine');
   assert.ok(says([tee, jeans, boots, brb], /brown belt with brown/i) > 0); assert.ok(says([tee, jeans, boots, bb], /brown belt would match/i) < 0); assert.ok(says([shirt, trousers, loafers, bb], /black belt with black/i) > 0);
   assert.ok(says([tee, jeans, boots, soft], /low-key cap/) > 0); assert.ok(says([tee, jeans, boots, hard], /soft cap/) < 0); assert.ok(says([shirt, trousers, loafers, soft], /skip the cap/) < 0, 'caps are for casual looks');
@@ -1294,3 +1295,20 @@ console.log('edges ok');
   const many = Array.from({ length: 24 }, (_, i) => i < 4 ? odd : own[i % 6]), soft = m.softRules(many), row = soft.find(([l]) => /^Sporty sneakers/.test(l)); assert.ok(row, 'softened'); assert.ok(row[1] >= 0.35 && row[1] < 1); assert.deepEqual(m.softRules(own), [], 'too few looks to say');
   m.setTaste({ rules: true }); const hard = sc(odd); m.setTaste({ rules: true, soft }); assert.ok(sc(odd) > hard); m.setTaste({});
   console.log('scoring v6.58 ok'); }
+// v6.59: a graphic tee dressed up with trousers, and groups for favorites
+{ const m = await import('./match.js'), { readFileSync } = await import('node:fs'); let n = 0; const P = (cat, kind, color, x = {}) => ({ id: 'h' + n++, name: x.name ?? kind, cat, kind, color, fit: 1, vibe: 'casual', ...x });
+  const gt = P('Tops', 't-shirt', '#f4f4f2', { pattern: 'graphic' }), pt = P('Tops', 't-shirt', '#f4f4f2'), tro = P('Bottoms', 'trousers', '#5b3424'), jns = P('Bottoms', 'jeans', '#8fb0d6'), loaf = P('Shoes', 'loafers', '#5b3424'), j4 = P('Shoes', 'sneakers', '#eae3d2', { name: 'Jordan 4' }), peg = P('Shoes', 'running shoes', '#eeeeee');
+  assert.ok(m.highLow([gt, tro, loaf]) && m.highLow([gt, tro, j4])); for (const x of [[pt, tro, loaf], [gt, jns, loaf], [gt, tro, peg]]) assert.ok(!m.highLow(x));
+  m.setTaste({ rules: true }); const row = ps => m.style(ps).find(([, l]) => /^Graphic tee dressed up/.test(l)); assert.ok(row([gt, tro, loaf])[0] > 0); assert.equal(row([pt, tro, loaf]), undefined); m.setTaste({}); assert.equal(row([gt, tro, loaf]), undefined, 'the switch turns it off');
+  // tees in one collection, trousers in another: only this mix may cross, and a full deck gets at least one
+  const hue = ['#f4f4f2', '#1b1b1b', '#6b5442', '#3b4a38', '#8a8a86', '#d9c9a8', '#26324a'], A = [], B = [];
+  hue.forEach((c, i) => { A.push(P('Tops', 't-shirt', c, { pattern: 'graphic' }), P('Bottoms', 'jeans', hue[(i + 3) % 7]), P('Shoes', 'sneakers', hue[(i + 5) % 7])); B.push(P('Tops', 'polo shirt', c), P('Bottoms', 'trousers', hue[(i + 2) % 7]), P('Shoes', 'loafers', hue[(i + 4) % 7])); });
+  const colls = [A, B].map(l => l.map(p => p.id)), one = m.collSets(colls).one; m.setTaste({ rules: true }); let mixed = 0, decks = 0;
+  for (let i = 1; i <= 6; i++) { const d = m.today([...A, ...B], { t: 20, n: 12, rand: m.seeded(i), colls }); decks++; mixed += d.some(o => m.highLow(o.items)); assert.ok(d.every(o => one(o.items) || m.highLow(o.items)), 'nothing else crosses'); }
+  assert.ok(mixed >= decks - 1, `the mix comes up (${mixed} of ${decks})`); m.setTaste({});
+  // groups live on the look: any case is the same group, an empty one is gone, junk in a backup is ignored
+  const src = readFileSync(new URL('./index.html', import.meta.url), 'utf8'), a = src.indexOf('const groupsOf ='), b = src.indexOf('const favPs ='), c = src.indexOf('async function setGroup'), e = src.indexOf('// Takes a look out of Favorites');
+  const S = { saved: [{ key: 'a' }, { key: 'b', groups: ['Work', 7, ''] }, { key: 'c', groups: 'junk' }] }, puts = [], g = new Function('S', 'put', src.slice(a, b) + src.slice(c, e) + 'return { groupsOf, inGroup, favGroups, setGroup };')(S, async (s, r) => puts.push(r.key));
+  assert.deepEqual(g.favGroups(), ['Work']); await g.setGroup(['a', 'b'], 'work', true); assert.deepEqual(puts, ['a'], 'already in it: not saved again'); assert.equal(g.favGroups().length, 1);
+  await g.setGroup(['a', 'b', 'c'], 'WORK', false); assert.deepEqual(g.favGroups(), []); assert.ok(!('groups' in S.saved[0]));
+  console.log('groups and high-low v6.59 ok'); }

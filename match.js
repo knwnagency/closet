@@ -502,7 +502,12 @@ export function style(ps) {
 // The list you read in Settings is STYLE_RULES in style.js.
 const WARM_FACE = ['cream', 'beige', 'camel', 'brown', 'taupe', 'rust'], EARTHY = [...WARM_FACE, 'olive', 'sage', 'forest'];
 const leatherTone = p => { const n = colorName(p.color); return n === 'black' ? 'black' : ['brown', 'camel', 'beige', 'taupe', 'rust', 'burgundy'].includes(n) ? 'brown' : null; };
-const TROUSER = /trouser|pleated|slacks|dress ?pants?/i, GYM_SHOE = /air ?force|\baf-?1|dunk|jordan|\baj ?\d|yeezy|foam|air ?max|runner|running|basketball|trainer|new balance/i;
+const TROUSER = /trouser|pleated|slacks|dress ?pants?/i, GYM_SHOE = /foam|air ?max|runner|running|basketball|trainer|new balance|ultra ?boost|pegasus/i, COURT_SHOE = /air ?force|\baf-?1|dunk|jordan|\baj ?\d/i;
+// v6.59: court sneakers (Jordans, Dunks, Air Force 1s) are fine under trousers, even when tagged running shoes. Only real runners cost points.
+const runShoe = p => p.dress !== 2 && !COURT_SHOE.test(kn(p)) && GYM_SHOE.test(kn(p));
+const graphicTee = p => p.cat === 'Tops' && /\bt-?shirt|\btee\b/i.test(kn(p)) && ['graphic', 'logo'].includes(patternOf(p)), dressPants = p => p.cat === 'Bottoms' && TROUSER.test(kn(p)) && dress(p) >= 1;
+// v6.59: street on top, dressy below: a graphic tee with trousers, and no running shoes
+export const highLow = ps => ps.some(graphicTee) && ps.some(dressPants) && !ps.some(p => p.cat === 'Shoes' && runShoe(p));
 const HIGH_NECK = /turtle|mock ?neck|hoodie/i;
 // grid prints (plaid, stripes) or organic ones (camo, floral); null when the print is unknown
 const printType = p => /plaid|flannel|check|gingham|tartan|stripe|houndstooth|argyle/i.test(printText(p)) ? 'grid' : /camo|realtree|floral|flower|paisley|leopard|cheetah|zebra|snake|animal|tie.?dye|polka/i.test(printText(p)) ? 'organic' : null;
@@ -533,7 +538,8 @@ function styleRules(ps, out) {
   if (hat && cl.length > 2 && cl.reduce((t, p) => t + dress(p), 0) / cl.length >= 1.5) out.push([-0.4, 'Dressy enough to skip the cap']);
   else if (sh === 'structured') out.push([-0.5, 'A soft cap would be quieter']);
   else if (sh === 'soft' && isNeutral(hat.color)) out.push([0.3, 'Soft, low-key cap']);
-  if (shoes && b && shoes.dress !== 2 && dress(b) === 2 && TROUSER.test(kn(b)) && GYM_SHOE.test(kn(shoes))) out.push([-1, 'Sporty sneakers under dress trousers, try loafers or boots']);
+  if (shoes && b && dress(b) === 2 && TROUSER.test(kn(b)) && runShoe(shoes)) out.push([-1, 'Sporty sneakers under dress trousers, try loafers or boots']);
+  if (highLow(ps)) out.push([0.6, 'Graphic tee dressed up with trousers']);
   const top = bySlot(ps).Tops, lay = ps.filter(p => p.cat === 'Layers');
   const pts = rule7(ps); if (pts >= 7 && pts <= 10) out.push([0.5, `Rule of 7: ${pts} points`]); else if (pts > 10) out.push([-0.3, 'Over 10 points, a lot going on']);
   if (b && isOveralls(b)) {
@@ -1186,6 +1192,8 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
   // searched one collection at a time (tries scaled to its size, so it costs about what one search of everything did). A piece in no
   // collection fits any. Too few looks inside them (a tiny closet, a pinned piece in none): the old search of everything.
   const coll = collSets(colls), { sets, any, one: inOne } = coll;
+  // v6.59: the one mix that may cross collections: the tee or the trousers can come from another one, everything else stays together
+  const mixOk = ps => !inOne || inOne(ps) || !!TASTE.rules && highLow(ps) && [graphicTee, dressPants].some(f => inOne(ps.filter(p => !f(p))));
   let list = [];
   if (inOne) { const seen = new Set(), loose = pool.filter(p => !any.has(p.id));
     for (const c of sets) { const sub = pool.filter(p => c.has(p.id) || !any.has(p.id) && p !== anchor);
@@ -1224,7 +1232,7 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
   // collection, the way you layer. v5.92: the first card is always a new idea (the user wants a fresh pick up top), so saved looks land at cards 3, 7 and 11.
   const proven = [];
   if (!anchor && favs?.length && res.length >= 6) { const ok = new Set(pool.map(p => p.id)), taken = new Set();
-    const cand = favs.filter(ps => complete(ps) && ps.every(p => ok.has(p.id)) && !recent?.has(ps.map(p => p.id).sort().join()) && stackOk(ps) && lookWarmth(ps) >= lo - 1.5 && lookWarmth(ps) <= hi + 1 && (!inOne || inOne(ps)) && taste(ps) != null)
+    const cand = favs.filter(ps => complete(ps) && ps.every(p => ok.has(p.id)) && !recent?.has(ps.map(p => p.id).sort().join()) && stackOk(ps) && lookWarmth(ps) >= lo - 1.5 && lookWarmth(ps) <= hi + 1 && mixOk(ps) && taste(ps) != null)
       .map(ps => ({ ps, s: (scoreOutfit(ps, bestMode(ps)?.mode ?? 'classic')?.score ?? 2) + weigh(ps) + moodFit({ items: ps }, mood) + rand() * 1.2 })).sort((a, b) => b.s - a.s);
     for (const c of cand) { if (proven.length === 3) break; const top = c.ps.find(p => p.cat === 'Tops'); if (taken.has(top?.id)) continue; taken.add(top?.id); proven.push(c.ps); } }
   if (!anchor && favs?.length && res.length >= 4) { const ok = new Set(pool.map(p => p.id)), upper = ps => ps.filter(p => p.cat === 'Tops' || p.cat === 'Layers'), seen = new Set(res.map(o => o.key)), done = [];
@@ -1234,6 +1242,16 @@ export function today(items, { t = null, rain = false, season = null, twoShirts 
       if (r) { seen.add(r.key); done.push({ sig, o: { ...r, anchor: null, note: 'A favorite of yours with new pants and shoes' } }); } }
     // the card that already wears that top steps aside (a new top every card)
     done.forEach((d, i) => { const k = res.findIndex(o => o.items.some(p => p.cat === 'Tops' && d.o.items.includes(p))); if (k >= 0) res.splice(k, 1); res.splice(Math.min(res.length, i ? 5 : 1), 0, d.o); }); res.length = Math.min(res.length, n); }
+  // v6.59: one or two graphic tees with trousers in a full deck, only good ones (75 or more). A card that already has that tee steps aside,
+  // else the last card does. The first card and your saved looks stay.
+  if (TASTE.rules && !anchor && !occasion && n >= 10 && res.length >= 6) {
+    const want = (rand() < 0.5 ? 2 : 1) - [...res.map(o => o.items), ...proven].filter(highLow).length, tops = new Set([res[0].items, ...proven].flat()), used = new Set();
+    const sub = want > 0 ? pool.filter(p => p.cat === 'Tops' ? graphicTee(p) && !tops.has(p) : p.cat === 'Bottoms' ? dressPants(p) : true) : [];
+    const cand = !complete(sub) ? [] : collect(sub, { ...gen, tries: 500 }, VISIBLE(), 40).filter(o => fine(o) && highLow(o.items) && mixOk(o.items) && patterns(o.items).length < 2 && lookWarmth(o.items) >= lo - 0.5 && matchPct(bestMode(o.items)?.score ?? -9) >= 75)
+      .map(o => ({ ...o, score: o.score + weigh(o.items) + (fresh ? Math.min(0.6, o.items.filter(p => fresh.has(p.id)).length * 0.3) : 0) + rand() - seenPen(o) })).sort((a, b) => b.score - a.score);
+    let k = 0; for (const o of cand) { if (k >= want) break; const mine = o.items.filter(p => p.cat === 'Tops' || p.cat === 'Bottoms'); if (mine.some(p => used.has(p))) continue; mine.forEach(p => used.add(p));
+      const at = res.findIndex(r => r.items.some(p => p.cat === 'Tops' && mine.includes(p))); if (at > 0) res.splice(at, 1); res.splice(Math.min(res.length, k++ ? 7 : 3), 0, o); }
+    res.length = Math.min(res.length, n); }
   // v6.53: a silver chain and the matching belt on most looks (3 in 4 get the chain)
   if (TASTE.rules) { const used = new Map(), acc = pool.filter(p => p.cat === 'Accessories'), keys = new Set(res.map(o => o.key));
     res.forEach((o, i) => { const f = finishWith(o.items, acc, used, ps => scoreOutfit(ps, o.mode, { noDress: gen.noDress }) ?? bestMode(ps), i % 4 === 3, ps => !inOne || !inOne(o.items) || inOne(ps)), key = f?.ps.map(p => p.id).sort().join();

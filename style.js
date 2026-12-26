@@ -117,7 +117,8 @@ export const STYLE_RULES = [
   ['Layers', 'Up to three on top. A denim layer can go under a flannel or a chore coat.'],
   ['Patterns', 'Two at most: a shared color, one grid with one organic print, something plain between them.'],
   ['Caps', 'Soft ones in neutrals, casual looks only. Never on a date.'],
-  ['Shoes', 'No sporty sneakers under dress trousers.'],
+  ['Shoes', 'No running shoes under dress trousers. Jordans, Dunks and Air Force 1s are fine.'],
+  ['Mixing', 'A graphic tee dressed up with trousers.'],
   ['Details', 'A silver chain and the belt that matches your shoes on most looks.'],
   ['New pieces', "What you haven't worn yet gets a small push on Today."],
 ];

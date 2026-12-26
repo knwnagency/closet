@@ -46,7 +46,7 @@ import { rule7, isStatement, matchPct, scoreWord, softRules, busyNow, isOveralls
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow, samePic, growOnBlack, clearBlack, fadeTop, pictureBand, pieceBox, edgeSharp } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS, STYLE_RULES } from './style.js';
 import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
-const VERSION = '2026.12.26 · v6.58'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.26 · v6.59'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 // v6.48: in-between colors (stone flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
 const INBETWEEN = { charcoal: '#3b3b3d', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
@@ -127,7 +127,7 @@ for (const x of S.inspo) if (x.reading) { delete x.reading; putQuiet('inspo', x)
 S.build = null; // the builder starts blank; a half-built look waits behind "Resume" (S.draft)
 S.closetView = S.profile?.closetView ?? 'shelf';
 S.coll = S.profile?.capsule && (S.colls.some(c => c.id === S.profile.capsule) || S.profile.capsule.startsWith('smart:') || S.profile.capsule.startsWith('mix:') && S.profile.capsule.slice(4).split(',').every(id => id.startsWith('smart:') || S.colls.some(c => c.id === id))) ? S.profile.capsule : null; // the capsule you were using
-S.cs = {}; S.past = []; S.q = ''; S.sort = localStorage.closetSort || 'type'; S.pickSort = localStorage.pickSort || null; S.calOff = 0; S.locks = new Set(); S.sel = null; S.occ = null;
+S.cs = {}; S.past = []; S.q = ''; S.sort = localStorage.closetSort || 'type'; S.pickSort = localStorage.pickSort || null; S.favView = localStorage.favView || 'grid'; S.favG = null; S.favSel = null; S.calOff = 0; S.locks = new Set(); S.sel = null; S.occ = null;
 // What you favorite, wear and reject teaches the scorer (match.js setTaste).
 // How dressy the looks you save and wear are (5+ looks): Today leans that way, on top of any "too dressy / too sporty" you've said.
 const learnedDress = () => { const looks = [...S.saved, ...S.log].map(r => r.ids.map(id => S.items.find(i => i.id === id)).filter(p => p && p.cat !== 'Accessories')).filter(ps => ps.length);
@@ -296,7 +296,8 @@ async function mergeInto(gone, keep) {
   const snap = { saved: structuredClone(S.saved), log: structuredClone(S.log), colls: structuredClone(S.colls), plan: structuredClone(S.plan), keep: { more: keep.more, wears: keep.wears, lastWorn: keep.lastWorn } };
   const swap = r => { if (!r?.ids?.includes(gone.id)) return false; r.ids = [...new Set(r.ids.map(x => x === gone.id ? keep.id : x))]; return true; };
   const rekey = r => { const k = [...r.ids].sort().join(); if (r.key === k) return; const old = r.key; r.key = k; return old; };
-  for (const r of [...S.saved]) if (swap(r)) { const old = rekey(r); if (old) await del('outfits', old); if (S.saved.some(x => x !== r && x.key === r.key)) S.saved = S.saved.filter(x => x !== r); else await put('outfits', r); }
+  for (const r of [...S.saved]) if (swap(r)) { const old = rekey(r); if (old) await del('outfits', old); const twin = S.saved.find(x => x !== r && x.key === r.key);
+    if (twin) { S.saved = S.saved.filter(x => x !== r); const gs = groupsOf(r).filter(g => !inGroup(twin, g)); if (gs.length) { twin.groups = [...groupsOf(twin), ...gs]; await put('outfits', twin); } } else await put('outfits', r); }
   for (const r of S.log) if (swap(r)) { rekey(r); await put('log', r); }
   for (const c of S.colls) if (swap(c)) { if (c.packed) c.packed = [...new Set(c.packed.map(x => x === gone.id ? keep.id : x))]; await put('colls', c); }
   if ([...Object.values(S.plan.days), ...Object.values(S.plan.weekly)].map(r => swap(r) && (rekey(r), true)).some(Boolean)) await put('profile', S.plan);
@@ -1088,7 +1089,7 @@ function drillView() {
 }
 function favCard(o) { const title = lookName(o.items), worn = wornOn(dayKey(), o.key), pic = picFor(o.key);
   return `<article class="outfit fav" style="--tint:${tintOf(o.items)}">${pic ? fitCar(pic, o.items, true) : `<button class="flatbtn" data-buildkey="${o.key}" aria-label="Open ${esc(title)} in the builder">${flat(o.items)}</button>`}
-    <h3 class="display ftitle">${esc(title)}</h3>${(r => `<button class="tag o whychip" data-whyedit="${o.key}" aria-label="Why you saved it. Change">${r?.why ? `saved for: ${whyText(r)}` : 'why you saved it?'}</button>${refChip(r)}`)(S.saved.find(s => s.key === o.key))}<span class="mono wcount">${(b => b?.score != null ? `${matchPct(b.score)} match` : "doesn't pass your rules")(bestMode(o.items))}${(n => n ? ` · worn ${n}×` : '')(S.log.filter(l => l.key === o.key).length)}</span><div class="facts"><button class="btn sm ghost ${worn ? 'done' : ''}" data-wear="${o.key}">${worn ? 'Worn today ✓' : 'Wear today'}</button><button class="icon on" data-save="${o.key}" aria-label="Remove from favorites">${heart}</button><button class="btn sm ghost hitbtn ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="Got compliments">${ic('star')} ${isHit(o.key) ? 'A hit' : 'Compliments'}</button><button class="icon cmpbtn ${S.cmp?.includes(o.key) ? 'on' : ''}" data-cmp="${o.key}" aria-label="Compare this look" aria-pressed="${!!S.cmp?.includes(o.key)}">⇆</button></div></article>`; }
+    <h3 class="display ftitle">${esc(title)}</h3>${(r => `<button class="tag o whychip" data-whyedit="${o.key}" aria-label="Why you saved it. Change">${r?.why ? `saved for: ${whyText(r)}` : 'why you saved it?'}</button><button class="tag o whychip" data-favgroup="${o.key}" aria-label="Groups this look is in. Change">${groupsOf(r).length ? `in: ${esc(groupsOf(r).join(', '))}` : '+ add to group'}</button>${refChip(r)}`)(S.saved.find(s => s.key === o.key))}<span class="mono wcount">${(b => b?.score != null ? `${matchPct(b.score)} match` : "doesn't pass your rules")(bestMode(o.items))}${(n => n ? ` · worn ${n}×` : '')(S.log.filter(l => l.key === o.key).length)}</span><div class="facts"><button class="btn sm ghost ${worn ? 'done' : ''}" data-wear="${o.key}">${worn ? 'Worn today ✓' : 'Wear today'}</button><button class="icon on" data-save="${o.key}" aria-label="Remove from favorites">${heart}</button><button class="btn sm ghost hitbtn ${isHit(o.key) ? 'on' : ''}" data-hit="${o.key}" aria-pressed="${isHit(o.key)}" aria-label="Got compliments">${ic('star')} ${isHit(o.key) ? 'A hit' : 'Compliments'}</button><button class="icon cmpbtn ${S.cmp?.includes(o.key) ? 'on' : ''}" data-cmp="${o.key}" aria-label="Compare this look" aria-pressed="${!!S.cmp?.includes(o.key)}">⇆</button></div></article>`; }
 function outfitCard(o) {
   const isSaved = S.saved.some(s => s.key === o.key);
   return `<article class="outfit"><button class="flatbtn" data-buildkey="${o.key}" aria-label="Open in builder">${flat(o.items)}</button>
@@ -1170,6 +1171,49 @@ function complimentsCard() {
   const rows = [...count.values()].filter(c => c.n >= Math.max(2, Math.ceil(n / 2))).sort((a, b) => b.n - a.n).slice(0, 7);
   return `<details class="compl" open><summary><span class="mono">Your ${n} compliments have this in common</span></summary>${rows.length ? `<ul>${rows.map(c => `<li><b><small>${c.kind}</small>${esc(c.label)}</b><span class="mono">${c.n} of ${n}</span><i style="--w:${Math.round(100 * c.n / n)}%"></i></li>`).join('')}</ul>` : '<p class="sub">Nothing shared by half of them yet. They work for different reasons.</p>'}<p class="sub">Sort by hits first to see them all.</p></details>`;
 }
+// v6.59: groups for favorites. A group is a name kept on the saved look itself (r.groups), so it syncs and backs up with the look.
+// Upper and lower case don't matter, and a group with no looks left is gone.
+const groupsOf = r => Array.isArray(r?.groups) ? r.groups.filter(g => typeof g === 'string' && g.trim()) : [];
+const inGroup = (r, g) => groupsOf(r).some(x => x.toLowerCase() === g.toLowerCase());
+const favGroups = () => [...new Map(S.saved.flatMap(groupsOf).map(g => [g.toLowerCase(), g])).values()].sort((a, b) => a.localeCompare(b));
+const favPs = r => r.ids.map(byId).filter(Boolean), layersIn = r => favPs(r).filter(p => p.cat === 'Layers').length;
+// the ready-made ones fill themselves
+const AUTO_GROUPS = { hits: ['hits', r => isHit(r.key)], unworn: ['not worn yet', r => !S.log.some(l => l.key === r.key)],
+  dressy: ['dressy', r => { const c = favPs(r).filter(p => p.cat !== 'Accessories'); return c.reduce((t, p) => t + dress(p), 0) / c.length >= 1.3; }],
+  two: ['two layers', r => layersIn(r) >= 2], none: ['no layer', r => !layersIn(r)] };
+// S.favG: null = the covers, 'all', 'a:hits' (ready-made), 'g:work' (yours)
+const inFavG = (r, g = S.favG) => !g || g === 'all' || (g.startsWith('a:') ? !!AUTO_GROUPS[g.slice(2)]?.[1](r) : inGroup(r, g.slice(2)));
+const favGName = g => g?.startsWith('a:') ? AUTO_GROUPS[g.slice(2)][0] : g?.startsWith('g:') ? g.slice(2) : 'all favorites';
+async function setGroup(keys, name, on) {
+  for (const r of S.saved.filter(r => keys.includes(r.key) && inGroup(r, name) !== on)) { const gs = groupsOf(r).filter(x => x.toLowerCase() !== name.toLowerCase()); if (on) gs.push(name);
+    if (gs.length) r.groups = gs; else delete r.groups; await put('outfits', r); } }
+// Takes a look out of Favorites. One that sits in groups gets an undo, so a stray tap on the heart doesn't lose them.
+async function dropFav(key) { const old = S.saved.find(r => r.key === key); await del('outfits', key); S.saved = S.saved.filter(r => r.key !== key);
+  toast('Removed from favorites', groupsOf(old).length ? { label: 'Undo', fn: async () => { await put('outfits', old); if (!isFav(key)) S.saved.unshift(old); syncTaste(); render(); } } : undefined); }
+function openGroups(keys) {
+  const rs = S.saved.filter(r => keys.includes(r.key)); if (!rs.length) return; openGroups.keys = rs.map(r => r.key);
+  const mine = favGroups(), ideas = ['work', 'date night', 'weekend', 'trips'].filter(n => !mine.some(g => g.toLowerCase() === n));
+  const pill = g => { const all = rs.every(r => inGroup(r, g)); return `<button type="button" class="pill ${all ? 'on' : ''}" data-grouptog="${esc(g)}" aria-pressed="${all}">${all ? '✓ ' : ''}${esc(g)}</button>`; };
+  showSheet(`<form class="newcoll" id="favgroup"><div class="pickhead"><div><div class="eyebrow">${rs.length === 1 ? 'A look can be in as many as you want' : `${rs.length} looks`}</div><h2>Add to group</h2></div>${closeBtn}</div>
+    ${mine.length ? `<div class="sugg" role="group" aria-label="Your groups">${mine.map(pill).join('')}</div>` : ''}
+    ${ideas.length ? `<p class="sub grpideas">${mine.length ? 'More ideas' : 'Tap one to start, or name your own.'}</p><div class="sugg" role="group" aria-label="Ideas">${ideas.map(pill).join('')}</div>` : ''}
+    <input name="name" placeholder="new group" aria-label="New group name" maxlength="40" autocomplete="off"><button class="btn wide">Add</button></form>`);
+}
+// One look: tap as many groups as you want. Several at once: they go in, the sheet closes, and you can pick the next batch.
+async function groupTap(name, onlyAdd) {
+  const ks = openGroups.keys, before = ks.filter(k => inGroup(S.saved.find(r => r.key === k), name)), on = onlyAdd || before.length < ks.length; await setGroup(ks, name, on);
+  if (ks.length === 1) return openGroups(ks);
+  const changed = on ? ks.filter(k => !before.includes(k)) : ks; if (S.favSel) S.favSel = new Set(); sheet.close(); render();
+  toast(`${changed.length} ${on ? 'added to' : 'taken out of'} ${name}`, { label: 'Undo', fn: async () => { await setGroup(changed, name, !on); render(); } }); }
+const GROUP_MIN = 6; // fewer favorites than this and no groups yet: just show them
+function favCovers() {
+  const recs = S.saved.filter(r => complete(favPs(r)) && (c => !c || r.ids.every(i => c.ids.includes(i)))(S.coll && collById(S.coll))).sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0)), used = new Set();
+  const cover = g => { const l = recs.filter(r => inFavG(r, g)); if (!l.length) return ''; const r = l.find(x => !used.has(x.key)) ?? l[0]; used.add(r.key);
+    return `<button class="favcover" data-favg="${esc(g)}">${flat(favPs(r))}<b>${esc(favGName(g))}</b><small>${l.length} look${l.length === 1 ? '' : 's'}</small></button>`; };
+  const mine = favGroups().map(g => cover('g:' + g)).join(''), all = cover('all'), auto = Object.keys(AUTO_GROUPS).map(k => cover('a:' + k)).join('');
+  return `${mine ? `<h3 class="sec">Your groups</h3><div class="favcovers">${mine}</div>` : `<button class="nudge glass" data-action="favsel"><div><span class="mono">Yours to name: work, date night, trips</span><b>Make your first group</b></div><span class="plus">Pick looks →</span></button>`}
+    <h3 class="sec">Everything</h3><div class="favcovers">${all}${auto}</div>`;
+}
 const formulaOf = ps => { const by = bySlot(ps); return [[by.Tops, by.Layers, by.Outer].filter(Boolean).map(fRole).join(' + '), by.Bottoms && fRole(by.Bottoms)].filter(Boolean).join(' · '); };
 function favList() {
   const c = S.coll && collById(S.coll);
@@ -1179,7 +1223,7 @@ function favList() {
     const rated = new Map(), rate = o => rated.get(o.key) ?? rated.set(o.key, (bestMode(o.items)?.score ?? -5) + Math.min(2, wornN(o.key) * 0.4) + (isHit(o.key) ? 1 : 0)).get(o.key);
     const FS = { hits: (a, b) => isHit(b.key) - isHit(a.key) || rate(b) - rate(a), top: (a, b) => rate(b) - rate(a), new: (a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0), worn: (a, b) => wornN(b.key) - wornN(a.key), stale: (a, b) => lastW(a.key) - lastW(b.key) };
     // complete() drops looks whose piece was deleted or re-tagged
-    return S.saved.map(s => ({ key: s.key, savedAt: s.savedAt, mode: s.mode, items: s.ids.map(byId).filter(Boolean) })).filter(o => complete(o.items) && inC(o) && (!S.favF || formulaOf(o.items) === S.favF))
+    return S.saved.filter(r => inFavG(r)).map(s => ({ key: s.key, savedAt: s.savedAt, mode: s.mode, items: s.ids.map(byId).filter(Boolean) })).filter(o => complete(o.items) && inC(o) && (!S.favF || formulaOf(o.items) === S.favF))
       .filter(o => !fq || o.items.some(p => `${p.name} ${p.kind} ${colorName(p.color)} ${p.brand ?? ''}`.toLowerCase().includes(fq)) || (vibeOf(o)[0] ?? '').toLowerCase().includes(fq)).sort(FS[S.favSort ?? 'new']);
 }
 
@@ -1199,10 +1243,17 @@ function outfitsView() {
       : `<div class="empty"><h2>No history yet</h2><p>Every look you put together in the builder lands here.</p><button class="btn" data-action="build">Open builder</button></div>`);
   }
   if (S.tab === 'saved') {
-    const list = favList();
-    return top + (S.saved.length ? `<div class="ctools favtools"><input type="search" data-favq placeholder="search" value="${esc(S.favQ ?? '')}" aria-label="Search favorites"><select data-favsort aria-label="Sort favorites">${[['new', 'sort: newest'], ['hits', 'sort: hits first'], ['top', 'sort: highest rated'], ['worn', 'sort: most worn'], ['stale', "sort: haven't worn lately"]].map(([k, l]) => `<option value="${k}" ${(S.favSort ?? 'new') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>${(fs => fs.length ? `<div class="occ favforms" role="group" aria-label="Formulas">${[['', 'all formulas', S.saved.length], ...fs].map(([k, l, n]) => `<button class="pill ${(S.favF ?? '') === k ? 'on' : ''}" data-favf="${esc(k)}">${esc(l)}<small>${n}</small></button>`).join('')}</div>` : '')(Object.entries(S.saved.reduce((t, r) => { const ps = r.ids.map(byId).filter(Boolean); if (complete(ps)) { const f = formulaOf(ps); t[f] = (t[f] ?? 0) + 1; } return t; }, {})).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([f, n]) => [f, f, n]))}<div class="row favacts"><button class="tag o" data-action="lookbook">Lookbook (PDF)</button>${S.cmp?.length === 1 ? '<span class="mono">Pick one more look to compare</span>' : '<span class="mono">Tap ⇆ on two looks to compare</span>'}</div>` : '')
-      + complimentsCard() + (list.length ? `<p class="sub">Tap a look to change it in the builder.</p><div class="feed favs">${list.map(o => favCard(o)).join('')}</div>`
-      : `<div class="empty"><h2>No favorites ${c ? `in ${esc(c.name)} ` : ''}yet</h2><p>Swipe right on a look in Today, or tap Save in the builder. Your keepers land here.</p><button class="btn" data-go="today">Go to Today</button></div>`);
+    // a group you just emptied, renamed or deleted elsewhere: back to the covers
+    if (S.favG?.startsWith('g:') && !favGroups().some(g => g.toLowerCase() === S.favG.slice(2).toLowerCase())) S.favG = null;
+    const covers = !S.favG && !S.favQ && (S.saved.length >= GROUP_MIN || favGroups().length > 0), sel = S.favSel, grid = !!sel || (S.favView ?? 'grid') === 'grid', own = S.favG?.startsWith('g:') ? S.favG.slice(2) : null;
+    if (covers) S.favF = null;
+    const list = covers ? [] : favList();
+    const bar = covers ? '' : `<div class="row favacts">${S.favG ? '<button class="tag o" data-favg="">‹ Groups</button>' : ''}<button class="tag o" data-action="favsel">${sel ? 'Done' : 'Select'}</button>${sel ? '' : `<button class="tag o" data-action="favview">${grid ? 'Big cards' : 'Small grid'}</button>`}${own && !sel ? `<button class="tag o" data-action="favgren">Rename</button><button class="tag o" data-action="favgdel">Delete group</button>` : ''}</div>`
+      + (sel ? `<div class="selbar"><span>${sel.size} selected</span><span class="row2"><button class="tag o" data-action="favselall">${list.length && list.every(o => sel.has(o.key)) ? 'None' : 'All'}</button>${sel.size ? `${own ? `<button class="tag o" data-action="favgout">Take out of ${esc(own)}</button>` : ''}<button class="btn sm" data-action="favgadd">Add to group</button>` : ''}</span></div>` : '');
+    const tile = o => { const on = sel?.has(o.key), t = esc(lookName(o.items)); return `<button class="favtile ${on ? 'picked' : ''}" ${sel ? `data-favpick="${o.key}" aria-pressed="${on}" aria-label="${t}"` : `data-buildkey="${o.key}" aria-label="Open ${t} in the builder"`}>${flat(o.items)}</button>`; };
+    return top + (S.saved.length ? `<div class="ctools favtools"><input type="search" data-favq placeholder="search" value="${esc(S.favQ ?? '')}" aria-label="Search favorites">${covers ? '' : `<select data-favsort aria-label="Sort favorites">${[['new', 'sort: newest'], ['hits', 'sort: hits first'], ['top', 'sort: highest rated'], ['worn', 'sort: most worn'], ['stale', "sort: haven't worn lately"]].map(([k, l]) => `<option value="${k}" ${(S.favSort ?? 'new') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`}</div>${S.favG ? `<h2 class="favgname">${esc(favGName(S.favG))} <small>${list.length}</small></h2>` : ''}${bar}${covers || sel ? '' : (fs => fs.length ? `<div class="occ favforms" role="group" aria-label="Formulas">${[['', 'all formulas', S.saved.filter(r => inFavG(r)).length], ...fs].map(([k, l, n]) => `<button class="pill ${(S.favF ?? '') === k ? 'on' : ''}" data-favf="${esc(k)}">${esc(l)}<small>${n}</small></button>`).join('')}</div>` : '')(Object.entries(S.saved.filter(r => inFavG(r)).reduce((t, r) => { const ps = r.ids.map(byId).filter(Boolean); if (complete(ps)) { const f = formulaOf(ps); t[f] = (t[f] ?? 0) + 1; } return t; }, {})).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).map(([f, n]) => [f, f, n]))}${covers || sel ? '' : `<div class="row favacts"><button class="tag o" data-action="lookbook">Lookbook (PDF)</button>${grid ? '' : S.cmp?.length === 1 ? '<span class="mono">Pick one more look to compare</span>' : '<span class="mono">Tap ⇆ on two looks to compare</span>'}</div>`}` : '')
+      + (covers ? favCovers() : (sel || own ? '' : complimentsCard()) + (list.length ? `<p class="sub">${sel ? 'Tap the looks you want, then add them to a group.' : 'Tap a look to change it in the builder.'}</p>${grid ? `<div class="favgrid">${list.map(tile).join('')}</div>` : `<div class="feed favs">${list.map(o => favCard(o)).join('')}</div>`}`
+      : `<div class="empty"><h2>No favorites ${c ? `in ${esc(c.name)} ` : ''}yet</h2><p>Swipe right on a look in Today, or tap Save in the builder. Your keepers land here.</p><button class="btn" data-go="today">Go to Today</button></div>`));
   }
   if (!complete(items)) return top + `<div class="empty"><h2>Need a few more pieces</h2><p>${c ? `${esc(c.name)} needs at least a top, bottoms and shoes.` : 'Add at least one top, one bottom and one pair of shoes to start getting outfits.'}</p>
     <button class="btn" data-action="${c && !c.smart ? 'collpick' : 'add'}">${c && !c.smart ? 'Add pieces' : 'Add clothes'}</button></div>`;
@@ -1478,7 +1529,7 @@ async function deckAct(act) {
   if (act === 'next' || act === 'prev') return deckGo(S.deck.at + (act === 'next' ? 1 : -1));
   const d = S.deck, l = d?.looks[d.at]; if (!l) return;
   const o = { key: l.key, items: l.ids.map(byId).filter(Boolean), mode: l.mode };
-  if (act === 'fav' && isFav(l.key)) { await del('outfits', l.key); S.saved = S.saved.filter(x => x.key !== l.key); syncTaste(); toast('Removed from favorites'); return render(); }
+  if (act === 'fav' && isFav(l.key)) { await dropFav(l.key); syncTaste(); return render(); }
   if (act === 'fav' && !isFav(l.key)) { const rec = { key: l.key, ids: l.ids, mode: l.mode, savedAt: Date.now() }; await put('outfits', rec); S.saved.unshift(rec); syncTaste(); toast('Saved', { label: 'Undo', fn: async () => { await del('outfits', rec.key); S.saved = S.saved.filter(x => x.key !== rec.key); syncTaste(); render(); } });
     // v6.13: the "what made you save it?" question lives on the saved look now (a "why?" chip on the card and in Favorites), not a toast 5 s later
   }
@@ -1652,7 +1703,7 @@ const mini = (r, on) => { const items = r.ids.map(byId).filter(Boolean);
 // What you actually wore (logged with Wear today or on the calendar), newest first. Looks you only glanced at in the builder don't count.
 const wornLooks = () => S.log.slice().sort((a, b) => b.day.localeCompare(a.day)).filter((l, i, a) => a.findIndex(x => x.key === l.key) === i);
 const recentHtml = () => { const list = wornLooks().filter(h => h.key !== keyOf(S.build)).slice(0, 12), favs = S.saved.filter(h => h.key !== keyOf(S.build)).slice(0, 12);
-  return `<div id="recent">${favs.length ? `<div class="looks-h"><span>Favorites</span><button class="seeall" data-favs>See all ${S.saved.length} ›</button></div><div class="looks">${favs.map(h => mini(h, true)).join('')}</div>` : ''}${list.length ? `<div class="looks-h"><span>Recently worn</span><span>tap to wear again</span></div><div class="looks">${list.map(h => mini(h, isFav(h.key))).join('')}</div>` : ''}</div>`; };
+  return `<div id="recent">${favs.length ? `<div class="looks-h"><span>Favorites</span><button class="seeall" data-favs="all">See all ${S.saved.length} ›</button></div><div class="looks">${favs.map(h => mini(h, true)).join('')}</div>` : ''}${list.length ? `<div class="looks-h"><span>Recently worn</span><span>tap to wear again</span></div><div class="looks">${list.map(h => mini(h, isFav(h.key))).join('')}</div>` : ''}</div>`; };
 
 // What you can pick from: the collection, plus whatever the outfit is already wearing (it may come from outside it).
 const buildItems = () => [...new Set([...pool(), ...S.build])];
@@ -1687,6 +1738,7 @@ const RULES = [
     ['vol', 'Volume up top', 'Big top, clean and slim below.', /Volume up top/], ['fitwide', 'Fitted top, wide pants', 'A fitted top balances wide legs.', /Fitted top balances wide-leg/],
     ['crop', 'Cropped top', 'A short top keeps the legs looking long.', /Cropped top/], ['short', 'Short over long', 'A cropped layer over a longer top.', /Short over long/]]],
   ['Mixing', [['dressy', 'One dressy piece', 'A single dressy piece makes a casual fit interesting.', /One dressy piece/], ['sporty', 'One sporty piece', 'A single sporty piece keeps it relaxed.', /One sporty piece/],
+    ['highlow', 'Graphic tee, dressed up', 'A graphic tee with trousers: street on top, dressy below.', /Graphic tee dressed up/],
     ['smart', 'Smart streetwear', 'Tailoring kept casual with a tee, cap or jeans.', /Smart streetwear/], ['polish', 'Same polish', 'Dressy pieces that match each other.', /same polish|over a dressy top/]]],
   ['Pants & denim', [['pair', 'Pants pairings', 'Tops in the colors your notes pair with those pants.', /a go-to pairing/], ['jeans', 'Jeans and the top', 'Dark jeans with a light top, light jeans with a dark one.', /Dark jeans, light top|Light jeans, dark top|Mid wash jeans/],
     ['denim', 'Double denim', 'Washes far apart, or an exact match.', /Denim washes far apart|Same denim head to toe/]]],
@@ -4054,6 +4106,11 @@ document.addEventListener('submit', async e => {
     if (old) { sheet.onclose = null; sheet.close(); toast('Saved'); } render(); if (!old) document.querySelector('#wishform input')?.focus();
   } else if (e.target.id === 'renform') {
     const c = collById(e.target.dataset.id), name = f.name.value.trim(); if (!name) return; c.name = name; await put('colls', c); openCapsules();
+  } else if (e.target.id === 'favgroup') {
+    const name = f.name.value.trim(); if (name) await groupTap(favGroups().find(g => g.toLowerCase() === name.toLowerCase()) ?? name, true);
+  } else if (e.target.id === 'favgren') {
+    const name = f.name.value.trim(), g = S.favG?.slice(2); if (!name || !g) return; const ks = S.saved.filter(r => inGroup(r, g)).map(r => r.key);
+    await setGroup(ks, g, false); await setGroup(ks, name, true); S.favG = 'g:' + name; sheet.close();
   } else if (e.target.id === 'newcoll') {
     const name = f.name.value.trim(); if (!name) return;
     const c = { id: uid(), name, ids: [], at: Date.now() };
@@ -4168,7 +4225,7 @@ document.addEventListener('click', async e => {
   if (ds.go) { if (ds.tabto) S.tab = ds.tabto; if (ds.inspotab) S.inspoTab = ds.inspotab; const go = () => { S.view = ds.go; if (ds.go === 'build') S.build ??= []; if (ds.listtab) S.listTab = ds.listtab; render(); scrollTo(0, 0); };
     if (sheet.open) { sheet.onclose = null; sheet.close(); } // a tap on the menu while a sheet is open: close it without a second render racing this one
     go(); } // no fade-in: on iPhone it left the top of the new screen blank until you scrolled
-  else if (ds.sub) { const [k, v] = ds.sub.split(':'); S[k] = v; render(); }
+  else if (ds.sub) { const [k, v] = ds.sub.split(':'); S[k] = v; if (k === 'tab') S.favG = S.favSel = null; render(); }
   else if (ds.action === 'drillclear') { const was = drillSnap(); S.drill = Array(9).fill(null); S.drillLock = []; S.drillOver = {}; S.drillUnder = null; drillSave(); render(); if (was.ids.some(Boolean)) drillUndo(was, 'Cleared all 9'); }
   // Fill the rest keeps everything already in a spot (and spots left empty on purpose); New (nothing empty) keeps only the locked spots
   else if (ds.action === 'drillnew') { const was = drillSnap(), fill = S.drill.some(id => id == null), keep = [...Array(9).keys()].filter(i => S.drill[i] === '' || S.drill[i] && (fill || S.drillLock?.includes(i)));
@@ -4423,7 +4480,7 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
       render(); const n = S.items.find(dupOf); if (n) openSheet(n.id); else sheet.close(); return keep ? undoToast(`Merged into your other "${keep.name}"`, [u]) : toast('Deleted the duplicate'); }
     if (k === 'turn') { for (let i = 0; i < +v; i++) await rotate(it); delete it.turnHint; } else { it[k] = k === 'fit' ? +v : v; if (k === 'color') { delete it.cname; tidyColor2(it); } } await put('items', it); S.ideas = null; S.cs = {}; if (k === 'color') S.deck = null; toast('Fixed'); const n = S.items.find(issueOf); if (n) openSheet(n.id); else { sheet.close(); } }
   else if (ds.tagok) { const it = byId(ds.tagok); it.tagOk = true; it.dupOk = true; delete it.turnHint; await put('items', it); const n = S.items.find(issueOf); if (n) openSheet(n.id); else openSheet(it.id); }
-  else if ('favs' in ds) { if (sheet.open) { sheet.onclose = null; sheet.close(); } S.view = 'outfits'; S.tab = 'saved'; render(); scrollTo(0, 0); }
+  else if ('favs' in ds) { if (sheet.open) { sheet.onclose = null; sheet.close(); } S.view = 'outfits'; S.tab = 'saved'; S.favG = ds.favs || null; S.favSel = null; render(); scrollTo(0, 0); }
   else if (ds.accadd) { S.accTry = null; S.accPick = S.accPick === ds.accadd ? null : ds.accadd; redraw(byId(ds.accadd), 'acc'); if (S.accPick) suggestAcc(byId(ds.accadd)); }
   else if (ds.accset) { const [id, h, n] = ds.accset.split('|'); sheet.querySelector('.dropmark')?.remove(); await addAccent(byId(id), h, n); }
   else if (ds.acctry || ds.maintry) { const key = ds.maintry ? 'main' : 'acc', [id, h, n, shade] = (ds.maintry ?? ds.acctry).split('|'), was = S[`${key}Try`]; S[`${key}Try`] = shade && was ? { ...was, hex: h, name: n } : { id, hex: h, name: n, base: h, baseName: n }; redraw(byId(id), key); }
@@ -4452,6 +4509,20 @@ ${ps.map(i => `${i.id} · ${i.name} · ${(i.kind || i.cat).toLowerCase()} · ${c
   else if ('mood' in ds) { S.profile = { k: 'me', ...S.profile, mood: { day: dayKey(), m: ds.mood || null } }; putQuiet('profile', S.profile); render(); if (sheet.querySelector('.filters')) openFilters(); }
   else if ('occ' in ds) { S.occ = ds.occ || null; S.profile = { k: 'me', ...S.profile, dayOcc: { day: dayKey(), occ: ds.occ } }; putQuiet('profile', S.profile); S.ideas = null; render(); if (sheet.querySelector('.filters')) openFilters(); }
   else if (ds.action === 'tagcheck') openTagCheck();
+  else if ('favg' in ds) { S.favG = ds.favg || null; S.favF = null; S.favQ = ''; S.favSel = null; render(); scrollTo(0, 0); }
+  else if (ds.action === 'favsel') { S.favG ??= S.favSel ? null : 'all'; S.favSel = S.favSel ? null : new Set(); render(); }
+  else if (ds.favpick) { S.favSel.has(ds.favpick) ? S.favSel.delete(ds.favpick) : S.favSel.add(ds.favpick); render(); }
+  else if (ds.action === 'favselall') { const ks = favList().map(o => o.key); S.favSel = ks.every(k => S.favSel.has(k)) ? new Set() : new Set(ks); render(); }
+  else if (ds.action === 'favview') { S.favView = localStorage.favView = (S.favView ?? 'grid') === 'grid' ? 'big' : 'grid'; render(); }
+  else if (ds.action === 'favgadd') openGroups([...S.favSel]);
+  else if (ds.favgroup) openGroups([ds.favgroup]);
+  else if (ds.grouptog) await groupTap(ds.grouptog);
+  else if (ds.action === 'favgout') { const g = S.favG.slice(2), ks = [...S.favSel]; await setGroup(ks, g, false); S.favSel = new Set(); render(); toast(`${ks.length} taken out of ${g}`, { label: 'Undo', fn: async () => { await setGroup(ks, g, true); render(); } }); }
+  else if (ds.action === 'favgren') { const g = S.favG.slice(2); showSheet(`<form class="newcoll" id="favgren"><div class="pickhead"><div><div class="eyebrow">Rename</div><h2>${esc(g)}</h2></div>${closeBtn}</div><input name="name" value="${esc(g)}" aria-label="Group name" maxlength="40" required autocomplete="off"><button class="btn wide">Save</button></form>`); }
+  else if (ds.action === 'favgdel') { // the looks stay in favorites, only the group goes
+    if (!t.classList.contains('armed')) { t.classList.add('armed'); t.textContent = 'Delete? Looks stay'; return; }
+    const g = S.favG.slice(2), ks = S.saved.filter(r => inGroup(r, g)).map(r => r.key); await setGroup(ks, g, false); S.favG = null; render(); scrollTo(0, 0);
+    toast(`${g} deleted. Its looks are still in favorites`, { label: 'Undo', fn: async () => { await setGroup(ks, g, true); render(); } }); }
   else if ('favf' in ds) { S.favF = S.favF === ds.favf ? null : ds.favf || null; render(); }
   else if (ds.action === 'surprise') { const ks = Object.keys(MOODS).filter(k => k !== moodNow()), m = ks[Math.floor(Math.random() * ks.length)]; S.profile = { k: 'me', ...S.profile, mood: { day: dayKey(), m } }; putQuiet('profile', S.profile); toast(`Mood: ${MOODS[m]}`); render(); }
   else if (ds.action === 'nopes') openNopes();
@@ -4718,8 +4789,7 @@ ${list.map(i => `${i.id} · now called "${i.name}" · ${i.kind || i.cat} · ${co
     const cs = [...new Set(r.ids.map(byId).filter(p => p && p.cat !== 'Accessories').map(p => colorName(p.color)))].slice(0, 3).join(', ');
     await put('outfits', r); syncTaste(); sheet.close(); render(); toast(why === 'colors' ? `Noted: ${cs} together rank higher in your picks` : why === 'fit' ? 'Noted: looks with this shape rank higher in your picks' : `Noted: your ${esc(byId(r.whyPiece)?.name?.toLowerCase() ?? 'piece')} gets suggested more`); }
   else if (ds.save) {
-    const i = S.saved.findIndex(s => s.key === ds.save);
-    if (i >= 0) { await del('outfits', ds.save); S.saved.splice(i, 1); }
+    if (isFav(ds.save)) await dropFav(ds.save);
     else {
       const o = outfitByKey(ds.save); if (!o) return;
       const mode = o.mode ?? (MODES[S.mode] && S.view !== 'build' ? S.mode : bestMode(o.items)?.mode) ?? 'custom';
