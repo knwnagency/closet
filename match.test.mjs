@@ -1312,3 +1312,33 @@ console.log('edges ok');
   assert.deepEqual(g.favGroups(), ['Work']); await g.setGroup(['a', 'b'], 'work', true); assert.deepEqual(puts, ['a'], 'already in it: not saved again'); assert.equal(g.favGroups().length, 1);
   await g.setGroup(['a', 'b', 'c'], 'WORK', false); assert.deepEqual(g.favGroups(), []); assert.ok(!('groups' in S.saved[0]));
   console.log('groups and high-low v6.59 ok'); }
+// v6.60: the 75-point QA pass, engine side
+{ const m = await import('./match.js'); let n = 0; const P = (cat, kind, color, x = {}) => ({ id: 'q' + n++, name: x.name ?? kind, cat, kind, color, fit: 1, vibe: 'casual', ...x });
+  const hue = ['#f4f4f2', '#1b1b1b', '#6b5442', '#3b4a38', '#8a8a86', '#d9c9a8', '#26324a'], bag = [];
+  hue.forEach((c, i) => bag.push(P('Tops', 't-shirt', c), P('Tops', 'polo shirt', c), P('Bottoms', 'jeans', hue[(i + 3) % 7]), P('Bottoms', 'shorts', hue[(i + 2) % 7]), P('Bottoms', 'sweatpants', hue[(i + 4) % 7]), P('Bottoms', 'chinos', hue[(i + 1) % 7]),
+    P('Shoes', 'boots', c), P('Shoes', 'sneakers', c), P('Shoes', 'loafers', c), P('Shoes', 'golf shoes', c), P('Layers', 'jacket', c), P('Layers', 'hoodie', c)));
+  const deck = o => m.today(bag, { n: 12, rand: m.seeded(3), ...o }), all = (d, cat, re) => d.every(o => o.items.filter(p => p.cat === cat).every(p => re.test(p.kind)));
+  m.setTaste({ rules: true });
+  // dress codes: gym clothes at the gym, polos and golf shoes on the course
+  const gym = deck({ t: 20, occasion: 'gym' }), golf = deck({ t: 20, occasion: 'golf' }); assert.ok(gym.length && golf.length);
+  assert.ok(all(gym, 'Bottoms', /sweat|short/) && all(gym, 'Shoes', /sneaker/), 'gym'); assert.ok(all(golf, 'Tops', /polo/) && all(golf, 'Shoes', /golf/) && all(golf, 'Bottoms', /chino|short/), 'golf');
+  // real heat: shorts come up, boots and jackets don't take over
+  const hot = deck({ t: 32 }), has = (d, re) => d.filter(o => o.items.some(p => re.test(p.kind))).length; assert.ok(has(hot, /shorts/) >= hot.length / 3, 'shorts in the heat'); assert.equal(has(hot, /jacket|hoodie/), 0);
+  // one style only, still dressed for the cold
+  const cold = deck({ t: -3, style: 'classic' }); assert.ok(cold.length && cold.every(o => m.scoreOutfit(o.items, 'classic') != null && o.items.some(p => p.cat === 'Layers')), 'classic in the cold');
+  // a layer, pants or shoes on 2 cards at most when you own plenty
+  const uses = {}; for (const o of deck({ t: 10 })) for (const p of o.items) if (p.cat !== 'Accessories') uses[p.id] = (uses[p.id] ?? 0) + 1; assert.ok(Object.values(uses).filter(x => x > 2).length <= 1, 'nothing repeats all over the deck');
+  // packing dresses for the weather there
+  const trip = m.packTrip(bag, 4, { rand: m.seeded(2), t: 3 }); assert.ok(trip.fits.every(o => (o.items ?? o).some(p => p.cat === 'Layers')), 'layers on a cold trip');
+  // the job of a piece, colors, and words inside words
+  assert.ok(!m.rainy(P('Shoes', 'trainers', '#fff'))); assert.ok(m.rainy(P('Layers', 'rain jacket', '#1b1b1b'))); assert.equal(m.colorName('#4b5320'), 'olive'); assert.equal(m.colorName('#8b4513'), 'brown');
+  // "you own no shorts yet" while they're in storage
+  const put = P('Bottoms', 'shorts', '#1b1b1b', { stored: true }), r = m.buyValue([...bag.filter(p => p.kind !== 'shorts'), put], m.basicPiece('shorts', 'black')); assert.equal(r.newKind, false); assert.equal(r.twins.length, 1);
+  // Suggested tested in parts ranks exactly like all at once
+  const small = bag.slice(0, 24), c = m.basicCands(small), whole = m.nextBasics(small).map(x => [x.ghost.id, x.score, x.why]), parts = [0, 1, 2].flatMap(k => c.filter((_, i) => i % 3 === k).map(x => m.buyValue(small, x)));
+  assert.deepEqual(m.rankBuys(parts).map(x => [x.ghost.id, x.score]).sort(), whole.map(x => x.slice(0, 2)).sort());
+  // the fitting room shows the same number Build does
+  for (const o of m.tryPiece(bag, P('Tops', 'sweater', '#6b2f3a')).examples) assert.equal(o.score, m.bestMode(o.items).score);
+  // taste: softened rules are worked out with the new taste already in
+  let seen = null; const pal = [bag[0], bag[2], bag[7]]; m.setTaste({ rules: true, trusted: [pal.map(p => p.id)], soft: () => { seen = m.bestMode(pal)?.score; return []; } }); assert.equal(seen, m.bestMode(pal)?.score); m.setTaste({});
+  console.log('qa pass v6.60 ok'); }

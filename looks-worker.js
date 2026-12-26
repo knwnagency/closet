@@ -1,7 +1,7 @@
 // Slow outfit checks off the main thread, so taps never freeze (on the phone: Rules took 7s, Never picked 25s).
 // Gets the closet without photos plus your taste; sends back piece ids. The page also imports `jobs` to run them itself
 // when a browser can't start a module worker.
-import { setTaste, today, madeWith, lookPool, lookRules, compareBuys, nextBasics, stackSig, looksFor, askAbout, openUp } from './match.js';
+import { setTaste, today, madeWith, lookPool, lookRules, compareBuys, nextBasics, basicCands, buyValue, rankBuys, stackSig, looksFor, askAbout, openUp } from './match.js';
 const flatBuy = r => ({ ...r, twins: r.twins.map(p => p.id), kin: r.kin.map(p => p.id), examples: r.examples.map(o => ({ score: o.score, ids: o.items.map(p => p.ghost ? null : p.id) })) }); // ids only across the worker line
 
 export const jobs = {
@@ -39,6 +39,9 @@ export const jobs = {
   buy: d => ({ list: compareBuys(d.items, d.cands, d.opts).map(flatBuy) }),
   // Wishlist › Suggested: every basic you don't own yet, ranked (a few seconds on a phone)
   basics: d => ({ list: nextBasics(d.items, d.opts).map(flatBuy) }),
+  // v6.60: the same list in parts, so 2 workers can share it; basicsRank puts the parts in order
+  basicsPart: d => ({ rows: basicCands(d.items, d.opts).filter((c, i) => i % d.of === d.part).map(c => buyValue(d.items, c, d.opts)) }),
+  basicsRank: d => ({ list: rankBuys(d.rows).map(flatBuy) }),
 };
 
 if (typeof WorkerGlobalScope !== 'undefined') onmessage = ({ data }) => { setTaste(data.taste); postMessage({ id: data.id, ...jobs[data.job](data) }); };

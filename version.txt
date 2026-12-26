@@ -1,2 +1,2 @@
-2026.12.26 · v6.59
-Favorites now open on groups: make your own, pick several looks at once, small grid or big cards. Graphic tees with trousers show up on Today, and Jordans or Dunks are fine under trousers.
+2026.12.26 · v6.60
+A big cleanup: 75 fixes. Gym and golf looks follow the dress code, hot days bring out shorts, cold trips pack jackets, Start over can be undone, search keeps every letter, backups and syncing are safer, and Suggested opens much faster.
