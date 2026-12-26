@@ -1,2 +1,2 @@
-2026.12.25 · v6.55
-Accessories no longer lower the match: chains and belts never count as busy. Navy, blue and denim now count as one family when you mix patterns, and the shoe list says the real reason a pair doesn't pass.
+2026.12.25 · v6.56
+Overalls are a real type now. They never get a belt, and they go best with a tee, thermal or henley under the bib and a jacket or overshirt on top.

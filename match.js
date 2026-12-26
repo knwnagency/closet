@@ -40,7 +40,7 @@ const KIND_MATS = [[/jean|denim|jort|chambray/i, ['denim']], [/leather jacket|mo
   [/sweater|cardigan|knit|turtle ?neck|mock ?neck|sweater vest/i, ['knit', 'wool', 'cotton']], [/flannel|overshirt|shacket/i, ['cotton', 'wool', 'corduroy', 'denim']],
   [/jersey/i, ['nylon', 'knit', 'cotton']], [/polo/i, ['cotton', 'nylon', 'knit']], [/t-?shirt|\btees?\b|long ?sleeve|henley|thermal|tank|waffle/i, ['cotton', 'linen']],
   [/button|oxford|dress shirt|short sleeve shirt|camp|shirt/i, ['cotton', 'linen', 'corduroy', 'denim', 'silk']], [/cargo|utility|parachute/i, ['cotton', 'nylon']],
-  [/trouser|chino|slack|dress pant|pleat|pants/i, ['cotton', 'wool', 'linen', 'corduroy', 'nylon']], [/short/i, ['cotton', 'nylon', 'linen', 'fleece']],
+  [/overall|dungaree/i, ['denim', 'cotton', 'corduroy']], [/trouser|chino|slack|dress pant|pleat|pants/i, ['cotton', 'wool', 'linen', 'corduroy', 'nylon']], [/short/i, ['cotton', 'nylon', 'linen', 'fleece']],
   [/work jacket|chore|trucker|carhartt|detroit/i, ['cotton', 'denim', 'corduroy', 'nylon']], [/blazer|suit|coat|trench/i, ['wool', 'cotton', 'linen', 'corduroy']],
   [/bomber|jacket|vest/i, ['nylon', 'cotton', 'leather', 'suede', 'wool', 'corduroy', 'denim', 'fleece']],
   [/boot|timb|loafer|derby|oxford shoe|chelsea|dress shoe/i, ['leather', 'suede']], [/running|runner|trainer/i, ['nylon', 'knit', 'suede', 'leather']],
@@ -338,6 +338,8 @@ export function combo(ps) {
   }
   return best;
 }
+// v6.56: overalls are bottoms with a bib and straps: no belt, a thin top under them, a jacket or overshirt over them
+export const isOveralls = p => p.cat === 'Bottoms' && /\boveralls?\b|dungaree/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
 export const isDenim = p => /jean|denim|jort/i.test(`${p.kind ?? ''} ${p.name ?? ''}`);
 const WASH = ({ s, l }) => l > 0.85 ? 0 : l > 0.6 ? 1 : l > 0.4 ? 2 : l > 0.22 ? 3 : s < 0.15 ? 5 : 4; // white, light, mid, dark, raw, black
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -345,7 +347,7 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 // Flannels, work shirts and knits are everyday (v5.73): a flannel button-up scored like a blazer and pushed Work looks too dressy.
 // A plain button-up or polo stays dressy. Checked in order: the casual shirts first.
 // v6.13: work pants (Dickies 874, carpenters) are everyday too. Typed as chinos they scored dressy, and a hoodie over them read as "two dress codes".
-const DRESS = [[/flannel|plaid|denim shirt|chambray|overshirt|shacket|camp shirt|work shirt|western|hawaiian|bowling|sweater|knit|cardigan|dickies|\b874\b|work ?pants?|carpenter|double ?knee|painter/i, 1],
+const DRESS = [[/flannel|plaid|denim shirt|chambray|overshirt|shacket|camp shirt|work shirt|western|hawaiian|bowling|sweater|knit|cardigan|dickies|\b874\b|work ?pants?|carpenter|double ?knee|painter|\boveralls?\b|dungaree/i, 1],
   [/blazer|suit|dress shirt|oxford|derby|loafer|slacks|trouser|pleated|chelsea|trench|overcoat|button|polo|chino|turtleneck|\bcoat\b/i, 2],
   [/hoodie|sweat|jogger|track|tank|jersey|basketball|gym|slide|slipper|sandal|flip|foam|runner|athletic|compression/i, 0]];
 export const dress = p => p.dress ?? DRESS.find(([re]) => re.test(`${p.kind ?? ''} ${p.name ?? ''}`))?.[1] ?? ({ formal: 2, athletic: 0 }[[].concat(p.vibe ?? [])[0]] ?? 1);
@@ -437,7 +439,8 @@ export function style(ps) {
   // belts: blend in, or repeat a color from the fit (shoes, bag, cap)
   const belt = ps.find(p => p.cat === 'Accessories' && /belt/i.test(`${p.kind} ${p.name}`));
   const bs = TASTE.rules && belt && shoes && [belt, shoes].map(leatherTone);
-  if (bs && bs[0] && bs[1]) out.push(bs[0] === bs[1] ? [0.4, `${cap(bs[0])} belt with ${bs[1]} shoes`] : [-0.5, `A ${bs[1]} belt would match the shoes`]);
+  if (belt && b && isOveralls(b)) { if (isBelt(belt)) out.push([-0.6, 'Overalls have straps, skip the belt']); }
+  else if (bs && bs[0] && bs[1]) out.push(bs[0] === bs[1] ? [0.4, `${cap(bs[0])} belt with ${bs[1]} shoes`] : [-0.5, `A ${bs[1]} belt would match the shoes`]);
   else if (belt) { const n = colorName(belt.color), rep = ps.find(p => p !== belt && p.cat !== 'Bottoms' && colorName(p.color) === n); if (rep) out.push([0.3, `Belt repeats the ${n} in the ${rep.kind || rep.cat.toLowerCase()}`]); }
   // v6.40: a quarter zip over a polo or button-up, collar out
   if (layer && top && /quarter ?zip|half ?zip/i.test(`${layer.kind ?? ''} ${layer.name ?? ''}`) && /polo|button|oxford|collar/i.test(`${top.kind ?? ''} ${top.name ?? ''}`)) out.push([0.3, 'Quarter zip over a collar, collar out']);
@@ -524,8 +527,13 @@ function styleRules(ps, out) {
   else if (sh === 'structured') out.push([-0.5, 'A soft cap would be quieter']);
   else if (sh === 'soft' && isNeutral(hat.color)) out.push([0.3, 'Soft, low-key cap']);
   if (shoes && b && shoes.dress !== 2 && dress(b) === 2 && TROUSER.test(kn(b)) && GYM_SHOE.test(kn(shoes))) out.push([-1, 'Sporty sneakers under dress trousers, try loafers or boots']);
-  // your two uniforms
   const top = bySlot(ps).Tops, lay = ps.filter(p => p.cat === 'Layers');
+  if (b && isOveralls(b)) {
+    if (top && lay.some(p => /hoodie|sweater(?! vest)|sweatshirt|crewneck|(quarter|half)[ -]?zip|pullover/i.test(kn(p)))) out.push([-0.6, 'Bulky with a bib, try a jacket or overshirt']);
+    else if (lay.some(p => /jacket|overshirt|flannel|shacket|coat/i.test(kn(p)))) out.push([0.3, 'An open layer over the bib']);
+    if (top && !openShirt(top) && /\btees?\b|t-?shirt|thermal|henley|tank|long ?sleeve/i.test(kn(top))) out.push([0.4, 'A thin top under the bib']);
+  }
+  // your two uniforms
   if (top && b && shoes) {
     if (isDenim(b) && hexToHsl(b.color).l > 0.45 && ['white', 'cream'].includes(colorName(top.color)) && /tee|t-?shirt/i.test(kn(top)) && lay.some(p => denimJ(p) || /work|chore|duck|barn|detroit|carhartt/i.test(kn(p))) && /boot|derby|derbies/i.test(kn(shoes))) out.push([0.5, 'Your day uniform']);
     else if (TROUSER.test(kn(b)) && colorName(b.color) === 'black' && openShirt(top) && /loafer/i.test(kn(shoes))) out.push([0.5, 'Your night uniform']);
@@ -541,7 +549,7 @@ function finishWith(ps, acc, used, judge, skip = false, ok = () => true) {
   const add = [], put = list => { const p = list.filter(p => !(p.rate < 0) && ok([...ps, ...add, p])).sort((x, y) => (used.get(x.id) ?? 0) - (used.get(y.id) ?? 0))[0]; if (p) add.push(p); };
   const { Tops: top, Layers: lay } = bySlot(ps), b = ps.find(p => p.cat === 'Bottoms'), shoes = ps.find(p => p.cat === 'Shoes'), neck = p => /chain|necklace/i.test(kn(p)) && !waistChain(p) && !isBelt(p);
   if (!skip && top && !HIGH_NECK.test(kn(top)) && !(lay && /hoodie|turtle/i.test(kn(lay))) && !ps.some(p => neck(p) || /\btie\b/i.test(kn(p)))) put(acc.filter(p => p.cat === 'Accessories' && neck(p) && !/gold/i.test(`${metalOf(p) ?? ''} ${p.name}`)));
-  if (b && shoes && leatherTone(shoes) && !ps.some(isBelt) && !/sweat|jogger|track|short|legging/i.test(kn(b))) put(acc.filter(p => isBelt(p) && leatherTone(p) === leatherTone(shoes)));
+  if (b && shoes && leatherTone(shoes) && !ps.some(isBelt) && !isOveralls(b) && !/sweat|jogger|track|short|legging/i.test(kn(b))) put(acc.filter(p => isBelt(p) && leatherTone(p) === leatherTone(shoes)));
   for (const l of add.length > 1 ? [add, [add[0]], [add[1]]] : add.length ? [add] : []) { const r = judge([...ps, ...l]); if (r?.score != null) { for (const p of l) used.set(p.id, (used.get(p.id) ?? 0) + 1); return { ps: [...ps, ...l], r }; } }
   return null;
 }
@@ -803,7 +811,7 @@ export function generate(items, mode, { anchor, fixed = [], palette, inspo, n = 
       else if (!notBase(ps[0]) && rand() < layer2Odds) { const left = by.Layers.filter(p => p !== l1 && (mayStack(l1, p) || mayStack(p, l1))); if (left.length) ps.push(pick(left)); } } // v5.87: a cap and a bag on almost every card read samey. A cap often, a chain or bag about a third of the time, and a belt mostly
     // where the waist shows (a tank, a button-up, trousers or jeans), as in your favorite fits.
     const waist = /tank|button|oxford|chambray|denim shirt|polo/i.test(`${ps[0].kind ?? ''} ${ps[0].name ?? ''}`) || cropped(ps[0]) || /trouser|jean|chino|slacks/i.test(`${ps[1].kind ?? ''}`);
-    add('Hat', TASTE.rules ? 0.4 : 0.7); add('Accessory', TASTE.rules ? 0.15 : 0.4); add('Accessory', 0.05); add('Belt', TASTE.rules ? 0 : waist ? 0.22 : 0.03);
+    add('Hat', TASTE.rules ? 0.4 : 0.7); add('Accessory', TASTE.rules ? 0.15 : 0.4); add('Accessory', 0.05); if (forced.has('Belt') || !isOveralls(ps[1])) add('Belt', TASTE.rules ? 0 : waist ? 0.22 : 0.03);
     const key = ps.map(p => p.id).sort().join();
     if (seen.has(key)) continue;
     const r = scoreOutfit(ps, mode, opts);

@@ -42,11 +42,11 @@ setTimeout(() => { if (window.__appReady) return; const d = document.createEleme
 </script>
 <script type="module">
 import { dayKey, prevDay, streaks, badges, points, levelOf, LEVELS, unlocks, TASKS, knows, keepDeck, colorDeck, trainDays } from './progress.js';
-import { capShape, LAYER_ROLES, layerRoles, tuckTip, EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, stackOk, warmth, JEWEL, nudges as lookNudge, alike } from './match.js';
+import { isOveralls, capShape, LAYER_ROLES, layerRoles, tuckTip, EXTRA_SLOTS, lookPool, lookRules, comboBook, comboLooks, topLooks, hslToHex, complete as completeLook, rainy, bySlot, whyNot, CATS, PRINTABLE, MODES, FITS, HARMONIES, SLOTS, generate, harmony, nearHue, colorName, isNeutral, hexToHsl, tryPiece, rankSwaps, bestMode, fixTip, madeWith, possibilities, combo, FIT_ORDER, patternOf, today, setTaste, knownFit, level, dress, MATERIALS, OCCASIONS, explain, forWeather, slotOf, stacksOver, extractPalette, colorDist, flatLayout, isHat, closestOwned, packTrip, accentsOf, echoes, SWATCHES, isShade, isDenim, openShirt, PRINTS, BASICS, basicPiece, sameJob, tone, swatch, WASHES, CUTS, seeded, kindTokens, shapeOf, blockedBy, MOODS, moodOf, roleOf, materialsFor, matsForKind, oddMaterial, isMetal, metalOf, METALS, METAL_HEX, stackSig, stackOk, warmth, JEWEL, nudges as lookNudge, alike } from './match.js';
 import { cleanAlpha, floodOut, keyOut, orient, smoothEdges, pileBoxes, tightBox, padFor, backdropOf, keyBackdrop, softEdge, dropShadow, samePic, growOnBlack, clearBlack, fadeTop, pictureBand, pieceBox, edgeSharp } from './cutout.js';
 import { COMBOS, JEANS, TROUSERS, COLOR_SEASONS, STYLE_RULES } from './style.js';
 import { WADA, WADA_PALS, WADA_NUMS, wadaPage, wadaMatch, wadaNear, wadaSel, wadaCard, ownFor, matchWord, wbGains, mainColors, pieceColors, clothName, dE, CAMOS, PAL_PRESETS, ROLE_OF_CAT, PROPS, stapleFor, toLab } from './match.js';
-const VERSION = '2026.12.25 · v6.55'; // shown on Me, so you can tell the phone has the latest
+const VERSION = '2026.12.25 · v6.56'; // shown on Me, so you can tell the phone has the latest
 // jeans pick a wash: the plain "denim" swatch is the same color as mid wash, so it shows once (v5.79)
 // v6.48: in-between colors (stone flowers on beige pants). Saved as the real hex, so matching still reads them by their nearest name
 const INBETWEEN = { charcoal: '#3b3b3d', stone: '#b5ab98', khaki: '#c3b091', tan: '#a3865e' };
@@ -237,7 +237,7 @@ const shadeOf = (hex, base) => { const { h, s, l } = hexToHsl(hex);
     : base === 'grey' && l < 0.38 ? 'charcoal' : base === 'brown' && l < 0.2 ? 'espresso' : base === 'olive' && s < 0.3 && l < 0.35 ? 'olive drab' : null; };
 const toneName = it => { const t = tone(it), sh = shadeOf(it.color, t); return sh ? `${sh} (${t})` : t; };
 const wornText = it => stale(it) ? `not worn in ${Math.round((Date.now() - (it.lastWorn ?? it.createdAt)) / 864e5)} days` : '';
-const KIND_ALIAS = { 't-shirt': /^(?!.*long ?sleeve).*(\btees?\b|\bt-?shirt)/i, 'long sleeve tee': /long ?sleeve|\bl\/s\b/i, 'polo shirt': /\bpolo\b/i, 'tank top': /\btank\b/i, sweater: /sweater|sweatshirt|crewneck|knit/i, 'button-up shirt': /button|oxford|dress shirt/i, sweatpants: /sweat|jogger|track ?pant/i, 'cargo pants': /cargo/i, 'baseball cap': /\bcap\b|fitted|snapback/i, 'chain necklace': /chain|necklace|pendant/i, sneakers: /sneaker|dunk|jordan|yeezy|air force|trainer/i };
+const KIND_ALIAS = { 't-shirt': /^(?!.*long ?sleeve).*(\btees?\b|\bt-?shirt)/i, 'long sleeve tee': /long ?sleeve|\bl\/s\b/i, 'polo shirt': /\bpolo\b/i, 'tank top': /\btank\b/i, sweater: /sweater|sweatshirt|crewneck|knit/i, 'button-up shirt': /button|oxford|dress shirt/i, overalls: /\boveralls?\b|dungaree/i, sweatpants: /sweat|jogger|track ?pant/i, 'cargo pants': /cargo/i, 'baseball cap': /\bcap\b|fitted|snapback/i, 'chain necklace': /chain|necklace|pendant/i, sneakers: /sneaker|dunk|jordan|yeezy|air force|trainer/i };
 const guessKind = it => Object.keys(KINDS).filter(k => KINDS[k] === it.cat).find(k => (KIND_ALIAS[k] ?? new RegExp(`\\b${k.split(/[\s-]/).pop()}`, 'i')).test(it.name));
 // Tags that contradict each other (AI guesses): a "denim jacket" filed under Tops, Air Force 1s called sleek. "It's right" silences it.
 // A color word in the name the saved color disagrees with ("Black vest" saved grey, "cream tee" saved olive). Each word lists the
@@ -487,13 +487,13 @@ const loadClf = () => clf ??= loadTf().then(m => m.pipeline('zero-shot-image-cla
 const KINDS = {
   't-shirt': 'Tops', 'long sleeve tee': 'Tops', 'button-up shirt': 'Tops', 'polo shirt': 'Tops', 'sweater': 'Layers', 'crewneck sweatshirt': 'Layers', 'quarter zip': 'Layers', 'hoodie': 'Layers', 'tank top': 'Tops', 'jersey': 'Tops', 'thermal': 'Tops', 'henley': 'Tops', 'turtleneck': 'Tops', 'fleece pullover': 'Layers', 'sweater vest': 'Layers',
   'jacket': 'Layers', 'coat': 'Layers', 'blazer': 'Layers', 'flannel overshirt': 'Layers', 'overshirt': 'Layers', 'puffer jacket': 'Layers', 'denim jacket': 'Layers', 'leather jacket': 'Layers', 'bomber jacket': 'Layers', 'track jacket': 'Layers', 'zip-up hoodie': 'Layers', 'cardigan': 'Layers', 'vest': 'Layers',
-  'jeans': 'Bottoms', 'trousers': 'Bottoms', 'chinos': 'Bottoms', 'cargo pants': 'Bottoms', 'sweatpants': 'Bottoms', 'joggers': 'Bottoms', 'track pants': 'Bottoms', 'shorts': 'Bottoms', 'jorts': 'Bottoms', 'skirt': 'Bottoms',
+  'jeans': 'Bottoms', 'trousers': 'Bottoms', 'chinos': 'Bottoms', 'cargo pants': 'Bottoms', 'sweatpants': 'Bottoms', 'joggers': 'Bottoms', 'track pants': 'Bottoms', 'shorts': 'Bottoms', 'jorts': 'Bottoms', 'skirt': 'Bottoms', 'overalls': 'Bottoms',
   'sneakers': 'Shoes', 'running shoes': 'Shoes', 'boots': 'Shoes', 'loafers': 'Shoes', 'dress shoes': 'Shoes', 'clogs': 'Shoes', 'slides': 'Shoes', 'sandals': 'Shoes', 'slippers': 'Shoes',
   'baseball cap': 'Accessories', 'beanie': 'Accessories', 'bucket hat': 'Accessories', 'bag': 'Accessories', 'watch': 'Accessories', 'chain necklace': 'Accessories', 'wallet chain': 'Accessories', 'belt chain': 'Accessories', 'bracelet': 'Accessories', 'ring': 'Accessories', 'sunglasses': 'Accessories', 'belt': 'Accessories', 'scarf': 'Accessories',
 };
 Object.assign(KINDS, S.profile?.kinds ?? {}); // types you added yourself ("varsity jacket")
 const catGuess = (k, fallback) => /jacket|coat|vest|parka|puffer|blazer|cardigan|overshirt|shacket|windbreaker|anorak|fleece|gilet/.test(k) ? 'Layers'
-  : /pant|jean|\bshorts\b|skirt|cargo|trouser|jogger|legging|jort/.test(k) ? 'Bottoms' : /shoe|boot|sneaker|loafer|slide|sandal|clog|mule|trainer|runner/.test(k) ? 'Shoes'
+  : /pant|jean|\bshorts\b|skirt|cargo|trouser|jogger|legging|jort|overall|dungaree/.test(k) ? 'Bottoms' : /shoe|boot|sneaker|loafer|slide|sandal|clog|mule|trainer|runner/.test(k) ? 'Shoes'
   : /hat|cap|beanie|bag|chain|necklace|ring|watch|belt|glasses|scarf|bracelet|earring|sock|glove/.test(k) ? 'Accessories' : /hoodie|sweater|crewneck|sweatshirt|zip|knit|cardigan/.test(k) ? 'Layers' : /shirt|tee|top|polo|jersey|tank/.test(k) ? 'Tops' : fallback;
 // Once: hoodies, sweaters, crewnecks and quarter zips you filed under Tops move to Layers (v5.20).
 if (!S.profile?.midLayers) { let n = 0; for (const it of S.items.filter(i => i.cat === 'Tops' && KINDS[i.kind] === 'Layers' && !/\btees?\b|\bt-?shirt|\bpolo\b|jersey|\btank\b|button|long ?sleeve/i.test(i.name ?? ''))) { it.cat = 'Layers'; put('items', it); n++; }
@@ -560,7 +560,7 @@ async function tag(dataUrl) {
 // Vibes the AI gets wrong that the type settles: loafers aren't sporty, a hoodie isn't dressy. A big graphic on a knit is usually
 // the heathered yarn, so that gets asked about.
 const NOT_SPORTY = /loafer|dress shoe|boot|blazer|coat|button|trouser|chino|sweater|quarter zip|flannel|leather|overshirt|polo|skirt/i;
-const NOT_DRESSY = /t-shirt|hoodie|sweatpants|sweatshirt|jogger|sneaker|running|jersey|tank|shorts|cargo|jort|slide|sandal|slipper|cap|beanie|bucket|track/i;
+const NOT_DRESSY = /t-shirt|hoodie|sweatpants|sweatshirt|jogger|sneaker|running|jersey|tank|shorts|cargo|jort|overall|slide|sandal|slipper|cap|beanie|bucket|track/i;
 function sane(t) {
   let v = [].concat(t.vibe ?? []);
   if (NOT_SPORTY.test(t.kind)) v = v.filter(x => x !== 'athletic');
@@ -1811,7 +1811,7 @@ function buildView() {
       ${o.length ? `<div class="ministage" inert>${stage(o, items)}</div>` : ''}
       ${ok ? (n => `<button class="btn sm wide roll" data-action="shufflebuild">${ic('shuffle')} Roll a new look${n ? ` · keeps ${n} locked` : ' · lock what you want to keep'}</button>`)(o.filter(p => S.locks.has(slotOf(p))).length) : ''}
       ${ok ? `<div class="tools halves">${Object.entries(HALVES).map(([k, sls]) => `<button class="tag ${sls.every(x => S.locks.has(x)) ? '' : 'o'}" data-lockhalf="${k}" aria-pressed="${sls.every(x => S.locks.has(x))}">${ic(sls.every(x => S.locks.has(x)) ? 'lock' : 'unlock')} ${k === 'top' ? 'keep the top half' : 'keep pants + shoes'}</button>`).join('')}</div>` : ''}
-      <div class="addopt">${(xt => ['Layers', 'Over', 'Hat', 'Accessory', 'Belt', ...EXTRA_SLOTS].filter(sl => (sl === 'Layers' && xt && !o.some(p => p.cat === 'Layers') || !o.some(inS(sl))) && (!PREV_ACC[sl] || o.some(inS(PREV_ACC[sl]))) && items.some(canS(sl))).map(sl => `<button class="tag o" data-swap="${sl === 'Layers' && xt ? 'Outer' : sl}">+ ${sl === 'Over' ? 'tee on top' : SLOT_LABEL[sl].toLowerCase()}</button>`).join(''))(extraTop())}</div>
+      <div class="addopt">${(xt => ['Layers', 'Over', 'Hat', 'Accessory', 'Belt', ...EXTRA_SLOTS].filter(sl => (sl === 'Layers' && xt && !o.some(p => p.cat === 'Layers') || !o.some(inS(sl))) && (!PREV_ACC[sl] || o.some(inS(PREV_ACC[sl]))) && items.some(canS(sl)) && !(sl === 'Belt' && o.some(isOveralls))).map(sl => `<button class="tag o" data-swap="${sl === 'Layers' && xt ? 'Outer' : sl}">+ ${sl === 'Over' ? 'tee on top' : SLOT_LABEL[sl].toLowerCase()}</button>`).join(''))(extraTop())}</div>
       ${ok ? quickPicks(o) : ''}
       ${ok ? (v.score == null ? (w => `<p class="verdict bad">Doesn't work · ${esc(w.note)}</p>${w.piece ? `<div class="tools whyfix"><button class="tag" ${w.fix === 'tag' ? `data-open="${w.piece.id}"` : `data-swap="${slotOf(w.piece)}"`}>${w.fix === 'tag' ? `Check its tags` : `Swap the ${esc(SLOT_LABEL[slotOf(w.piece)].toLowerCase())}`}</button></div>` : (b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, 0))}`)(whyNot(o))
         : `<p class="verdict">Works as ${MODES[v.mode].label} · ${esc(v.note)}</p>${(b => b ? `<div class="tools whyfix boosts">${b}</div>` : '')(boostTip(o, pct))}`) : ''}
@@ -1843,6 +1843,7 @@ function shuffleBuild() {
   for (const s of [...order, 'Hat', 'Belt', ...ACC_SLOTS]) {
     if (S.locks.has(s) || !S.build.some(inS(s))) continue; // only refill slots you're wearing
     const cur = next.find(inS(s)), rest = next.filter(p => !inS(s)(p));
+    if (s === 'Belt' && rest.some(isOveralls)) { next = rest; continue; }
     const good = swapsFor(s, rest).filter(r => r.score != null && !rest.includes(r.item)).slice(0, 5), fresh = good.filter(r => r.item.id !== cur.id);
     const opts = fresh.length ? fresh : good; // something different whenever anything else fits
     next = [...rest, opts.length ? opts[Math.floor(Math.random() * opts.length)].item : cur];

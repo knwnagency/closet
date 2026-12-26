@@ -111,6 +111,7 @@ export const STYLE_RULES = [
   ['Tops', 'Plain tees first. Graphic tees when you pick Streetwear, Club or Game day.'],
   ['Color', 'Two or three earth tones, one accent at most. Black up top gets some cream, camel or brown.'],
   ['Belts', 'Black belt with black shoes, brown with brown.'],
+  ['Overalls', 'No belt. A tee, thermal or henley under the bib, a jacket or overshirt on top.'],
   ['Tucking', 'Shirts go into trousers. Tees stay out over jeans.'],
   ['Layers', 'Up to three on top. A denim layer can go under a flannel or a chore coat.'],
   ['Patterns', 'Two at most: a shared color, one grid with one organic print, something plain between them.'],

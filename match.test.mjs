@@ -1242,3 +1242,15 @@ console.log('edges ok');
   const pair = (x, y) => m.printPair([mk('a', 'Tops', 'button-up shirt', '#f2f2f0', { name: 'Check shirt', pattern: 'allover', accents: [x] }), mk('p', 'Bottoms', 'trousers', y, { name: 'Pinstripe trousers', pattern: 'allover' })]);
   assert.ok(pair('#2f5fb5', '#1e2a45'), 'a blue check ties to navy pinstripes'); assert.ok(!pair('#c0392b', '#1e2a45'), 'a red check does not');
   console.log('accessories v6.55 ok'); }
+
+// v6.56: overalls never get a belt, and want a thin top under the bib with an open layer over it
+{ const m = await import('./match.js'), mk = (id, cat, kind, color, x = {}) => ({ id, name: kind, cat, kind, color, fit: 1, vibe: 'casual', ...x });
+  const ov = mk('o', 'Bottoms', 'overalls', '#b2874e'), jeans = mk('j', 'Bottoms', 'jeans', '#314b71'), tee = mk('t', 'Tops', 't-shirt', '#f2f2f0'), hood = mk('h', 'Layers', 'hoodie', '#7d7b78'), jack = mk('k', 'Layers', 'jacket', '#5c5b48'), boots = mk('s', 'Shoes', 'boots', '#5b3e2a'), belt = mk('b', 'Accessories', 'belt', '#5b3e2a');
+  assert.ok(m.isOveralls(ov) && m.isOveralls({ ...jeans, name: 'Denim dungarees' }) && !m.isOveralls(jeans) && !m.isOveralls({ ...tee, name: 'Overall logo tee' }));
+  m.setTaste({ rules: true }); const notes = ps => m.style(ps).map(r => r[1]).join('|');
+  assert.match(notes([tee, ov, boots, belt]), /skip the belt/); assert.doesNotMatch(notes([tee, jeans, boots, belt]), /skip the belt/);
+  assert.match(notes([tee, jack, ov, boots]), /thin top under the bib/); assert.match(notes([tee, hood, ov, boots]), /Bulky with a bib/);
+  let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, all = [ov, jeans, tee, { ...tee, id: 't2', color: '#1e2a45' }, hood, jack, boots, { ...boots, id: 's2', color: '#1b1a19' }, belt, { ...belt, id: 'b2', color: '#1b1a19' }];
+  for (const rules of [true, false]) { m.setTaste({ rules }); const looks = Array.from({ length: 6 }, () => m.today(all, { n: 8, rand })).flat().map(o => o.items);
+    assert.ok(looks.some(ps => ps.includes(ov)), 'overalls get suggested'); assert.ok(!looks.some(ps => ps.includes(ov) && ps.some(m.isBelt)), 'never with a belt'); }
+  m.setTaste({}); console.log('overalls v6.56 ok'); }
