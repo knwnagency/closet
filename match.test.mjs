@@ -708,6 +708,7 @@ console.log('edges ok');
   'Chambray shirt, raw wide jeans, brown belt, brown boots, blue cap': [P('Tops', 'button-up shirt', '#9db3c9', { name: 'Chambray shirt' }), P('Bottoms', 'jeans', '#1e2433', { name: 'Raw denim wide jeans', fit: 2 }), P('Shoes', 'boots', '#7a5236'), P('Accessories', 'belt', '#7a5236'), P('Accessories', 'baseball cap', '#2f5fb5')],
   'Orange long sleeve, tan carpenter pants, wheat Timbs': [P('Tops', 'long sleeve tee', '#f28a2a', { name: 'Orange Harley long sleeve', pattern: 'graphic', accents: ['#1b1a19'] }), P('Bottoms', 'pants', '#b07a3e', { name: 'Tan carpenter pants', fit: 2 }), P('Shoes', 'boots', '#c08a3e', { name: 'Wheat Timberland boots' }), P('Accessories', 'chain necklace', '#c9a54a')],
   'Navy wool zip jacket, blue striped oxford, cream wide pants, brown loafers, suede bag': [P('Layers', 'jacket', '#1e2233', { name: 'Navy wool zip jacket', material: 'wool', fit: 2 }), P('Tops', 'button-up shirt', '#a9c3e0', { name: 'Blue striped oxford', pattern: 'allover' }), P('Bottoms', 'pants', '#dcd6ca', { name: 'Cream wide pants', fit: 2 }), P('Shoes', 'loafers', '#5b3424'), P('Accessories', 'crossbody bag', '#5b3a2a', { name: 'Brown suede bag', material: 'suede' })],
+  'Graphic tee, dark flannel, black jacket, camo cargos, red sneakers': [P('Layers', 'jacket', '#1b1a19'), P('Layers', 'flannel overshirt', '#2f2d32', { pattern: 'allover' }), P('Tops', 't-shirt', '#2f2f2f', { name: 'Graphic tee', pattern: 'graphic' }), P('Bottoms', 'cargo pants', '#6d5438', { name: 'Camo cargo pants', pattern: 'allover' }), P('Shoes', 'sneakers', '#b11317')]
 };
   for (const [name, ps] of Object.entries(FAVS2)) assert.ok(m.bestMode(ps)?.score != null, `favorite fit rejected: ${name} (${m.whyNot(ps)?.note})`);
   for (const k of ['Carhartt over denim jacket, white tee, olive cargos, tassel loafers, tan cap', 'Olive flight jacket over denim jacket, white tee, light jeans, brown belt, red cap'])
@@ -715,7 +716,7 @@ console.log('edges ok');
   assert.ok(!m.proportion(FAVS2['Olive Detroit jacket, white tee, ecru wide jeans, brown boots, blue cap']).list.some(([v]) => v < 0), 'brown boots ground wide jeans');
   // v6.53: with your style rules on too
   m.setTaste({ rules: true }); for (const [name, ps] of Object.entries(FAVS2)) assert.ok(m.bestMode(ps)?.score > 0, `your style rules reject a favorite: ${name} (${m.whyNot(ps)?.note})`); m.setTaste({});
-  console.log('your 20 more favorite fits pass'); }
+  console.log('your 21 more favorite fits pass'); }
 
 // Not for me › Too busy: busy looks drop, calm ones don't (2026-11-18)
 { const m = await import('./match.js');
@@ -1266,3 +1267,30 @@ console.log('edges ok');
   const FIXED = eval(fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8').match(/const FIXED = (\[\[[\s\S]*?\]\]);/)[1]);
   for (const n of ['Cream, camel or brown up top would warm the black', 'A black belt would match the shoes', 'Two patterns need a color in common', 'Two grids, mix one of each', 'More than one accent color, keep one', 'Bold pieces competing, and you asked for calmer looks', 'Over 10 points, a lot going on']) assert.ok(FIXED.some(([re]) => re.test(n)), `no words for: ${n}`);
   console.log('rule of 7 v6.57 ok'); }
+
+// v6.58: the scoring rebuild. Your own looks decide most of the number, layers never cost points, and nothing you saved is blocked.
+{ const m = await import('./match.js'), mk = (id, cat, kind, color, x = {}) => ({ id, name: kind, cat, kind, color, fit: 1, vibe: 'casual', ...x }), day = 864e5;
+  const tee = mk('t', 'Tops', 't-shirt', '#f2f2f0'), blk = mk('t2', 'Tops', 't-shirt', '#1b1a19'), flan = mk('f', 'Layers', 'flannel overshirt', '#6b1e2a', { pattern: 'allover' }), jack = mk('k', 'Layers', 'jacket', '#1b1a19'), jeans = mk('j', 'Bottoms', 'jeans', '#314b71'), tro = mk('p', 'Bottoms', 'trousers', '#7d7b78'), boots = mk('b', 'Shoes', 'boots', '#5b3424'), run = mk('r', 'Shoes', 'running shoes', '#f4f4f2', { vibe: 'athletic' });
+  // the scale: a higher score is always a higher number, and the top is reachable
+  assert.ok([0, 2, 4, 6, 8, 10].every((s, i, a) => !i || m.matchPct(s) > m.matchPct(a[i - 1]))); assert.ok(m.matchPct(9) >= 90); assert.equal(m.matchPct(null), 5); assert.equal(m.scoreWord(95), 'one of your best'); assert.equal(m.scoreWord(65), 'works');
+  // the list in Why adds up to the number, and every row has a group
+  m.setTaste({ rules: true }); const e = m.explain([tee, flan, jack, jeans, boots]); assert.ok(e.rows.every(r => ['base', 'color', 'fit', 'style', 'you'].includes(r[2]))); assert.ok(Math.abs(e.rows.reduce((s, r) => s + r[1], 0) - e.total) < 0.2); assert.equal(m.bestMode([tee, flan, jack, jeans, boots]).score, e.total);
+  // looks like yours beat strangers, and a new piece like an old one counts too
+  const own = [[tee, flan, jeans, boots], [blk, flan, jeans, boots], [tee, jack, jeans, boots], [blk, jack, jeans, boots], [tee, flan, jack, jeans, boots], [tee, jeans, boots]], base = { rules: true, liked: own.map(ps => ({ ids: ps.map(p => p.id), w: 1 })), looks: own };
+  const twin = [mk('t9', 'Tops', 't-shirt', '#f2f2f0'), flan, jeans, boots], odd = [tee, jack, tro, run], sc = ps => m.bestMode(ps).score; m.setTaste({ rules: true }); const t0 = sc(twin), o0 = sc(odd); m.setTaste(base);
+  assert.ok(sc(twin) - t0 > sc(odd) - o0 + 0.5, 'like your looks counts more than a stranger'); const you = ps => m.explain(ps).rows.filter(r => r[2] === 'you').reduce((s, r) => s + r[1], 0); for (const one of [flan, jack]) assert.ok(you([tee, flan, jack, jeans, boots]) >= you([tee, one, jeans, boots]) - 0.01, 'a second layer never makes it less you');
+  // suggest more / less changes what comes up, never the score of a look you built
+  assert.equal(sc([{ ...tee, rate: 1 }, flan, jeans, boots]), sc([tee, flan, jeans, boots])); assert.equal(sc([{ ...tee, rate: -1 }, flan, jeans, boots]), sc([tee, flan, jeans, boots]));
+  // a look you saved or wore always gets a number
+  const loud = [mk('l1', 'Tops', 't-shirt', '#c0392b'), mk('l2', 'Layers', 'jacket', '#3f7a52'), mk('l3', 'Bottoms', 'chinos', '#6a3fb5'), mk('l4', 'Shoes', 'sneakers', '#e9c548')]; m.setTaste({ rules: true }); assert.equal(m.bestMode(loud).score, null); m.setTaste({ rules: true, trusted: [loud.map(p => p.id)] }); assert.ok(m.bestMode(loud).score != null, 'saved looks are never blocked');
+  // rule of 7: a logo tee, wide pants and suede count as statements; leather shoes don't
+  assert.ok(m.isStatement(mk('a', 'Tops', 't-shirt', '#1b1a19', { pattern: 'logo' }))); assert.ok(m.isStatement(mk('a', 'Bottoms', 'jeans', '#314b71', { fit: 2 }))); assert.ok(m.isStatement(mk('a', 'Layers', 'jacket', '#6e5a48', { material: 'suede' }))); assert.ok(!m.isStatement(mk('a', 'Shoes', 'loafers', '#1b1a19', { material: 'leather' }))); assert.ok(!m.isStatement(tee));
+  // too busy: only the part you named, half after 90 days; two shades of one color are one color
+  const now = Date.UTC(2027, 5, 1), b = m.busyNow({ busyLog: [{ k: 'colors', at: now }, { k: 'prints', at: now - 90 * day }] }, now); assert.equal(b.busyOn.colors, 0.5); assert.equal(b.busyOn.prints, 0.25); assert.equal(b.busyOn.layers, 0); assert.equal(b.busyBias, 0); assert.ok(m.busyNow({ busyBias: 1.5 }, Date.UTC(2027, 2, 25)).busyBias < 0.8, 'old answers fade');
+  const bold = [mk('q', 'Tops', 't-shirt', '#c0392b'), mk('q2', 'Layers', 'jacket', '#2f5fb5'), jeans, boots], cost = (ps, busyOn) => { m.setTaste({ rules: true, trusted: [ps.map(p => p.id)] }); const x = sc(ps); m.setTaste({ rules: true, trusted: [ps.map(p => p.id)], busyOn }); return x - sc(ps); };
+  assert.ok(cost(bold, { colors: 1 }) > 0.4); assert.equal(cost(bold, { layers: 1 }), 0, 'one layer'); assert.equal(cost([tee, flan, jack, jeans, boots], { colors: 1 }), 0, 'layers only if you say layers'); assert.ok(cost([tee, flan, jack, jeans, boots], { layers: 1 }) > 0.4);
+  assert.equal(cost([tee, mk('g1', 'Layers', 'overshirt', '#3f7a52'), mk('g2', 'Layers', 'jacket', '#356b47'), jeans, boots], { colors: 1 }), 0, 'two greens are one color');
+  // a rule you often break costs less, never nothing
+  const many = Array.from({ length: 24 }, (_, i) => i < 4 ? odd : own[i % 6]), soft = m.softRules(many), row = soft.find(([l]) => /^Sporty sneakers/.test(l)); assert.ok(row, 'softened'); assert.ok(row[1] >= 0.35 && row[1] < 1); assert.deepEqual(m.softRules(own), [], 'too few looks to say');
+  m.setTaste({ rules: true }); const hard = sc(odd); m.setTaste({ rules: true, soft }); assert.ok(sc(odd) > hard); m.setTaste({});
+  console.log('scoring v6.58 ok'); }

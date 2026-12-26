@@ -1,2 +1,2 @@
-2026.12.25 · v6.57
-Layered outfits stop losing points. Build counts your outfit by the rule of 7 (aim for 7 to 10 points) and always shows the biggest thing costing you.
+2026.12.26 · v6.58
+Scores now follow your own outfits first, so the good ones reach the 90s. Tap the points in Build to see what each piece is worth, and Too busy asks what was too much.

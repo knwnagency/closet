@@ -1157,3 +1157,7 @@ body:has(.demobar) .chipbar { top: calc(18px + env(safe-area-inset-top)); } body
 .rulecell { align-items: baseline; padding: 10px 0; } .cell.rulecell > span { flex: 0 0 76px; width: 76px; font-size: 13px; } .rulecell small { font-size: 13px; line-height: 1.4; color: var(--muted); text-transform: none; }
 .rolecell { flex-wrap: wrap; padding: 6px 0; } .rolecell > div { display: flex; gap: 6px; margin-left: auto; } .rolecell .pill { min-height: 44px; }
 .kindon { margin: 12px 0 0; } .kindon .tag { min-height: 44px; }
+/* v6.58: Why sheet in groups, and the points you can tap */
+.why-list > .whyg { padding-top: 18px; font-weight: 600; border-bottom: 0; }
+.ptslist { margin: 4px 0 8px; flex-wrap: wrap; }
+.ptsbtn { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 14px 6px; margin: -14px -6px; text-decoration: underline; text-underline-offset: 3px; }
